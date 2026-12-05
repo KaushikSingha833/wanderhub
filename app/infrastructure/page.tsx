@@ -1,347 +1,600 @@
 "use client";
-import React, { useRef, useState, useEffect } from "react";
-import { motion, useScroll, useTransform, useSpring, AnimatePresence, useMotionValue } from "framer-motion";
+
+import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { PlaneTakeoff, Server, Cpu, Database, Network, ArrowRight, HardDrive } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Activity,
+  ArrowRight,
+  Cpu,
+  Database,
+  Globe2,
+  HardDrive,
+  Network,
+  Server,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import SpotlightCard from "../components/landing/SpotlightCard";
+import { MarketingFooter, MarketingHeader } from "../components/landing/MarketingChrome";
 
-const CustomCursor = () => {
-  const mouseX = useMotionValue(-100);
-  const mouseY = useMotionValue(-100);
-  const springX = useSpring(mouseX, { stiffness: 500, damping: 28, mass: 0.1 });
-  const springY = useSpring(mouseY, { stiffness: 500, damping: 28, mass: 0.1 });
-  const [isHovering, setIsHovering] = useState(false);
+interface EdgeRegion {
+  id: string;
+  code: string;
+  city: string;
+  latency: string;
+  routes: string;
+  services: string;
+  cx: number;
+  cy: number;
+}
 
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseX.set(e.clientX - 16);
-      mouseY.set(e.clientY - 16);
-      const target = e.target as HTMLElement;
-      const isClickable = window.getComputedStyle(target).cursor === "pointer" || target.closest('a') || target.closest('button');
-      setIsHovering(!!isClickable);
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [mouseX, mouseY]);
+const EDGE_REGIONS: EdgeRegion[] = [
+  {
+    id: "iad",
+    code: "IAD",
+    city: "US East · Virginia",
+    latency: "28ms",
+    routes: "JFK ↔ LHR / CDG",
+    services: "Auth Edge · Duffel US Corridor",
+    cx: 265,
+    cy: 165,
+  },
+  {
+    id: "fra",
+    code: "FRA",
+    city: "Europe · Frankfurt",
+    latency: "22ms",
+    routes: "LHR ↔ VCE / ZRH",
+    services: "Open-Meteo Sync · EU Cache",
+    cx: 515,
+    cy: 135,
+  },
+  {
+    id: "dxb",
+    code: "DXB",
+    city: "Middle East · Dubai",
+    latency: "31ms",
+    routes: "DXB ↔ DEL / LHR",
+    services: "NDC Transit Bridge · Partner Gateway",
+    cx: 625,
+    cy: 215,
+  },
+  {
+    id: "bom",
+    code: "BOM",
+    city: "Asia South · Mumbai",
+    latency: "19ms",
+    routes: "DEL ↔ GOI / SIN",
+    services: "Razorpay / UPI · Firestore Primary",
+    cx: 685,
+    cy: 235,
+  },
+  {
+    id: "hnd",
+    code: "HND",
+    city: "Asia East · Tokyo",
+    latency: "34ms",
+    routes: "SIN ↔ HND / SYD",
+    services: "Gemini Route Node · Radar Telemetry",
+    cx: 840,
+    cy: 175,
+  },
+];
 
-  return (
-    <motion.div
-      className="fixed left-0 top-0 z-[9999] h-8 w-8 rounded-full border border-emerald-500 bg-emerald-500/10 backdrop-blur-sm mix-blend-screen pointer-events-none hidden md:flex items-center justify-center"
-      style={{ x: springX, y: springY }}
-      animate={{ scale: isHovering ? 2.5 : 1, backgroundColor: isHovering ? "rgba(16, 185, 129, 0.2)" : "rgba(16, 185, 129, 0)", borderWidth: isHovering ? "2px" : "1px" }}
-    >
-       <motion.div className="h-1.5 w-1.5 bg-emerald-400 rounded-full" animate={{ opacity: isHovering ? 0 : 1 }} />
-    </motion.div>
-  );
-};
+interface PipelineStage {
+  step: string;
+  title: string;
+  endpoint: string;
+  protocol: string;
+  summary: string;
+}
 
-const MagneticElement = ({ children, className }: { children: React.ReactNode; className?: string }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-
-  const handleMouse = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!ref.current) return;
-    const { clientX, clientY } = e;
-    const { height, width, left, top } = ref.current.getBoundingClientRect();
-    setPosition({ x: (clientX - (left + width / 2)) * 0.3, y: (clientY - (top + height / 2)) * 0.3 });
-  };
-
-  return (
-    <motion.div ref={ref} onMouseMove={handleMouse} onMouseLeave={() => setPosition({x:0, y:0})} animate={{ x: position.x, y: position.y }} transition={{ type: "spring", stiffness: 150, damping: 15 }} className={className}>
-      {children}
-    </motion.div>
-  );
-};
-
-const SpotlightCard = ({ children, className = "" }: { children: React.ReactNode, className?: string }) => {
-  const divRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [opacity, setOpacity] = useState(0);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!divRef.current) return;
-    const rect = divRef.current.getBoundingClientRect();
-    setPosition({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-  };
-
-  return (
-    <div
-      ref={divRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setOpacity(1)}
-      onMouseLeave={() => setOpacity(0)}
-      className={`relative overflow-hidden ${className}`}
-    >
-      <div
-        className="pointer-events-none absolute -inset-px transition-opacity duration-300 z-0"
-        style={{
-          opacity,
-          background: `radial-gradient(800px circle at ${position.x}px ${position.y}px, rgba(16,185,129,0.15), transparent 40%)`,
-        }}
-      />
-      {children}
-    </div>
-  );
-};
-
-const TextReveal = ({ text }: { text: string }) => {
-  const ref = useRef(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 80%", "end 40%"] });
-  const words = text.split(" ");
-
-  return (
-    <p ref={ref} className="text-4xl md:text-7xl font-black tracking-tighter leading-[1.1] text-white/20 flex flex-wrap gap-x-3 md:gap-x-5 gap-y-2">
-      {words.map((word, i) => {
-        const start = i / words.length;
-        const end = start + 1 / words.length;
-        const opacity = useTransform(scrollYProgress, [start, end], [0.1, 1]);
-        return <motion.span key={i} style={{ opacity }} className="text-white">{word}</motion.span>;
-      })}
-    </p>
-  );
-};
-
-const DataNode = ({ cx, cy, delay }: { cx: number, cy: number, delay: number }) => (
-  <g>
-    <motion.circle cx={cx} cy={cy} r="4" fill="#10b981" initial={{ opacity: 0, scale: 0 }} whileInView={{ opacity: 1, scale: 1 }} transition={{ delay, duration: 0.5 }} viewport={{ once: true }} />
-    <motion.circle cx={cx} cy={cy} r="12" fill="none" stroke="#10b981" strokeWidth="1"
-      animate={{ scale: [1, 2.5, 1], opacity: [0.8, 0, 0] }}
-      transition={{ duration: 2, repeat: Infinity, delay: delay, ease: "easeOut" }}
-    />
-  </g>
-);
+const PIPELINE_STAGES: PipelineStage[] = [
+  {
+    step: "01",
+    title: "Edge Client Layer",
+    endpoint: "Next.js 16 App Router",
+    protocol: "React 19 + Turbopack",
+    summary:
+      "Hydrates minimal client shells while preserving instant navigation transitions and session persistence across routes.",
+  },
+  {
+    step: "02",
+    title: "API Route Gateways",
+    endpoint: "/api/flights/* · /api/generate-itinerary",
+    protocol: "Typed REST Handlers",
+    summary:
+      "Validates payloads, protects third-party API secrets on the server, and streams deterministic JSON responses.",
+  },
+  {
+    step: "03",
+    title: "Compute & Booking Nodes",
+    endpoint: "Duffel · Gemini · Razorpay · Open-Meteo",
+    protocol: "Parallel Provider Mesh",
+    summary:
+      "Executes live NDC fare queries, receipt OCR vision extraction, weather forecasting, and tokenized payment orders.",
+  },
+  {
+    step: "04",
+    title: "Realtime State Fan-Out",
+    endpoint: "Firestore Snapshot Streams",
+    protocol: "Persistent WSS:// Sync",
+    summary:
+      "Broadcasts itinerary stops, group poll tallies, radar GPS pins, and split ledger updates to every trip member in <500ms.",
+  },
+];
 
 export default function InfrastructurePage() {
-  const mainRef = useRef(null);
-  const { scrollYProgress } = useScroll({ target: mainRef });
-  const smoothProgress = useSpring(scrollYProgress, { stiffness: 50, damping: 20 });
-  const heroY = useTransform(smoothProgress, [0, 0.2], [0, 200]);
-  const heroOpacity = useTransform(smoothProgress, [0, 0.2], [1, 0]);
+  const [activeRegionId, setActiveRegionId] = useState<string>("bom");
+  const [activeStageStep, setActiveStageStep] = useState<string>("02");
 
-  const svgRef = useRef(null);
-  const { scrollYProgress: svgProgress } = useScroll({ target: svgRef, offset: ["start 70%", "end 30%"] });
-  const pathLength = useSpring(useTransform(svgProgress, [0, 1], [0, 1]), { stiffness: 40, damping: 20 });
+  const activeRegion =
+    EDGE_REGIONS.find((r) => r.id === activeRegionId) ?? EDGE_REGIONS[0];
+  const activeStage =
+    PIPELINE_STAGES.find((s) => s.step === activeStageStep) ?? PIPELINE_STAGES[0];
 
   return (
-    <div ref={mainRef} className="bg-[#050505] text-white min-h-screen font-sans selection:bg-emerald-500/30 overflow-x-hidden relative">
-      <CustomCursor />
-      
-      <div className="fixed inset-0 z-0 pointer-events-none opacity-[0.03] mix-blend-screen bg-[url('https://grainy-gradients.vercel.app/noise.svg')]"></div>
+    <div className="min-h-screen bg-[#05070A] text-white font-sans selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden relative">
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[840px] h-[480px] rounded-full bg-emerald-500/12 blur-[150px]" />
+      </div>
 
-      <nav className="fixed top-0 w-full z-50 px-6 md:px-12 py-8 flex justify-between items-center mix-blend-difference pointer-events-none">
-        <Link href="/landing" className="flex items-center gap-3 pointer-events-auto">
-          <PlaneTakeoff className="h-8 w-8 text-emerald-400" />
-          <span className="text-2xl font-black tracking-tighter text-white">AERO</span>
-        </Link>
-        <MagneticElement className="pointer-events-auto">
-          <Link href="/" className="whitespace-nowrap px-5 py-3 md:px-8 md:py-4 bg-white text-black font-black text-[10px] md:text-xs uppercase tracking-widest rounded-full hover:bg-emerald-400 transition-colors shadow-2xl">
-                Access Portal
-            </Link>
-        </MagneticElement>
-      </nav>
+      <MarketingHeader />
 
-      <section className="h-screen w-full relative flex flex-col items-center justify-center overflow-hidden bg-[#050505]">
-        
-        <motion.div style={{ opacity: heroOpacity, y: heroY }} className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.15)_0%,transparent_70%)]"></div>
-          
-          <div className="absolute inset-0" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)', backgroundSize: '4vw 4vw', perspective: '1000px' }}>
-             <motion.div animate={{ rotateX: 60, y: [0, 50] }} transition={{ duration: 5, repeat: Infinity, repeatType: "reverse", ease: "linear" }} className="w-full h-full transform origin-top opacity-30"></motion.div>
+      <main className="relative z-10">
+        {/* ==========================================
+            HERO SECTION
+        ========================================== */}
+        <section className="relative pt-36 md:pt-44 pb-24 px-6 overflow-hidden">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                "linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)",
+              backgroundSize: "52px 52px",
+            }}
+          />
+
+          <div className="relative z-10 max-w-5xl mx-auto text-center">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 backdrop-blur-md px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-400 mb-8"
+            >
+              <Server className="w-3.5 h-3.5" />
+              Global Distributed Infrastructure
+            </motion.div>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.08 }}
+              className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter text-white leading-[1.02]"
+            >
+              Planetary scale.
+              <span className="block bg-gradient-to-r from-emerald-300 via-teal-400 to-sky-300 bg-clip-text text-transparent pb-1">
+                Sub-second sync.
+              </span>
+            </motion.h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.16 }}
+              className="mt-6 text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto leading-relaxed font-medium"
+            >
+              AERO pairs Next.js Turbopack edge delivery with persistent Firestore fan-out, Duffel NDC airline feeds, and Gemini AI compute nodes across global regions.
+            </motion.p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.24 }}
+              className="mt-9 flex flex-wrap items-center justify-center gap-3 text-xs font-mono"
+            >
+              {[
+                "Next.js 16 Turbopack",
+                "8 Dedicated API Engines",
+                "Firestore Live Mesh",
+                "Duffel NDC + Razorpay",
+              ].map((pill) => (
+                <span
+                  key={pill}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#0A0E14]/90 px-4 py-2 text-zinc-300"
+                >
+                  <Activity className="w-3.5 h-3.5 text-emerald-400" />
+                  {pill}
+                </span>
+              ))}
+            </motion.div>
           </div>
-        </motion.div>
+        </section>
 
-        <div className="relative z-10 w-full px-6 flex flex-col items-center text-center mt-20">
-          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.2 }} className="mb-8">
-            <div className="inline-flex items-center gap-3 px-5 py-2.5 rounded-full border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl">
-              <Server className="h-4 w-4 text-emerald-400" />
-              <span className="text-xs font-bold uppercase tracking-widest text-zinc-300">Global Infrastructure</span>
+        {/* ==========================================
+            INTERACTIVE GLOBAL EDGE MESH
+        ========================================== */}
+        <section className="py-24 px-6 border-t border-white/5 bg-[#06090D]">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+              <div className="max-w-2xl">
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-3">
+                  The Edge Mesh
+                </p>
+                <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
+                  Low-latency routing across 5 core corridors.
+                </h2>
+              </div>
+              <span className="font-mono text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-3.5 py-1.5 self-start md:self-auto">
+                Select a node to inspect telemetry
+              </span>
             </div>
-          </motion.div>
 
-          <motion.h1 initial={{ opacity: 0, scale: 0.9, filter: "blur(20px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ duration: 1.5, delay: 0.4, ease: [0.16, 1, 0.3, 1] }} className="text-[14vw] md:text-[9vw] font-black tracking-tighter leading-[0.85] text-white uppercase mix-blend-screen">
-            PLANETARY<br/>
-            <span className="text-transparent bg-clip-text bg-gradient-to-b from-emerald-300 via-emerald-600 to-emerald-900 drop-shadow-[0_0_40px_rgba(16,185,129,0.4)]">
-              SCALE.
-            </span>
-          </motion.h1>
+            {/* Regional PoP Tabs */}
+            <div className="flex flex-wrap gap-2.5 mb-8">
+              {EDGE_REGIONS.map((region) => {
+                const selected = region.id === activeRegion.id;
+                return (
+                  <button
+                    key={region.id}
+                    type="button"
+                    onClick={() => setActiveRegionId(region.id)}
+                    className={`rounded-full px-4 py-2 text-xs font-mono font-bold border transition-all cursor-pointer flex items-center gap-2 ${
+                      selected
+                        ? "bg-emerald-400 text-zinc-950 border-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.3)]"
+                        : "bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/25"
+                    }`}
+                  >
+                    <span>{region.code}</span>
+                    <span className={selected ? "text-zinc-900" : "text-zinc-500"}>
+                      {region.latency}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1, duration: 1.5 }} className="mt-12 text-lg md:text-2xl font-medium text-zinc-400 max-w-2xl tracking-tight">
-            AERO operates on a distributed edge network, ensuring sub-500ms latency for real-time synchronization, anywhere on Earth.
-          </motion.p>
-        </div>
-      </section>
+            {/* Interactive World Map Stage */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <div className="lg:col-span-8 relative h-[340px] md:h-[430px] rounded-[2rem] border border-white/10 bg-[#04080D] overflow-hidden shadow-2xl">
+                <Image
+                  src="/earth-night.jpg"
+                  alt="Global infrastructure map"
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 840px"
+                  className="object-cover opacity-55"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#04080D] via-transparent to-[#04080D]/60" />
 
-      <section className="py-40 px-6 max-w-7xl mx-auto min-h-screen flex items-center">
-        <TextReveal text="Legacy systems rely on centralized monolithic servers. We shattered that architecture. AERO deploys code and data to the absolute edge, running compute cycles physically closer to your devices." />
-      </section>
+                <svg
+                  viewBox="0 0 1000 460"
+                  className="relative z-10 w-full h-full"
+                  preserveAspectRatio="xMidYMid slice"
+                >
+                  {/* Inter-Region Mesh Arcs */}
+                  <path
+                    d="M 265 165 Q 390 85 515 135"
+                    fill="none"
+                    stroke="#34d399"
+                    strokeWidth="2"
+                    strokeDasharray="6 6"
+                    opacity="0.7"
+                  />
+                  <path
+                    d="M 515 135 Q 575 165 625 215"
+                    fill="none"
+                    stroke="#34d399"
+                    strokeWidth="2"
+                    opacity="0.7"
+                  />
+                  <path
+                    d="M 625 215 Q 655 225 685 235"
+                    fill="none"
+                    stroke="#10b981"
+                    strokeWidth="2.5"
+                    opacity="0.85"
+                  />
+                  <path
+                    d="M 685 235 Q 765 170 840 175"
+                    fill="none"
+                    stroke="#34d399"
+                    strokeWidth="2"
+                    strokeDasharray="8 5"
+                    opacity="0.75"
+                  />
+                  <path
+                    d="M 265 165 Q 550 55 840 175"
+                    fill="none"
+                    stroke="#38bdf8"
+                    strokeWidth="1.5"
+                    opacity="0.45"
+                  />
 
-      <section ref={svgRef} className="py-32 relative z-10 border-y border-white/5 bg-black overflow-hidden">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-emerald-900/10 blur-[150px] pointer-events-none"></div>
-        
-        <div className="max-w-7xl mx-auto px-6 relative z-10 flex flex-col items-center">
-           <h2 className="text-4xl md:text-6xl font-black tracking-tighter mb-4 text-center">The Edge Mesh.</h2>
-           <p className="text-zinc-400 text-xl font-medium text-center max-w-2xl mb-20">Routing, WebSockets, and AI computations are executed across 200+ globally distributed points of presence.</p>
-           
-           <div className="w-full h-[400px] md:h-[600px] relative border border-white/10 rounded-[3rem] bg-[#050505] shadow-2xl overflow-hidden flex items-center justify-center">
-              
-              <div className="absolute inset-0 opacity-[0.15] bg-[url('https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1200&q=80')] bg-cover bg-center filter grayscale mix-blend-luminosity"></div>
+                  {EDGE_REGIONS.map((node) => {
+                    const isActive = node.id === activeRegion.id;
+                    return (
+                      <g
+                        key={node.id}
+                        onClick={() => setActiveRegionId(node.id)}
+                        className="cursor-pointer"
+                      >
+                        <circle
+                          cx={node.cx}
+                          cy={node.cy}
+                          r={isActive ? 18 : 10}
+                          fill={isActive ? "rgba(16,185,129,0.28)" : "rgba(16,185,129,0.12)"}
+                        />
+                        <circle
+                          cx={node.cx}
+                          cy={node.cy}
+                          r={isActive ? 6 : 4}
+                          fill={isActive ? "#6ee7b7" : "#10b981"}
+                        />
+                        <text
+                          x={node.cx}
+                          y={node.cy - 14}
+                          textAnchor="middle"
+                          fill={isActive ? "#ffffff" : "#a1a1aa"}
+                          fontSize="12"
+                          fontWeight="700"
+                          fontFamily="monospace"
+                        >
+                          {node.code}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              </div>
 
-              <svg viewBox="0 0 1000 600" className="w-full h-full relative z-10 drop-shadow-[0_0_15px_rgba(16,185,129,0.6)]">
-                 <motion.path d="M 200 200 C 400 100, 600 300, 800 200" fill="none" stroke="#34d399" strokeWidth="3" strokeDasharray="5 5" style={{ pathLength }} />
-                 <motion.path d="M 200 200 C 300 400, 500 500, 700 400" fill="none" stroke="#10b981" strokeWidth="2" style={{ pathLength }} />
-                 <motion.path d="M 800 200 C 900 300, 800 500, 700 400" fill="none" stroke="#059669" strokeWidth="2" strokeDasharray="10 5" style={{ pathLength }} />
-                 <motion.path d="M 400 100 C 450 250, 550 250, 700 400" fill="none" stroke="#34d399" strokeWidth="1.5" style={{ pathLength }} />
+              {/* Active Region Details Card */}
+              <div className="lg:col-span-4 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-7 flex flex-col justify-between">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeRegion.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-6"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-xs font-mono font-bold text-emerald-400">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                        {activeRegion.code} · Online
+                      </span>
+                      <span className="font-mono text-xs text-zinc-400">
+                        {activeRegion.latency} RTT
+                      </span>
+                    </div>
 
-                 <DataNode cx={200} cy={200} delay={0.2} />
-                 <DataNode cx={400} cy={100} delay={0.4} />
-                 <DataNode cx={600} cy={300} delay={0.6} />
-                 <DataNode cx={800} cy={200} delay={0.8} />
-                 <DataNode cx={300} cy={400} delay={0.5} />
-                 <DataNode cx={500} cy={500} delay={0.7} />
-                 <DataNode cx={700} cy={400} delay={0.9} />
-              </svg>
-           </div>
-        </div>
-      </section>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-1">
+                        Regional Cluster
+                      </p>
+                      <h3 className="text-2xl font-black text-white">{activeRegion.city}</h3>
+                    </div>
 
-      <section className="py-40 px-6 relative z-10">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-4xl md:text-6xl font-black tracking-tighter mb-16">The Engine Room.</h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
-            <SpotlightCard className="md:col-span-2 bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 md:p-14 group hover:border-white/10 transition-colors">
-               <div className="absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-emerald-500 to-transparent -translate-x-full group-hover:animate-[slideRight_2s_ease-in-out_infinite]"></div>
-               <div className="relative z-10">
-                 <Cpu className="h-12 w-12 text-emerald-400 mb-8" />
-                 <h3 className="text-3xl font-black tracking-tighter mb-4">Vercel Edge Compute</h3>
-                 <p className="text-zinc-400 text-lg leading-relaxed max-w-lg">Our Next.js Turbopack architecture pre-renders static assets while delegating heavy dynamic operations (like AI routing) directly to Edge Functions deployed globally.</p>
-               </div>
-            </SpotlightCard>
+                    <div className="space-y-3 border-t border-white/10 pt-5 text-sm">
+                      <div>
+                        <p className="text-xs uppercase tracking-wider text-zinc-500 font-semibold">
+                          Primary Corridors
+                        </p>
+                        <p className="text-zinc-200 font-mono mt-1">{activeRegion.routes}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-wider text-zinc-500 font-semibold">
+                          Active Workloads
+                        </p>
+                        <p className="text-zinc-300 mt-1">{activeRegion.services}</p>
+                      </div>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
 
-            <SpotlightCard className="bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 group hover:border-white/10 transition-colors">
-               <div className="relative z-10">
-                 <Database className="h-10 w-10 text-zinc-300 mb-6" />
-                 <h3 className="text-2xl font-black tracking-tighter mb-3">NoSQL Ledger</h3>
-                 <p className="text-zinc-400 text-sm leading-relaxed">Firestore's document model allows us to perform real-time fan-out updates for split expenses.</p>
-               </div>
-            </SpotlightCard>
-
-            <SpotlightCard className="bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 group hover:border-white/10 transition-colors">
-               <div className="relative z-10">
-                 <Network className="h-10 w-10 text-zinc-300 mb-6" />
-                 <h3 className="text-2xl font-black tracking-tighter mb-3">WebSocket Sockets</h3>
-                 <p className="text-zinc-400 text-sm leading-relaxed">Persistent TCP connections keep your group chats and live map trackers perfectly in sync.</p>
-               </div>
-            </SpotlightCard>
-
-            <SpotlightCard className="md:col-span-2 bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 md:p-14 flex flex-col md:flex-row items-center gap-12 group hover:border-white/10 transition-colors">
-               <div className="flex-1 relative z-10">
-                 <HardDrive className="h-12 w-12 text-emerald-400 mb-8" />
-                 <h3 className="text-3xl font-black tracking-tighter mb-4">Hybrid Aggregation API</h3>
-                 <p className="text-zinc-400 text-lg leading-relaxed">We don't just rely on our own B2B inventory. Our gateway nodes dynamically fetch and compare standard OTA rates in the background to ensure price parity.</p>
-               </div>
-            </SpotlightCard>
-
+                <div className="pt-5 border-t border-white/10 flex items-center justify-between text-xs font-mono text-zinc-400">
+                  <span>Auto-Failover Enabled</span>
+                  <span className="text-emerald-400">99.99% SLA</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="py-32 relative z-10 border-t border-white/5 bg-[#020202]">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-px bg-white/5 rounded-[3rem] overflow-hidden border border-white/10">
-            
+        {/* ==========================================
+            THE ENGINE ROOM BENTO GRID
+        ========================================== */}
+        <section className="py-24 px-6 border-t border-white/5 bg-[#05070A]">
+          <div className="max-w-7xl mx-auto">
+            <div className="max-w-2xl mb-14">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-3">
+                The Engine Room
+              </p>
+              <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
+                Modern primitives under the hood.
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <SpotlightCard className="md:col-span-2 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-6">
+                  <Cpu className="w-6 h-6" />
+                </div>
+                <h3 className="text-2xl md:text-3xl font-bold text-white tracking-tight mb-3">
+                  Next.js 16 + Turbopack Edge Runtime
+                </h3>
+                <p className="text-zinc-400 text-lg leading-relaxed max-w-xl">
+                  App Router static shells deliver instant initial paint while isolating 8 server-side API route handlers for Duffel flight search, Gemini route planning, receipt vision OCR, and Razorpay checkout.
+                </p>
+              </SpotlightCard>
+
+              <SpotlightCard className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 mb-6">
+                  <Database className="w-6 h-6" />
+                </div>
+                <h3 className="text-2xl font-bold text-white tracking-tight mb-3">
+                  NoSQL Fan-Out Ledger
+                </h3>
+                <p className="text-zinc-400 text-sm leading-relaxed">
+                  Firestore&apos;s document and snapshot architecture powers sub-500ms expense splits, hotel voting tallies, and trip updates.
+                </p>
+              </SpotlightCard>
+
+              <SpotlightCard className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="h-12 w-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 mb-6">
+                  <Network className="w-6 h-6" />
+                </div>
+                <h3 className="text-2xl font-bold text-white tracking-tight mb-3">
+                  Persistent Socket Sync
+                </h3>
+                <p className="text-zinc-400 text-sm leading-relaxed">
+                  Real-time listeners keep group chat threads, live GPS radar pins, and itinerary edits synchronized without polling overhead.
+                </p>
+              </SpotlightCard>
+
+              <SpotlightCard className="md:col-span-2 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="h-12 w-12 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400 mb-6">
+                  <HardDrive className="w-6 h-6" />
+                </div>
+                <h3 className="text-2xl md:text-3xl font-bold text-white tracking-tight mb-3">
+                  Hybrid Aggregation &amp; Ticketing Gateway
+                </h3>
+                <p className="text-zinc-400 text-lg leading-relaxed max-w-xl">
+                  Gateway handlers merge direct B2B partner hotel inventory alongside live global stays, while generating downloadable PDF flight tickets delivered directly to traveler inboxes.
+                </p>
+              </SpotlightCard>
+            </div>
+          </div>
+        </section>
+
+        {/* ==========================================
+            INTERACTIVE 4-STAGE REQUEST PIPELINE
+        ========================================== */}
+        <section className="py-24 px-6 border-t border-white/5 bg-[#04060A]">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-3">
+                Execution Pipeline
+              </p>
+              <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white">
+                How every request flows.
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              {PIPELINE_STAGES.map((stage) => {
+                const selected = stage.step === activeStage.step;
+                return (
+                  <button
+                    key={stage.step}
+                    type="button"
+                    onClick={() => setActiveStageStep(stage.step)}
+                    className={`rounded-2xl p-4 text-left border transition-all cursor-pointer ${
+                      selected
+                        ? "bg-emerald-500/10 border-emerald-500/40"
+                        : "bg-white/[0.02] border-white/10 hover:border-white/20"
+                    }`}
+                  >
+                    <span className="font-mono text-xs font-bold text-emerald-400">
+                      {stage.step}
+                    </span>
+                    <p className="text-sm md:text-base font-bold text-white mt-1">
+                      {stage.title}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeStage.step}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="rounded-3xl border border-white/10 bg-[#0A0E14] p-7 md:p-9 flex flex-col md:flex-row md:items-center justify-between gap-6"
+              >
+                <div className="space-y-2 max-w-2xl">
+                  <div className="inline-flex items-center gap-2 text-xs font-mono text-emerald-400">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {activeStage.protocol}
+                  </div>
+                  <h3 className="text-2xl font-bold text-white">{activeStage.title}</h3>
+                  <p className="text-zinc-400 leading-relaxed">{activeStage.summary}</p>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-black/50 px-5 py-4 shrink-0">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">
+                    Route Surface
+                  </p>
+                  <p className="font-mono text-xs text-emerald-300">{activeStage.endpoint}</p>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </section>
+
+        {/* ==========================================
+            SYSTEM TELEMETRY STRIP
+        ========================================== */}
+        <section className="py-16 px-6 border-t border-white/5 bg-[#06090D]">
+          <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-px bg-white/10 rounded-3xl overflow-hidden border border-white/10">
             {[
-              { label: "Latency", value: "<50ms", desc: "Edge Cold Start" },
-              { label: "Uptime", value: "99.99%", desc: "SLA Guarantee" },
-              { label: "Nodes", value: "200+", desc: "Global PoPs" },
-              { label: "Queries", value: "10M+", desc: "Processed Daily" },
-            ].map((stat, i) => (
-              <div key={i} className="bg-[#050505] p-12 text-center flex flex-col justify-center group hover:bg-[#0a0a0a] transition-colors">
-                <h4 className="text-5xl md:text-6xl font-black tracking-tighter text-white mb-2 group-hover:text-emerald-400 transition-colors">
+              { value: "< 50ms", desc: "Edge Shell Paint" },
+              { value: "99.99%", desc: "Core Availability" },
+              { value: "8", desc: "Integrated API Engines" },
+              { value: "< 500ms", desc: "Snapshot Fan-Out" },
+            ].map((stat) => (
+              <div
+                key={stat.desc}
+                className="bg-[#080B10] p-8 md:p-10 text-center hover:bg-[#0C1118] transition-colors"
+              >
+                <p className="text-3xl md:text-5xl font-black tracking-tight text-white font-mono mb-2">
                   {stat.value}
-                </h4>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                </p>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-zinc-400">
                   {stat.desc}
                 </p>
               </div>
             ))}
-            
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="relative h-[80vh] flex flex-col items-center justify-center overflow-hidden bg-black border-t border-white/5">
-         <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.1, 0.2, 0.1] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }} className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
-            <div className="w-[120vw] h-[120vw] md:w-[80vw] md:h-[80vw] bg-emerald-500/30 rounded-full blur-[150px]"></div>
-         </motion.div>
-
-         <div className="relative z-10 text-center px-6 w-full max-w-5xl">
-            <h2 className="text-[10vw] md:text-[6vw] font-black tracking-tighter leading-[0.9] mb-12 text-white drop-shadow-2xl">
-               SPIN UP A<br/>CLUSTER.
+        {/* ==========================================
+            CLOSING CTA
+        ========================================== */}
+        <section className="py-28 px-6 border-t border-white/10 bg-[#04060A] text-center">
+          <div className="max-w-3xl mx-auto">
+            <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto mb-6 text-emerald-400">
+              <Globe2 className="w-6 h-6" />
+            </div>
+            <h2 className="text-4xl md:text-6xl font-black tracking-tight text-white mb-6">
+              Spin up your trip cluster.
             </h2>
-            <MagneticElement className="mx-auto block w-fit">
-               <Link href="/" className="relative group inline-flex items-center justify-center">
-                  <div className="absolute inset-0 bg-emerald-500 rounded-full blur-2xl opacity-40 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative flex items-center gap-4 md:gap-6 bg-white text-black px-12 md:px-16 py-6 md:py-8 rounded-full text-xl md:text-2xl font-black uppercase tracking-widest overflow-hidden shadow-2xl">
-                     <span className="relative z-10">Initialize App</span>
-                     <ArrowRight className="h-6 w-6 md:h-8 md:w-8 relative z-10 group-hover:translate-x-2 transition-transform duration-500" />
-                  </div>
-               </Link>
-            </MagneticElement>
-         </div>
-      </section>
-
-      <footer className="bg-[#020202] py-20 border-t border-white/5 relative z-20 overflow-hidden min-h-[500px]">
-        <div className="max-w-7xl mx-auto px-6 relative z-10">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-12 mb-32">
-             <div>
-                <div className="flex items-center gap-4 mb-8">
-                   <PlaneTakeoff className="h-10 w-10 text-white" />
-                   <span className="text-4xl font-black tracking-tighter">AERO</span>
-                </div>
-                <p className="text-xl text-zinc-500 font-medium max-w-sm">The unified standard for geospatial planning and asynchronous ledger synchronization.</p>
-             </div>
-             <div className="flex flex-col sm:flex-row gap-12 text-sm font-bold uppercase tracking-widest text-zinc-500">
-                <div className="flex flex-col gap-4">
-                   <Link href="/landing" className="hover:text-emerald-400 transition-colors">Platform</Link>
-                   <Link href="/infrastructure" className="text-white hover:text-emerald-400 transition-colors">Infrastructure</Link>
-                </div>
-                <div className="flex flex-col gap-4">
-                   <Link href="/security" className="hover:text-emerald-400 transition-colors">Security</Link>
-                   <Link href="/partner/join" className="hover:text-emerald-400 transition-colors">B2B Portal</Link>
-                </div>
-             </div>
+            <p className="text-lg text-zinc-400 mb-10">
+              Experience low-latency group planning, live flight discovery, and automated expense ledgers today.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link
+                href="/?auth=signup"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-white text-zinc-950 hover:bg-emerald-400 px-9 py-4 text-base font-extrabold transition-all shadow-[0_0_32px_rgba(255,255,255,0.18)]"
+              >
+                Initialize Workspace <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/security"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full border border-white/20 hover:bg-white/10 text-white px-8 py-4 text-base font-semibold transition-colors"
+              >
+                <ShieldCheck className="w-4 h-4 text-emerald-400" /> Security Model
+              </Link>
+            </div>
           </div>
-          
-          <div className="flex flex-col md:flex-row justify-between items-center pt-8 border-t border-white/10 text-xs font-bold uppercase tracking-widest text-zinc-600">
-             <p>© {new Date().getFullYear()} AERO TECHNOLOGIES.</p>
-             <div className="flex items-center gap-4 mt-4 md:mt-0">
-                <span>All Systems Nominal</span>
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-             </div>
-          </div>
-        </div>
-        
-        <motion.div 
-           whileHover={{ 
-             y: -20,
-             color: "rgba(16, 185, 129, 0.15)",
-             textShadow: "0px -20px 100px rgba(16, 185, 129, 0.5)",
-             scale: 1.02
-           }}
-           transition={{ type: "spring", stiffness: 100, damping: 10 }}
-           className="absolute bottom-[-5vw] md:bottom-[-10vw] left-0 right-0 text-[20vw] font-black text-white/[0.02] text-center select-none tracking-tighter leading-none cursor-pointer"
-        >
-           AERO
-        </motion.div>
-      </footer>
+        </section>
+      </main>
 
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes slideRight {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(100%); }
-        }
-      `}} />
+      <MarketingFooter />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
+import Sidebar from "./components/Sidebar";
+
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { collection, addDoc, onSnapshot, query, orderBy, where, getDocs, getDoc, doc, updateDoc, arrayUnion, deleteDoc, setDoc } from "firebase/firestore";
 import {
   GoogleAuthProvider,
@@ -15,8 +16,9 @@ import {
   sendPasswordResetEmail
 } from "firebase/auth";
 import { auth, db } from "./lib/firebase";
-import { Map, Calendar, CreditCard, Settings, Plus, PlaneTakeoff, Globe, Clock, User as UserIcon, Users, LogOut, BedDouble, Menu, X, ArrowRight, Archive, Mail, Lock, AlertCircle, Receipt, Sun, ShieldCheck, Sparkles, Globe2, Building2, Smartphone, Star, Zap, ChevronRight, BarChart, Loader2, Plane, CheckCircle2, MessageSquare, Info, History, AlertTriangle } from "lucide-react";
+import { Map, Calendar, Plus, PlaneTakeoff, Globe, Clock, User as UserIcon, Users, LogOut, Menu, X, ArrowRight, Archive, Lock, AlertCircle, ShieldCheck, Zap, Loader2, CheckCircle2, Info, AlertTriangle } from "lucide-react";
 import TripWrappedModal from "./components/TripWrappedModal";
+import LandingPage from "./components/LandingPage";
 
 interface Trip {
   id: string;
@@ -58,6 +60,17 @@ export default function Home() {
 
   // AUTH STATE
   const [isLoginMode, setIsLoginMode] = useState(true);
+
+  useEffect(() => {
+    const authParam = new URLSearchParams(window.location.search).get("auth");
+    if (authParam === "login") {
+      setIsLoginMode(true);
+      setShowLanding(false);
+    } else if (authParam === "signup") {
+      setIsLoginMode(false);
+      setShowLanding(false);
+    }
+  }, []);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authName, setAuthName] = useState("");
@@ -481,221 +494,15 @@ export default function Home() {
   // ==========================================
   if (!user) {
 
-    // 1. SHOW PREMIUM ANIMATED LANDING PAGE
+    // 1. SHOW UNIFIED LANDING PAGE
     if (showLanding) {
       return (
-        <div className="min-h-screen bg-zinc-950 font-sans text-white selection:bg-emerald-500/30 overflow-x-hidden">
-          
-          <style dangerouslySetInnerHTML={{
-            __html: `
-            @keyframes fadeUp {
-              from { opacity: 0; transform: translateY(30px); }
-              to { opacity: 1; transform: translateY(0); }
-            }
-            @keyframes float1 {
-              0%, 100% { transform: translateY(0px) rotate(-2deg); }
-              50% { transform: translateY(-20px) rotate(1deg); }
-            }
-            @keyframes float2 {
-              0%, 100% { transform: translateY(0px) rotate(3deg); }
-              50% { transform: translateY(15px) rotate(-1deg); }
-            }
-            @keyframes float3 {
-              0%, 100% { transform: translateY(0px) rotate(-1deg); }
-              50% { transform: translateY(-10px) rotate(2deg); }
-            }
-            @keyframes panGrid {
-              0% { background-position: 0px 0px; }
-              100% { background-position: 64px 64px; }
-            }
-            @keyframes marquee {
-              0% { transform: translateX(0%); }
-              100% { transform: translateX(-50%); }
-            }
-            .animate-fade-up { animation: fadeUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
-            .animate-grid { animation: panGrid 4s linear infinite; }
-            .delay-100 { animation-delay: 100ms; }
-            .delay-200 { animation-delay: 200ms; }
-            .delay-300 { animation-delay: 300ms; }
-          `}} />
-
-          {/* Animated Minimalist Grid Background */}
-          <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-            <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-emerald-900/15 rounded-full blur-[150px]"></div>
-            <div className="absolute bottom-[-20%] left-[-10%] w-[600px] h-[600px] bg-teal-900/10 rounded-full blur-[120px]"></div>
-            <div className="absolute inset-0 animate-grid" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)', backgroundSize: '64px 64px' }}></div>
-          </div>
-
-          {/* Floating Pill Nav */}
-          <nav className="fixed top-6 left-0 right-0 z-50 flex justify-center px-4">
-            <div className="bg-zinc-900/80 backdrop-blur-xl border border-white/10 rounded-full px-6 py-3 flex items-center justify-between w-full max-w-5xl shadow-2xl">
-              <div className="flex items-center gap-3">
-                <div className="bg-white p-1.5 rounded-full"><PlaneTakeoff className="h-5 w-5 text-zinc-900" /></div>
-                <span className="text-xl font-bold tracking-tight text-white">AERO</span>
-              </div>
-              <div className="flex items-center gap-6">
-                <Link href="/partner/join" className="hidden md:block text-sm font-medium text-zinc-400 hover:text-white transition-colors">
-                  Business Portal
-                </Link>
-                <button onClick={() => setShowLanding(false)} className="bg-emerald-500 text-zinc-950 px-6 py-2 rounded-full text-sm font-bold hover:bg-emerald-400 hover:scale-105 transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)]">
-                  Log In
-                </button>
-              </div>
-            </div>
-          </nav>
-
-          {/* ANIMATED EDITORIAL HERO */}
-          <header className="relative pt-40 pb-16 md:pt-52 md:pb-24 px-6 z-10 overflow-hidden">
-            <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
-              
-              {/* Left Text */}
-              <div className="text-left z-20">
-                <div className="animate-fade-up inline-flex items-center gap-2 px-4 py-2 rounded-full bg-zinc-900/50 border border-zinc-800 text-zinc-300 text-xs font-bold mb-8 uppercase tracking-widest backdrop-blur-sm">
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-400" /> Discover the new standard
-                </div>
-
-                <h1 className="animate-fade-up delay-100 text-5xl md:text-7xl lg:text-[6.5rem] font-black tracking-tighter text-white mb-8 leading-[1.05]">
-                  Plan deeply. <br />
-                  <span className="text-zinc-500">Travel lightly.</span>
-                </h1>
-
-                <p className="animate-fade-up delay-200 text-lg md:text-xl text-zinc-400 font-medium max-w-lg mb-12 leading-relaxed">
-                  A unified workspace for the modern traveler. Build dynamic itineraries, settle live expenses, and sync instantly with your entire group.
-                </p>
-
-                <div className="animate-fade-up delay-300 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-                  <button onClick={() => setShowLanding(false)} className="w-full sm:w-auto bg-white text-zinc-950 px-10 py-4 rounded-full text-lg font-bold hover:scale-105 shadow-[0_0_30px_rgba(255,255,255,0.2)] transition-all flex items-center justify-center group">
-                    Start Planning <ArrowRight className="h-5 w-5 ml-2 group-hover:translate-x-1 transition-transform" />
-                  </button>
-                  <Link href="/partner/join" className="w-full sm:w-auto bg-transparent border border-zinc-700 text-white px-10 py-4 rounded-full text-lg font-medium hover:bg-zinc-900 transition-all flex items-center justify-center">
-                    <Building2 className="mr-2 h-5 w-5 text-zinc-400" /> List Property
-                  </Link>
-                </div>
-              </div>
-
-              {/* Right Side: Animated Floating Gallery */}
-              <div className="hidden lg:block relative h-[600px] w-full z-10 perspective-[1200px]">
-                {/* Glowing Orb Behind Cards */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-emerald-500/30 rounded-full blur-[80px]"></div>
-                
-                {/* Card 1: Main Destination */}
-                <div className="absolute top-[10%] right-[10%] w-[280px] h-[360px] rounded-3xl overflow-hidden border border-zinc-700/50 shadow-2xl animate-[float1_6s_ease-in-out_infinite] z-30 group">
-                  <img src="https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=800&q=80" alt="Paris" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-transparent to-transparent"></div>
-                  <div className="absolute bottom-5 left-5 right-5 flex justify-between items-end">
-                    <div>
-                      <p className="text-white font-bold text-lg leading-tight">Paris, France</p>
-                      <p className="text-emerald-400 text-xs font-bold uppercase tracking-wider">Group Trip</p>
-                    </div>
-                    <div className="h-8 w-8 bg-white/20 backdrop-blur-md rounded-full border border-white/30 flex items-center justify-center text-white"><ArrowRight className="h-4 w-4 -rotate-45" /></div>
-                  </div>
-                </div>
-
-                {/* Card 2: Nature/Secondary */}
-                <div className="absolute top-[35%] left-[5%] w-[240px] h-[300px] rounded-3xl overflow-hidden border border-zinc-700/50 shadow-2xl animate-[float2_8s_ease-in-out_infinite_reverse] z-20 group">
-                  <img src="https://images.unsplash.com/photo-1533929736458-ca588d08c8be?w=800&q=80" alt="Nature" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 filter saturate-50 group-hover:saturate-100" />
-                </div>
-
-                {/* Card 3: Small Element */}
-                <div className="absolute bottom-[5%] right-[25%] w-[200px] h-[200px] rounded-3xl overflow-hidden border border-zinc-700/50 shadow-2xl animate-[float3_7s_ease-in-out_infinite_1s] z-40 group">
-                  <img src="https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=800&q=80" alt="Desert" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
-                  <div className="absolute top-4 left-4 bg-zinc-950/80 backdrop-blur-md px-3 py-1 rounded-full border border-zinc-700 flex items-center text-xs font-bold text-white shadow-lg"><Clock className="h-3 w-3 mr-1.5 text-zinc-400"/> Syncing</div>
-                </div>
-              </div>
-            </div>
-          </header>
-
-          {/* INFINITE MARQUEE STRIP */}
-          <div className="w-full overflow-hidden border-y border-zinc-800/50 bg-zinc-900/20 py-4 mb-24 relative z-20">
-            <div className="flex w-[200%] animate-[marquee_20s_linear_infinite]">
-              <div className="flex w-1/2 justify-around items-center text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">
-                <span>✦ AI-Engineered Routing</span>
-                <span>✦ Live Expense Splitting</span>
-                <span>✦ Hybrid Aggregator</span>
-                <span>✦ Smart Climate Intel</span>
-                <span>✦ Real-time Group Sync</span>
-              </div>
-              <div className="flex w-1/2 justify-around items-center text-zinc-500 font-bold tracking-[0.2em] uppercase text-xs">
-                <span>✦ AI-Engineered Routing</span>
-                <span>✦ Live Expense Splitting</span>
-                <span>✦ Hybrid Aggregator</span>
-                <span>✦ Smart Climate Intel</span>
-                <span>✦ Real-time Group Sync</span>
-              </div>
-            </div>
-          </div>
-
-          {/* EDITORIAL BENTO GRID */}
-          <section className="py-12 relative z-10">
-            <div className="max-w-6xl mx-auto px-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                
-                {/* Large Map Card */}
-                <div className="md:col-span-2 bg-zinc-900/40 backdrop-blur-sm border border-zinc-800/50 p-10 md:p-14 rounded-[2rem] flex flex-col justify-between overflow-hidden relative group hover:border-zinc-700 transition-colors duration-500">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 group-hover:bg-emerald-500/15 rounded-full blur-3xl transition-all duration-700"></div>
-                  <div className="relative z-10">
-                    <div className="h-14 w-14 bg-zinc-800 rounded-full flex items-center justify-center mb-8 border border-zinc-700 text-emerald-400 group-hover:scale-110 group-hover:bg-emerald-500/10 transition-all duration-300">
-                      <Map className="h-6 w-6" />
-                    </div>
-                    <h3 className="text-3xl font-bold text-white mb-4 tracking-tight">AI-Engineered Routing</h3>
-                    <p className="text-zinc-400 text-lg font-medium leading-relaxed max-w-md">Input your destinations. Our system generates a geographically optimized, day-by-day travel map instantly.</p>
-                  </div>
-                </div>
-
-                {/* Small Expense Card */}
-                <div className="bg-zinc-900/40 backdrop-blur-sm border border-zinc-800/50 p-10 rounded-[2rem] flex flex-col justify-between relative overflow-hidden group hover:border-zinc-700 transition-colors duration-500">
-                  <div className="absolute bottom-0 right-0 w-40 h-40 bg-rose-500/5 group-hover:bg-rose-500/15 rounded-full blur-3xl transition-all duration-700"></div>
-                  <div className="relative z-10">
-                    <div className="h-14 w-14 bg-zinc-800 rounded-full flex items-center justify-center mb-8 border border-zinc-700 text-rose-400 group-hover:scale-110 group-hover:bg-rose-500/10 transition-all duration-300">
-                      <Receipt className="h-6 w-6" />
-                    </div>
-                    <h3 className="text-2xl font-bold text-white mb-4 tracking-tight">Live Split</h3>
-                    <p className="text-zinc-400 font-medium leading-relaxed">Log expenses on the go. We track who owes who, down to the last cent.</p>
-                  </div>
-                </div>
-
-                {/* Small Weather Card */}
-                <div className="bg-zinc-900/40 backdrop-blur-sm border border-zinc-800/50 p-10 rounded-[2rem] flex flex-col justify-between relative overflow-hidden group hover:border-zinc-700 transition-colors duration-500">
-                  <div className="absolute top-0 left-0 w-40 h-40 bg-amber-500/5 group-hover:bg-amber-500/15 rounded-full blur-3xl transition-all duration-700"></div>
-                  <div className="relative z-10">
-                    <div className="h-14 w-14 bg-zinc-800 rounded-full flex items-center justify-center mb-8 border border-zinc-700 text-amber-400 group-hover:scale-110 group-hover:bg-amber-500/10 transition-all duration-300">
-                      <Sun className="h-6 w-6" />
-                    </div>
-                    <h3 className="text-2xl font-bold text-white mb-4 tracking-tight">Smart Climate</h3>
-                    <p className="text-zinc-400 font-medium leading-relaxed">Integrated API forecasting ensures you never pack a swimsuit for a storm.</p>
-                  </div>
-                </div>
-
-                {/* Large Hotel Card */}
-                <div className="md:col-span-2 bg-zinc-900/40 backdrop-blur-sm border border-zinc-800/50 p-10 md:p-14 rounded-[2rem] flex flex-col justify-between relative overflow-hidden group hover:border-zinc-700 transition-colors duration-500">
-                  <div className="absolute bottom-0 right-0 w-64 h-64 bg-teal-500/5 group-hover:bg-teal-500/15 rounded-full blur-3xl transition-all duration-700"></div>
-                  <div className="relative z-10">
-                    <div className="h-14 w-14 bg-zinc-800 rounded-full flex items-center justify-center mb-8 border border-zinc-700 text-teal-400 group-hover:scale-110 group-hover:bg-teal-500/10 transition-all duration-300">
-                      <BedDouble className="h-6 w-6" />
-                    </div>
-                    <div className="flex items-center gap-3 mb-4">
-                      <h3 className="text-3xl font-bold text-white tracking-tight">Hybrid Aggregator</h3>
-                      <span className="bg-teal-500/10 text-teal-400 px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase border border-teal-500/20">Exclusive</span>
-                    </div>
-                    <p className="text-zinc-400 text-lg font-medium leading-relaxed max-w-md">Compare standard Booking.com listings directly alongside verified, exclusive AERO Hotel Partners.</p>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          </section>
-
-          {/* BOTTOM CTA */}
-          <section className="py-32 relative z-10 border-t border-zinc-800/50 mt-12">
-            <div className="max-w-4xl mx-auto px-6 text-center">
-              <Globe2 className="h-16 w-16 mx-auto mb-8 text-zinc-600" />
-              <h2 className="text-5xl md:text-6xl font-black mb-10 tracking-tighter text-white">Your adventure begins.</h2>
-              <button onClick={() => setShowLanding(false)} className="inline-flex bg-emerald-500 text-zinc-950 px-10 py-5 rounded-full text-lg font-bold hover:bg-emerald-400 hover:scale-105 transition-all shadow-[0_0_30px_rgba(16,185,129,0.2)]">
-                Create Free Account
-              </button>
-            </div>
-          </section>
-        </div>
+        <LandingPage
+          onLogin={(mode = "login") => {
+            setIsLoginMode(mode !== "signup");
+            setShowLanding(false);
+          }}
+        />
       );
     }
 
@@ -923,64 +730,32 @@ export default function Home() {
   // AUTHENTICATED FLOW (DASHBOARD)
   // ==========================================
   return (
-    <div className="flex h-screen bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20">
+    <div className="flex h-screen bg-zinc-950 font-sans text-white overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
 
       {/* MOBILE MENU BLUR */}
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-md z-40 md:hidden transition-opacity" onClick={() => setIsMobileMenuOpen(false)} />
-      )}
+      <Sidebar isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
 
-      {/* FLOATING SIDEBAR (EDITORIAL STYLE) */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col transform transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] print:hidden ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"} md:relative md:translate-x-0`}>
-        <div className="h-20 flex items-center px-8 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-          <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-3 shadow-sm">
-            <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
-          </div>
-          <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
-          <button onClick={() => setIsMobileMenuOpen(false)} className="ml-auto md:hidden p-2 text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><X className="h-5 w-5" /></button>
-        </div>
-        
-        <nav className="flex-1 px-4 py-8 overflow-y-auto custom-scrollbar flex flex-col gap-2">
-          <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white rounded-2xl font-bold transition-all"><Map className="h-5 w-5 mr-3 text-emerald-600 dark:text-emerald-400" /> Dashboard</Link>
-          <Link href="/itineraries" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Calendar className="h-5 w-5 mr-3 opacity-70" /> Itineraries</Link>
-          <Link href="/chat" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all">
-            <MessageSquare className="h-5 w-5 mr-3 opacity-70" /> Group Chat</Link>
-          <Link href="/expenses" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><CreditCard className="h-5 w-5 mr-3 opacity-70" /> Expenses</Link>
-          <Link href="/flights" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Plane className="h-5 w-5 mr-3 opacity-70" /> Book Flights</Link>
-          <Link href="/hotels" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><BedDouble className="h-5 w-5 mr-3 opacity-70" /> Book Hotels</Link>
-          <Link href="/history" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><History className="h-5 w-5 mr-3 opacity-70" /> Trip History</Link>
-          <Link href="/settings" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Settings className="h-5 w-5 mr-3 opacity-70" /> Settings</Link>
-          
-          <div className="mt-auto pt-6 border-t border-zinc-200 dark:border-zinc-800">
-            <Link href="/about" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all">
-              <Info className="h-5 w-5 mr-3 opacity-70" /> About Us
-            </Link>
-          </div>
-        </nav>
-      </aside>
-
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
+        <div className="absolute top-0 left-1/4 w-[800px] h-[300px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none z-0"></div>
 
         {/* MOBILE TOP BAR */}
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-20 bg-zinc-950/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0">
           <div className="flex items-center">
-            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
-              <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
+            <div className="h-8 w-8 bg-emerald-500/10 rounded-full flex items-center justify-center mr-2 border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+              <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
+            <span className="text-xl font-black tracking-widest uppercase text-white">AERO</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             {/* ✨ TRIP WRAPPED BUTTON */}
             {completedWrapTrip && (
               <button 
                 onClick={() => setIsWrapOpen(true)}
-                className="flex items-center justify-center bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 p-2 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:bg-emerald-500/20 active:scale-95"
-                title="View Trip Wrapped"
+                className="flex items-center justify-center bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 p-2 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105"
               >
-                <Zap className="h-5 w-5" />
+                <Zap className="h-4 w-4" />
               </button>
             )}
-            {/* ✨ UPDATED MOBILE DP */}
             <img 
               src={user.photoURL || fallbackAvatar} 
               alt="Profile" 
@@ -989,50 +764,44 @@ export default function Home() {
                 e.currentTarget.onerror = null; 
                 e.currentTarget.src = fallbackAvatar;
               }}
-              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-sm" 
+              className="h-8 w-8 rounded-full border border-zinc-800 object-cover shadow-sm" 
             />
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-400 hover:text-white transition-colors"><Menu className="h-6 w-6" /></button>
           </div>
         </div>
 
-        {/* DESKTOP HEADER (MINIMALIST) */}
+        {/* DESKTOP HEADER (PRO GLASS) */}
         <header className="hidden md:flex h-24 items-center justify-end px-12 z-20 shrink-0 sticky top-0 transition-all">
-          <div className="flex items-center gap-5">
-            {/* ✨ TRIP WRAPPED BUTTON */}
+          <div className="flex items-center gap-4 bg-zinc-900/50 backdrop-blur-3xl border border-white/5 px-2.5 py-2.5 rounded-[2rem] shadow-2xl">
             {completedWrapTrip && (
               <button 
                 onClick={() => setIsWrapOpen(true)}
-                className="flex items-center justify-center bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 p-2.5 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:bg-emerald-500/20 active:scale-95"
+                className="flex items-center justify-center bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 p-2.5 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105 hover:bg-emerald-500/30 ml-2"
                 title="View Trip Wrapped"
               >
-                <Zap className="h-5 w-5" />
+                <Zap className="h-4 w-4" />
               </button>
             )}
-            <button onClick={() => setIsJoinModalOpen(true)} className="flex items-center text-zinc-500 dark:text-zinc-400 px-4 py-2 rounded-full font-bold hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all text-sm active:scale-95">
-              <Users className="h-4 w-4 mr-2" /> Join Trip
+            <button onClick={() => setIsJoinModalOpen(true)} className="flex items-center text-zinc-400 px-5 py-2 rounded-full font-bold hover:text-white hover:bg-white/5 transition-all text-sm tracking-wide">
+              <Users className="h-4 w-4 mr-2" /> Join
             </button>
-            <button onClick={() => setIsModalOpen(true)} className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-6 py-2.5 rounded-full font-bold hover:opacity-90 transition-all shadow-sm text-sm active:scale-95">
-              <Plus className="h-4 w-4 mr-2" /> New Trip
+            <button onClick={() => setIsModalOpen(true)} className="flex items-center bg-white text-zinc-950 px-6 py-2 rounded-full font-black hover:bg-zinc-200 transition-all shadow-[0_0_20px_rgba(255,255,255,0.15)] text-sm tracking-wide active:scale-95">
+              <Plus className="h-4 w-4 mr-2" /> Plan Route
             </button>
-
-            <div className="h-8 w-px bg-zinc-200 dark:bg-zinc-800 mx-2"></div>
-
-            <div className="flex items-center gap-4">
-              {/* ✨ UPDATED DESKTOP DP */}
-              <img 
-                src={user.photoURL || fallbackAvatar} 
-                alt="Profile" 
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.onerror = null; 
-                  e.currentTarget.src = fallbackAvatar;
-                }}
-                className="h-10 w-10 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-inner" 
-              />
-              <button onClick={() => signOut(auth)} className="text-zinc-400 hover:text-red-500 transition-colors p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-500/10" title="Log Out">
-                <LogOut className="h-5 w-5" />
-              </button>
-            </div>
+            <div className="h-6 w-px bg-white/10 mx-2"></div>
+            <img 
+              src={user.photoURL || fallbackAvatar} 
+              alt="Profile" 
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.onerror = null; 
+                e.currentTarget.src = fallbackAvatar;
+              }}
+              className="h-9 w-9 rounded-full border border-white/10 object-cover shadow-inner ml-1" 
+            />
+            <button onClick={() => signOut(auth)} className="text-zinc-500 hover:text-rose-400 transition-colors p-2 rounded-full hover:bg-rose-500/10 mr-1" title="Disconnect">
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </header>
 
@@ -1040,78 +809,88 @@ export default function Home() {
           <div className="max-w-[1200px] mx-auto pb-24">
 
             {/* EDITORIAL WELCOME AREA */}
-            <div className="mb-16 mt-4 md:mt-0 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <p className="text-zinc-500 dark:text-zinc-400 font-bold tracking-widest uppercase text-[11px] mb-3">Overview</p>
-              <h1 className="text-4xl md:text-6xl font-black text-zinc-900 dark:text-white tracking-tighter leading-tight">
-                Welcome back,<br/>{user.displayName?.split(" ")[0] || "Traveler"}.
+            <div className="mb-14 mt-4 md:mt-0 animate-in fade-in slide-in-from-bottom-4 duration-700">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/5 text-zinc-400 text-[10px] font-bold mb-6 uppercase tracking-widest shadow-lg">
+                <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></div> Secure Workspace connected
+              </div>
+              <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter leading-[1.05]">
+                Welcome back,<br/><span className="text-zinc-500">{user.displayName?.split(" ")[0] || "Traveler"}.</span>
               </h1>
             </div>
 
-            {/* QUICK STATS (CLEAN BOXES) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 mb-16 animate-in fade-in slide-in-from-bottom-4 duration-700 delay-100">
-              <div className="bg-white dark:bg-zinc-900/50 p-6 rounded-3xl border border-zinc-200 dark:border-zinc-800/50 shadow-sm flex flex-col justify-between h-36">
-                <div className="flex justify-between items-start">
-                  <div className="h-10 w-10 bg-zinc-50 dark:bg-zinc-800 rounded-full flex items-center justify-center text-zinc-900 dark:text-white"><Globe className="h-5 w-5" /></div>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Your Trips</p>
-                  <p className="text-3xl font-black text-zinc-900 dark:text-white tracking-tighter">{trips.length}</p>
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-zinc-900/50 p-6 rounded-3xl border border-zinc-200 dark:border-zinc-800/50 shadow-sm flex flex-col justify-between h-36 cursor-pointer hover:border-zinc-300 dark:hover:border-zinc-700 transition-all group" onClick={() => setIsJoinModalOpen(true)}>
-                <div className="flex justify-between items-start">
-                  <div className="h-10 w-10 bg-zinc-50 dark:bg-zinc-800 rounded-full flex items-center justify-center text-zinc-900 dark:text-white group-hover:scale-110 transition-transform"><Users className="h-5 w-5" /></div>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Invite Code</p>
-                  <p className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight">Join a trip</p>
+            {/* ASYMMETRIC BENTO GRID STATS */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6 mb-16 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100 relative z-20">
+              
+              {/* Box 1: Large Counter */}
+              <div className="md:col-span-2 bg-gradient-to-br from-zinc-900 to-zinc-950 p-8 rounded-[2rem] border border-white/5 relative overflow-hidden group">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-[80px] group-hover:bg-emerald-500/15 transition-all duration-700"></div>
+                <div className="relative z-10 flex flex-col justify-between h-full min-h-[160px]">
+                  <div className="flex justify-between items-start">
+                    <div className="h-12 w-12 bg-white/5 backdrop-blur-md rounded-2xl flex items-center justify-center text-emerald-400 border border-white/10 shadow-lg group-hover:scale-110 transition-transform duration-500"><Globe className="h-6 w-6" /></div>
+                  </div>
+                  <div className="mt-8">
+                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1 drop-shadow-md">Active Excursions</p>
+                    <p className="text-6xl font-black text-white tracking-tighter drop-shadow-lg">{trips.length}</p>
+                  </div>
                 </div>
               </div>
 
-              <div className="bg-zinc-900 dark:bg-white p-6 rounded-3xl shadow-lg flex flex-col justify-between h-36 cursor-pointer hover:opacity-90 transition-all group" onClick={() => setIsModalOpen(true)}>
-                <div className="flex justify-between items-start">
-                  <div className="h-10 w-10 bg-white/10 dark:bg-zinc-900/10 rounded-full flex items-center justify-center text-white dark:text-zinc-900 group-hover:scale-110 transition-transform"><Plus className="h-5 w-5" /></div>
+              {/* Box 2: Join Trip Action */}
+              <div className="bg-zinc-900/40 backdrop-blur-sm p-8 rounded-[2rem] border border-white/5 relative overflow-hidden group cursor-pointer hover:border-sky-500/30 hover:bg-zinc-900/80 transition-all duration-500 shadow-xl" onClick={() => setIsJoinModalOpen(true)}>
+                <div className="absolute bottom-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-[60px] group-hover:bg-sky-500/20 transition-all duration-700"></div>
+                <div className="relative z-10 flex flex-col justify-between h-full min-h-[160px]">
+                  <div className="h-12 w-12 bg-white/5 rounded-2xl flex items-center justify-center text-sky-400 border border-white/10 group-hover:scale-110 transition-transform duration-500"><Users className="h-6 w-6" /></div>
+                  <div className="mt-8">
+                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Invite Code</p>
+                    <p className="text-xl font-bold text-white tracking-tight">Join existing</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mb-1">Draft Itinerary</p>
-                  <p className="text-xl font-bold text-white dark:text-zinc-900 tracking-tight">Plan new trip</p>
+              </div>
+
+              {/* Box 3: Plan New Action */}
+              <div className="bg-white p-8 rounded-[2rem] relative overflow-hidden group cursor-pointer hover:scale-[1.02] transition-transform duration-500 shadow-[0_0_40px_rgba(255,255,255,0.05)] hover:shadow-[0_0_40px_rgba(16,185,129,0.2)]" onClick={() => setIsModalOpen(true)}>
+                <div className="relative z-10 flex flex-col justify-between h-full min-h-[160px]">
+                  <div className="h-12 w-12 bg-zinc-100 rounded-2xl flex items-center justify-center text-zinc-900 shadow-sm border border-zinc-200 group-hover:bg-emerald-500 group-hover:text-white group-hover:border-emerald-400 transition-all duration-500"><Plus className="h-6 w-6" /></div>
+                  <div className="mt-8">
+                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Draft Itinerary</p>
+                    <p className="text-xl font-black text-zinc-950 tracking-tight">Plan new route</p>
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* TRIPS SECTION HEADER */}
-            <div className="flex justify-between items-end mb-8">
-              <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">Your Destinations</h2>
+            <div className="flex justify-between items-end mb-8 border-b border-white/5 pb-4">
+              <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">Your Destinations</h2>
             </div>
 
-            {/* TRIPS GRID (FLOATING PILL DESIGN) */}
+            {/* TRIPS GRID (PRO GLASSMORPHISM DESIGN) */}
             {isLoading ? (
-              <div className="flex justify-center py-20"><div className="animate-spin h-8 w-8 border-4 border-zinc-900 dark:border-white border-t-transparent rounded-full"></div></div>
+              <div className="flex justify-center py-32"><div className="animate-spin h-10 w-10 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full"></div></div>
             ) : trips.length === 0 ? (
-              <div className="text-center py-32 bg-transparent rounded-3xl border border-dashed border-zinc-300 dark:border-zinc-800 animate-in zoom-in-95 duration-500">
-                <div className="h-16 w-16 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm">
-                  <Map className="h-6 w-6 text-zinc-400 dark:text-zinc-500" />
+              <div className="text-center py-32 bg-zinc-900/20 backdrop-blur-sm rounded-[2rem] border border-dashed border-white/10 animate-in zoom-in-95 duration-500">
+                <div className="h-20 w-20 bg-zinc-900/80 border border-white/5 rounded-full flex items-center justify-center mx-auto mb-6 shadow-2xl">
+                  <Map className="h-8 w-8 text-zinc-500" />
                 </div>
-                <h3 className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight">No trips found</h3>
-                <p className="text-zinc-500 dark:text-zinc-400 font-medium mt-2 mb-8 text-sm">Create or join a trip to get started.</p>
-                <button onClick={() => setIsModalOpen(true)} className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-8 py-3 rounded-full font-bold shadow-md hover:opacity-90 transition-opacity active:scale-95 text-sm">Start Planning</button>
+                <h3 className="text-2xl font-black text-white tracking-tight">No excursions found</h3>
+                <p className="text-zinc-400 font-medium mt-2 mb-8 max-w-sm mx-auto">Your workspace is empty. Create a new trip or enter a friend's invite code to begin.</p>
+                <button onClick={() => setIsModalOpen(true)} className="bg-white text-zinc-950 px-10 py-4 rounded-full font-black shadow-[0_0_30px_rgba(255,255,255,0.1)] hover:bg-zinc-200 hover:scale-105 transition-all active:scale-95 text-sm uppercase tracking-widest">Deploy Trip</button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 md:gap-8 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
                 {trips.map((trip) => (
-                  <div key={trip.id} onClick={() => router.push(`/trips/${trip.id}`)} className="group relative h-96 rounded-[2rem] overflow-hidden shadow-sm hover:shadow-2xl hover:shadow-zinc-500/20 dark:hover:shadow-black/50 hover:-translate-y-2 transition-all duration-500 cursor-pointer bg-zinc-200 dark:bg-zinc-800">
+                  <div key={trip.id} onClick={() => router.push(`/trips/${trip.id}`)} className="group relative h-[400px] rounded-[2rem] overflow-hidden shadow-2xl hover:shadow-[0_0_40px_rgba(16,185,129,0.15)] hover:-translate-y-2 transition-all duration-500 cursor-pointer bg-zinc-900 border border-white/5 hover:border-emerald-500/30">
                     
                     {/* Full Cover Image */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={trip.imageUrl || getTripImage(trip.id)} alt={trip.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
+                    <img src={trip.imageUrl || getTripImage(trip.id)} alt={trip.title} className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 group-hover:rotate-1 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] saturate-[0.8] group-hover:saturate-100" />
                     
                     {/* Dark Gradient Overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-80 group-hover:opacity-90 transition-opacity duration-500"></div>
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/90 opacity-90 group-hover:opacity-100 transition-opacity duration-500 z-10"></div>
 
-                    {/* ✨ UPDATED: Top Right Admin Actions */}
+                    {/* ✨ ADMIN BAR (Top Right) */}
                     {trip.adminId === user.uid && (
-                      <div className="absolute top-5 right-5 z-20 flex flex-col gap-2">
+                      <div className="absolute top-4 right-4 z-20 flex gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1119,39 +898,48 @@ export default function Home() {
                             setNewEndDate(trip.endDate);
                             setIsExtendModalOpen(true);
                           }}
-                          className="h-10 w-10 bg-sky-500 text-zinc-950 hover:bg-sky-400 backdrop-blur-md border border-sky-400/50 rounded-full flex items-center justify-center transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 shadow-[0_0_15px_rgba(14,165,233,0.3)] scale-100 md:scale-90 md:group-hover:scale-100"
-                          title="Extend Trip Duration"
+                          className="h-10 w-10 bg-black/40 hover:bg-sky-500 backdrop-blur-xl border border-white/10 text-zinc-300 hover:text-white rounded-full flex items-center justify-center transition-all shadow-xl hover:shadow-[0_0_20px_rgba(14,165,233,0.4)] hover:border-sky-400"
+                          title="Extend Duration"
                         >
                           <Calendar className="h-4 w-4" />
                         </button>
                         <button
                           onClick={(e) => handleArchiveTrip(e, trip.id, trip.title)}
-                          className="h-10 w-10 bg-white/10 hover:bg-white backdrop-blur-md border border-white/20 text-white hover:text-zinc-900 rounded-full flex items-center justify-center transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 shadow-lg scale-100 md:scale-90 md:group-hover:scale-100"
-                          title="Archive Trip"
+                          className="h-10 w-10 bg-black/40 hover:bg-rose-500 backdrop-blur-xl border border-white/10 text-zinc-300 hover:text-white rounded-full flex items-center justify-center transition-all shadow-xl hover:shadow-[0_0_20px_rgba(244,63,94,0.4)] hover:border-rose-400"
+                          title="Archive"
                         >
                           <Archive className="h-4 w-4" />
                         </button>
                       </div>
                     )}
 
-                    {/* Floating Pill Info Box */}
-                    <div className="absolute bottom-5 left-5 right-5 bg-white/10 dark:bg-black/20 backdrop-blur-xl border border-white/20 p-5 rounded-3xl flex justify-between items-center shadow-2xl transform translate-y-2 group-hover:translate-y-0 transition-transform duration-500">
+                    {/* ✨ PRO GLASS BOTTOM BAR */}
+                    <div className="absolute bottom-0 left-0 right-0 bg-black/40 backdrop-blur-2xl border-t border-white/10 p-6 flex justify-between items-center z-20 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-500">
                       <div className="min-w-0 pr-4">
-                        <h3 className="text-xl font-bold text-white truncate drop-shadow-md mb-1.5">{trip.title}</h3>
-                        <div className="flex items-center gap-3">
-                          <span className="flex items-center text-white/90 text-xs font-bold">
-                            <Calendar className="h-3.5 w-3.5 mr-1 opacity-80" /> {new Date(trip.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        <h3 className="text-2xl font-black text-white truncate drop-shadow-lg mb-2">{trip.title}</h3>
+                        <div className="flex items-center gap-4">
+                          <span className="flex items-center text-emerald-400 text-xs font-bold tracking-widest uppercase">
+                            <Clock className="h-3.5 w-3.5 mr-1.5" /> {new Date(trip.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                           </span>
-                          <span className="h-1 w-1 bg-white/50 rounded-full"></span>
-                          <span className="flex items-center text-white/90 text-xs font-bold">
-                            <Users className="h-3.5 w-3.5 mr-1 opacity-80" /> {trip.members?.length || 1}
-                          </span>
+                          <span className="h-1 w-1 bg-white/20 rounded-full"></span>
+                          <div className="flex items-center">
+                            <div className="flex -space-x-2">
+                              {trip.members?.slice(0, 3).map((_, i) => (
+                                <div key={i} className="h-6 w-6 rounded-full bg-zinc-800 border border-black flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+                                  <UserIcon className="h-3 w-3 text-zinc-400" />
+                                </div>
+                              ))}
+                            </div>
+                            {(trip.members?.length || 1) > 3 && (
+                              <span className="ml-2 text-[10px] font-bold text-zinc-400">+{trip.members!.length - 3}</span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       
-                      {/* Enter Button */}
-                      <div className="h-12 w-12 shrink-0 bg-white text-zinc-900 rounded-full flex items-center justify-center shadow-lg group-hover:bg-emerald-500 group-hover:text-zinc-950 transition-colors duration-300">
-                        <ArrowRight className="h-5 w-5" />
+                      {/* Enter Button (Floating Arrow) */}
+                      <div className="h-12 w-12 shrink-0 bg-white/10 border border-white/20 text-white rounded-full flex items-center justify-center group-hover:bg-emerald-500 group-hover:border-emerald-400 group-hover:text-zinc-950 transition-all duration-300 shadow-xl group-hover:shadow-[0_0_20px_rgba(16,185,129,0.3)]">
+                        <ArrowRight className="h-5 w-5 -rotate-45 group-hover:rotate-0 transition-transform duration-300" />
                       </div>
                     </div>
 
@@ -1165,34 +953,34 @@ export default function Home() {
 
       {/* CREATE TRIP MODAL (MINIMAL) */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
-          <div className="bg-white dark:bg-zinc-950 rounded-[2rem] p-8 md:p-10 w-full max-w-lg shadow-2xl relative animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-zinc-800">
-            <button onClick={() => !isSubmitting && setIsModalOpen(false)} className="absolute top-6 right-6 text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
+          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-10 w-full max-w-lg shadow-2xl relative animate-in zoom-in-95 duration-200 border border-white/10">
+            <button onClick={() => !isSubmitting && setIsModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
 
             <div className="mb-8">
-              <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">Plan New Trip</h2>
-              <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 mt-1">Set the dates. We'll handle the rest.</p>
+              <h2 className="text-3xl font-black text-white tracking-tight">Deploy Route</h2>
+              <p className="text-sm font-medium text-zinc-400 mt-2">Initialize your next dynamic excursion.</p>
             </div>
 
             <form onSubmit={handleCreateTrip} className="flex flex-col gap-6">
               <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Destination / Title</label>
-                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Summer in Tokyo" className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-1 focus:ring-zinc-400 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder-zinc-400 text-lg" required />
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Destination / Designation</label>
+                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Summer in Tokyo" className="w-full bg-zinc-900 border border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-white transition-all placeholder-zinc-600 text-lg shadow-inner" required />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Start Date</label>
-                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all cursor-pointer dark:[color-scheme:dark]" required />
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Launch Date</label>
+                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-zinc-900 border border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-white transition-all cursor-pointer [color-scheme:dark] shadow-inner" required />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">End Date</label>
-                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all cursor-pointer dark:[color-scheme:dark]" required />
+                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Return Date</label>
+                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-zinc-900 border border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-white transition-all cursor-pointer [color-scheme:dark] shadow-inner" required />
                 </div>
               </div>
               <div className="flex justify-end gap-3 mt-4 pt-6">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3.5 text-zinc-500 hover:bg-zinc-100 dark:bg-zinc-900 rounded-xl font-bold transition-colors w-full sm:w-auto">Cancel</button>
-                <button type="submit" disabled={isSubmitting} className="px-8 py-3.5 text-white dark:text-zinc-950 bg-zinc-900 dark:bg-white hover:opacity-90 rounded-xl font-bold transition-all w-full sm:w-auto disabled:opacity-50 flex justify-center items-center active:scale-95">
-                  {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Create Trip"}
+                <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl font-bold transition-colors w-full sm:w-auto text-sm uppercase tracking-widest">Abort</button>
+                <button type="submit" disabled={isSubmitting} className="px-8 py-3.5 text-zinc-950 bg-white hover:bg-emerald-400 rounded-xl font-bold shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:shadow-[0_0_30px_rgba(16,185,129,0.3)] transition-all w-full sm:w-auto disabled:opacity-50 flex justify-center items-center active:scale-95 text-sm uppercase tracking-widest">
+                  {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Deploy"}
                 </button>
               </div>
             </form>
@@ -1202,32 +990,32 @@ export default function Home() {
 
       {/* EXTEND TRIP MODAL */}
       {isExtendModalOpen && selectedTripToExtend && (
-        <div className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
-          <div className="bg-white dark:bg-zinc-950 rounded-[2rem] p-8 md:p-10 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-zinc-800">
-            <button onClick={() => !isExtending && setIsExtendModalOpen(false)} className="absolute top-6 right-6 text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
+          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-10 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-white/10">
+            <button onClick={() => !isExtending && setIsExtendModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
 
             <div className="mb-6">
-              <div className="h-12 w-12 bg-sky-500/10 text-sky-500 rounded-full flex items-center justify-center mb-4 border border-sky-500/20">
+              <div className="h-12 w-12 bg-sky-500/10 text-sky-400 rounded-full flex items-center justify-center mb-4 border border-sky-500/20 shadow-[0_0_15px_rgba(14,165,233,0.2)]">
                 <Calendar className="h-6 w-6" />
               </div>
-              <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">Extend Trip</h2>
-              <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 mt-1">Select a new end date for <span className="font-bold text-zinc-900 dark:text-white">{selectedTripToExtend.title}</span>.</p>
+              <h2 className="text-2xl font-black text-white tracking-tight">Extend Trip</h2>
+              <p className="text-sm font-medium text-zinc-400 mt-1">Select a new return date for <span className="font-bold text-sky-400">{selectedTripToExtend.title}</span>.</p>
             </div>
 
             <form onSubmit={handleExtendTripSubmit} className="flex flex-col gap-6">
               <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">New End Date</label>
+                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">New Return Date</label>
                 <input 
                   type="date" 
                   value={newEndDate} 
                   min={selectedTripToExtend.endDate} 
                   onChange={(e) => setNewEndDate(e.target.value)} 
-                  className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all cursor-pointer dark:[color-scheme:dark]" 
+                  className="w-full bg-zinc-900 border border-white/5 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl p-4 outline-none font-bold text-white transition-all cursor-pointer [color-scheme:dark] shadow-inner" 
                   required 
                 />
               </div>
-              <button type="submit" disabled={isExtending} className="w-full bg-sky-500 text-zinc-950 py-4 rounded-xl font-bold transition-all text-base disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-sky-400 shadow-[0_0_15px_rgba(14,165,233,0.3)]">
-                {isExtending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Confirm Extension"}
+              <button type="submit" disabled={isExtending} className="w-full bg-sky-500 text-zinc-950 py-4 rounded-xl font-bold transition-all text-sm uppercase tracking-widest disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-sky-400 shadow-[0_0_15px_rgba(14,165,233,0.3)] border border-sky-400/50">
+                {isExtending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Confirm Update"}
               </button>
             </form>
           </div>
@@ -1236,14 +1024,14 @@ export default function Home() {
 
       {/* JOIN TRIP MODAL (MINIMAL) */}
       {isJoinModalOpen && (
-        <div className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
-          <div className="bg-white dark:bg-zinc-950 rounded-[2rem] p-8 md:p-12 w-full max-w-sm shadow-2xl relative text-center animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-zinc-800">
-            <button onClick={() => !isSubmitting && setIsJoinModalOpen(false)} className="absolute top-6 right-6 text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
+          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-12 w-full max-w-sm shadow-2xl relative text-center animate-in zoom-in-95 duration-200 border border-white/10">
+            <button onClick={() => !isSubmitting && setIsJoinModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
             
-            <div className="h-16 w-16 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center text-zinc-900 dark:text-white mx-auto mb-6 shadow-sm"><Users className="h-6 w-6" /></div>
+            <div className="h-16 w-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center text-sky-400 mx-auto mb-6 shadow-lg shadow-sky-500/10"><Users className="h-6 w-6" /></div>
             
-            <h2 className="text-2xl font-black text-zinc-900 dark:text-white mb-2 tracking-tight">Join a Trip</h2>
-            <p className="text-zinc-500 dark:text-zinc-400 font-medium mb-8 text-sm">Enter the 6-character code shared by your friend.</p>
+            <h2 className="text-2xl font-black text-white mb-2 tracking-tight">Sync Workspace</h2>
+            <p className="text-zinc-400 font-medium mb-8 text-sm">Enter the access code to join.</p>
             
             <form onSubmit={handleJoinTrip} className="flex flex-col gap-6">
               <div>
@@ -1253,12 +1041,12 @@ export default function Home() {
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   placeholder="X7B9K2"
                   maxLength={6}
-                  className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 focus:border-zinc-400 focus:ring-1 focus:ring-zinc-400 rounded-xl p-5 text-center text-3xl font-black tracking-[0.4em] uppercase outline-none transition-all placeholder-zinc-300 dark:placeholder-zinc-700 text-zinc-900 dark:text-white"
+                  className="w-full bg-zinc-900 border border-white/5 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl p-5 text-center text-3xl font-black tracking-[0.4em] uppercase outline-none transition-all placeholder-zinc-700 text-white shadow-inner"
                   required
                 />
               </div>
-              <button type="submit" disabled={isSubmitting} className="w-full bg-emerald-500 text-zinc-950 py-4 rounded-xl font-bold transition-all text-base disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-emerald-400">
-                {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Join Adventure"}
+              <button type="submit" disabled={isSubmitting} className="w-full bg-sky-500 text-zinc-950 py-4 rounded-xl font-bold transition-all text-sm uppercase tracking-widest disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-sky-400 shadow-[0_0_20px_rgba(14,165,233,0.3)] border border-sky-400/50">
+                {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Authenticate"}
               </button>
             </form>
           </div>
@@ -1267,40 +1055,40 @@ export default function Home() {
 
       {/* ✨ CUSTOM ALERT DIALOG MODAL */}
       {dialog.isOpen && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-zinc-900/60 dark:bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-zinc-950 rounded-[2.5rem] p-8 md:p-10 max-w-md w-full shadow-2xl border border-zinc-200 dark:border-zinc-800 animate-in zoom-in-95 duration-200 relative">
-            <button onClick={closeDialog} className="absolute top-6 right-6 text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors active:scale-95">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-10 max-w-md w-full shadow-2xl border border-white/10 animate-in zoom-in-95 duration-200 relative">
+            <button onClick={closeDialog} className="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors active:scale-95 bg-zinc-900 p-2 rounded-full">
               <X className="h-4 w-4" />
             </button>
             
             <div className="flex items-center gap-4 mb-6">
-              <div className={`h-14 w-14 rounded-full flex items-center justify-center shrink-0 border shadow-sm ${
-                dialog.type === 'danger' ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-500 border-rose-200 dark:border-rose-500/20' :
-                dialog.type === 'warning' ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-500 border-amber-200 dark:border-amber-500/20' :
-                'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-500 border-emerald-200 dark:border-emerald-500/20'
+              <div className={`h-14 w-14 rounded-2xl flex items-center justify-center shrink-0 border shadow-lg ${
+                dialog.type === 'danger' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
+                dialog.type === 'warning' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
               }`}>
                 {dialog.type === 'danger' ? <AlertTriangle className="h-6 w-6" /> : 
                  dialog.type === 'warning' ? <AlertTriangle className="h-6 w-6" /> : 
                  <Info className="h-6 w-6" />}
               </div>
-              <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">{dialog.title}</h3>
+              <h3 className="text-2xl font-black text-white tracking-tight">{dialog.title}</h3>
             </div>
             
-            <p className="text-zinc-600 dark:text-zinc-400 font-medium mb-10 leading-relaxed text-sm">
+            <p className="text-zinc-400 font-medium mb-10 leading-relaxed text-sm">
               {dialog.message}
             </p>
             
             <div className="flex flex-col sm:flex-row gap-3 justify-end">
               {dialog.cancelText && (
-                <button onClick={closeDialog} className="px-8 py-4 rounded-full font-bold text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors w-full sm:w-auto text-center active:scale-95">
+                <button onClick={closeDialog} className="px-8 py-4 rounded-full font-bold text-[10px] uppercase tracking-widest text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5 transition-colors w-full sm:w-auto text-center active:scale-95">
                   {dialog.cancelText}
                 </button>
               )}
               <button 
                 onClick={dialog.onConfirm || closeDialog} 
-                className={`px-8 py-4 rounded-full font-bold text-[10px] uppercase tracking-widest transition-all w-full sm:w-auto text-center active:scale-95 ${
-                  dialog.type === 'danger' ? 'bg-rose-500 hover:bg-rose-400 text-zinc-950 shadow-[0_0_15px_rgba(244,63,94,0.2)]' : 
-                  'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.2)]'
+                className={`px-8 py-4 rounded-full font-bold text-[10px] uppercase tracking-widest transition-all w-full sm:w-auto text-center active:scale-95 border ${
+                  dialog.type === 'danger' ? 'bg-rose-500 hover:bg-rose-400 text-zinc-950 shadow-[0_0_15px_rgba(244,63,94,0.3)] border-rose-400/50' : 
+                  'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.3)] border-emerald-400/50'
                 }`}
               >
                 {dialog.confirmText}

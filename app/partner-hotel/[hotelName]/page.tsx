@@ -1,15 +1,83 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
+
+import Sidebar from "../../components/Sidebar";
+import SpotlightCard from "../../components/landing/SpotlightCard";
+
 import { useState, useEffect, Suspense, useMemo } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
-import { collection, query, where, getDocs, addDoc, doc, updateDoc, arrayUnion, arrayRemove, onSnapshot, serverTimestamp, orderBy } from "firebase/firestore";
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  addDoc,
+  doc,
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
+  onSnapshot,
+  serverTimestamp,
+  orderBy,
+  Timestamp,
+} from "firebase/firestore";
 import { auth, db } from "../../lib/firebase";
 import { useCurrency } from "../../lib/useCurrency";
-import { MapPin, Star, Wifi, BedDouble, Users, Calendar, ArrowLeft, CheckCircle2, Shield, Loader2, Sparkles, X, Tv, Wind, ChevronDown, AlertCircle, ChevronLeft, ChevronRight, Image as ImageIcon, MessageSquare, ThumbsUp, ThumbsDown, Map as MapIcon, ArrowDownUp, PlaneTakeoff, CreditCard, Settings, Plane, Info, Search, Menu, Phone, Mail, Building2, Send, History, LogOut } from "lucide-react";
+import toast from "react-hot-toast";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  MapPin,
+  Star,
+  Wifi,
+  BedDouble,
+  Users,
+  Calendar,
+  ArrowLeft,
+  CheckCircle2,
+  Shield,
+  Loader2,
+  Sparkles,
+  X,
+  Tv,
+  Wind,
+  ChevronDown,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
+  MessageSquare,
+  ThumbsUp,
+  ThumbsDown,
+  Map as MapIcon,
+  ArrowDownUp,
+  PlaneTakeoff,
+  CreditCard,
+  Search,
+  Menu,
+  Phone,
+  Mail,
+  Building2,
+  Send,
+  LogOut,
+  ShieldCheck,
+  Clock,
+  Coffee,
+  Sparkle,
+} from "lucide-react";
 import Link from "next/link";
 
+const FALLBACK_HOTEL_IMAGE =
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1200&q=80";
+const FALLBACK_ROOM_IMAGE =
+  "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=900&q=80";
+
 const loadRazorpayScript = () => {
-  return new Promise((resolve) => {
+  return new Promise<boolean>((resolve) => {
+    if (typeof window !== "undefined" && (window as unknown as { Razorpay?: unknown }).Razorpay) {
+      resolve(true);
+      return;
+    }
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.onload = () => resolve(true);
@@ -49,49 +117,75 @@ interface Review {
   userName: string;
   rating: number;
   comment: string;
-  createdAt: any;
+  createdAt: Timestamp | { toMillis: () => number } | null;
   upvotedBy?: string[];
   downvotedBy?: string[];
   replies?: ReviewReply[];
+}
+
+interface TripSummary {
+  id: string;
+  title: string;
+}
+
+interface ChatMessage {
+  id: string;
+  senderId: string;
+  text: string;
+  timestamp?: Timestamp | null;
+}
+
+interface RazorpayResponse {
+  razorpay_payment_id: string;
+}
+
+function getAmenityIcon(label: string) {
+  const lower = label.toLowerCase();
+  if (lower.includes("wifi") || lower.includes("internet")) return <Wifi className="h-3.5 w-3.5 text-emerald-400" />;
+  if (lower.includes("tv") || lower.includes("screen")) return <Tv className="h-3.5 w-3.5 text-sky-400" />;
+  if (lower.includes("ac") || lower.includes("air") || lower.includes("climate")) return <Wind className="h-3.5 w-3.5 text-teal-400" />;
+  if (lower.includes("breakfast") || lower.includes("coffee") || lower.includes("dining")) return <Coffee className="h-3.5 w-3.5 text-amber-400" />;
+  return <Sparkle className="h-3.5 w-3.5 text-emerald-400" />;
 }
 
 function PartnerHotelContent() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
-  
-  const decodedHotelName = decodeURIComponent(params.hotelName as string);
-  
+
+  const decodedHotelName = decodeURIComponent((params.hotelName as string) || "");
+
   const [isAuthLoading, setIsAuthLoading] = useState(true);
-  
+
   const [checkIn, setCheckIn] = useState(searchParams.get("checkIn") || "");
-  const [arrivalTime, setArrivalTime] = useState("14:00"); 
+  const [arrivalTime, setArrivalTime] = useState("14:00");
   const [checkOut, setCheckOut] = useState(searchParams.get("checkOut") || "");
-  const [departureTime, setDepartureTime] = useState("11:00"); 
+  const [departureTime, setDepartureTime] = useState("11:00");
   const [guests, setGuests] = useState(searchParams.get("guests") || "2");
-  
+
   const [sortBy, setSortBy] = useState("recommended");
 
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  
-  const [hotelCoords, setHotelCoords] = useState<{lat: number, lng: number} | null>(null);
-  const [hotelContact, setHotelContact] = useState<{phone: string, email: string, uid: string} | null>(null);
+
+  const [hotelCoords, setHotelCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [hotelContact, setHotelContact] = useState<{ phone: string; email: string; uid: string } | null>(null);
+  const [hotelExteriorPhotos, setHotelExteriorPhotos] = useState<string[]>([]);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState<any[]>([]);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
 
-  const [trips, setTrips] = useState<any[]>([]);
+  const [trips, setTrips] = useState<TripSummary[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>("");
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [newRating, setNewRating] = useState(5);
   const [newComment, setNewComment] = useState("");
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
-  
+
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [isSubmittingReply, setIsSubmittingReply] = useState(false);
@@ -99,10 +193,10 @@ function PartnerHotelContent() {
   const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
   const [isBookingLoading, setIsBookingLoading] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(false);
-
   const [paymentStep, setPaymentStep] = useState<"FORM" | "PROCESSING">("FORM");
 
-  const [viewingPhotosFor, setViewingPhotosFor] = useState<Room | null>(null);
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [galleryTitle, setGalleryTitle] = useState<string>("");
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
 
   const [occupiedRoomIds, setOccupiedRoomIds] = useState<Set<string>>(new Set());
@@ -111,41 +205,60 @@ function PartnerHotelContent() {
   const { symbol, convert } = useCurrency();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+    let unsubscribeTrips: (() => void) | null = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      if (unsubscribeTrips) {
+        unsubscribeTrips();
+        unsubscribeTrips = null;
+      }
+
       if (!currentUser) {
         router.push("/");
       } else {
         setUser(currentUser);
         setIsAuthLoading(false);
-        
+
         const qTrips = query(
-          collection(db, "trips"), 
-          where("members", "array-contains", currentUser.uid), 
+          collection(db, "trips"),
+          where("members", "array-contains", currentUser.uid),
           where("status", "==", "active")
         );
-        onSnapshot(qTrips, (snapshot) => {
-          const tripsData = snapshot.docs.map(doc => ({ id: doc.id, title: doc.data().title }));
+        unsubscribeTrips = onSnapshot(qTrips, (snapshot) => {
+          const tripsData = snapshot.docs.map((d) => ({
+            id: d.id,
+            title: String(d.data().title || "Untitled Trip"),
+          }));
           setTrips(tripsData);
-          if (tripsData.length > 0 && !selectedTripId) {
-            setSelectedTripId(tripsData[0].id);
+          if (tripsData.length > 0) {
+            setSelectedTripId((prev) => prev || tripsData[0].id);
           }
         });
       }
     });
-    return () => unsubscribe();
-  }, [router, selectedTripId]);
+
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeTrips) unsubscribeTrips();
+    };
+  }, [router]);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         const qRooms = query(collection(db, "rooms"), where("hotelName", "==", decodedHotelName));
         const snapshotRooms = await getDocs(qRooms);
-        const fetchedRooms = snapshotRooms.docs.map(doc => ({
-          id: doc.id, ...doc.data()
+        const fetchedRooms = snapshotRooms.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
         })) as Room[];
         setRooms(fetchedRooms);
 
-        const qHotel = query(collection(db, "users"), where("hotelName", "==", decodedHotelName), where("role", "==", "hotel_partner"));
+        const qHotel = query(
+          collection(db, "users"),
+          where("hotelName", "==", decodedHotelName),
+          where("role", "==", "hotel_partner")
+        );
         const snapshotHotel = await getDocs(qHotel);
         if (!snapshotHotel.empty) {
           const hotelData = snapshotHotel.docs[0].data();
@@ -155,19 +268,35 @@ function PartnerHotelContent() {
           setHotelContact({
             phone: hotelData.hotelPhone || "",
             email: hotelData.hotelEmail || "",
-            uid: hotelData.uid || ""
+            uid: hotelData.uid || "",
           });
+
+          const rawExterior: string[] = Array.isArray(hotelData.exteriorImageUrls)
+            ? hotelData.exteriorImageUrls.filter(
+                (u: unknown): u is string => typeof u === "string" && u.trim() !== ""
+              )
+            : [];
+          if (
+            rawExterior.length === 0 &&
+            typeof hotelData.exteriorImageUrl === "string" &&
+            hotelData.exteriorImageUrl.trim()
+          ) {
+            rawExterior.push(hotelData.exteriorImageUrl.trim());
+          }
+          setHotelExteriorPhotos(rawExterior);
         }
 
         const qReviews = query(collection(db, "hotelReviews"), where("hotelName", "==", decodedHotelName));
         const snapshotReviews = await getDocs(qReviews);
-        const fetchedReviews = snapshotReviews.docs.map(doc => ({
-          id: doc.id, ...doc.data()
+        const fetchedReviews = snapshotReviews.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
         })) as Review[];
-        
-        fetchedReviews.sort((a, b) => b.createdAt?.toMillis() - a.createdAt?.toMillis());
-        setReviews(fetchedReviews);
 
+        fetchedReviews.sort(
+          (a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
+        );
+        setReviews(fetchedReviews);
       } catch (error) {
         console.error("Error fetching data:", error);
       } finally {
@@ -180,18 +309,20 @@ function PartnerHotelContent() {
 
   useEffect(() => {
     if (!isChatOpen || !user || !hotelContact) return;
-    
+
     const combinedChatId = `${user.uid}_${hotelContact.uid}`;
     const qMessages = query(
-      collection(db, "hotelChats"), 
-      where("chatId", "==", combinedChatId), 
+      collection(db, "hotelChats"),
+      where("chatId", "==", combinedChatId),
       orderBy("timestamp", "asc")
     );
-    
+
     const unsubscribeMessages = onSnapshot(qMessages, (snapshot) => {
-      setChatMessages(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setChatMessages(
+        snapshot.docs.map((d) => ({ id: d.id, ...d.data() })) as ChatMessage[]
+      );
     });
-    
+
     return () => unsubscribeMessages();
   }, [isChatOpen, user, hotelContact]);
 
@@ -202,11 +333,11 @@ function PartnerHotelContent() {
         return;
       }
       setIsCheckingAvailability(true);
-      
+
       try {
         const reqStart = new Date(`${checkIn}T${arrivalTime}`).getTime();
         const reqEnd = new Date(`${checkOut}T${departureTime}`).getTime();
-        
+
         if (reqStart >= reqEnd) {
           setOccupiedRoomIds(new Set());
           setIsCheckingAvailability(false);
@@ -218,12 +349,12 @@ function PartnerHotelContent() {
           where("hotelName", "==", decodedHotelName),
           where("status", "in", ["Approved", "Confirmed"])
         );
-        
+
         const snapshot = await getDocs(qBookings);
         const occupied = new Set<string>();
 
-        snapshot.docs.forEach(doc => {
-          const b = doc.data();
+        snapshot.docs.forEach((d) => {
+          const b = d.data();
           const bStart = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
           const bEnd = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
 
@@ -244,10 +375,10 @@ function PartnerHotelContent() {
   }, [checkIn, checkOut, arrivalTime, departureTime, decodedHotelName]);
 
   const displayedRooms = useMemo(() => {
-    let filtered = rooms.filter(room => {
-      const roomCapacity = room.maxGuests || 2; 
+    const filtered = rooms.filter((room) => {
+      const roomCapacity = room.maxGuests || 2;
       if (roomCapacity < Number(guests)) return false;
-      if (occupiedRoomIds.has(room.id)) return false; 
+      if (occupiedRoomIds.has(room.id)) return false;
       return true;
     });
 
@@ -260,23 +391,53 @@ function PartnerHotelContent() {
     return filtered;
   }, [rooms, guests, sortBy, occupiedRoomIds]);
 
-  const averageRating = reviews.length > 0 
-    ? (reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviews.length).toFixed(1) 
-    : "New";
+  const exteriorGallery = useMemo(() => {
+    return hotelExteriorPhotos.length > 0 ? hotelExteriorPhotos : [FALLBACK_HOTEL_IMAGE];
+  }, [hotelExteriorPhotos]);
 
-  const calculateNights = () => {
+  const lowestRate = useMemo(() => {
+    if (rooms.length === 0) return null;
+    return Math.min(...rooms.map((r) => r.price));
+  }, [rooms]);
+
+  const ratingBreakdown = useMemo(() => {
+    return [5, 4, 3, 2, 1].map((star) => {
+      const count = reviews.filter((r) => Math.round(r.rating) === star).length;
+      const pct = reviews.length > 0 ? Math.round((count / reviews.length) * 100) : 0;
+      return { star, count, pct };
+    });
+  }, [reviews]);
+
+  const averageRating =
+    reviews.length > 0
+      ? (reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviews.length).toFixed(1)
+      : "New";
+
+  const hotelCity = rooms.length > 0 ? rooms[0].city : "Verified Destination";
+  const heroImage = exteriorGallery[0] || FALLBACK_HOTEL_IMAGE;
+  const secondaryPhotos = exteriorGallery.slice(1, 3);
+
+  const hasInvalidDateRange = Boolean(
+    checkIn && checkOut && new Date(`${checkOut}T${departureTime}`).getTime() <= new Date(`${checkIn}T${arrivalTime}`).getTime()
+  );
+
+  const nights = useMemo(() => {
     if (!checkIn || !checkOut) return 1;
     const start = new Date(checkIn);
     const end = new Date(checkOut);
     const diffTime = end.getTime() - start.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays <= 0 ? 1 : diffDays;
-  };
+  }, [checkIn, checkOut]);
 
-  const nights = calculateNights();
   const totalPriceInBase = selectedRoom ? selectedRoom.price * nights : 0;
-  
   const isRoomCurrentlyOccupied = selectedRoom ? occupiedRoomIds.has(selectedRoom.id) : false;
+
+  const openGallery = (images: string[], title: string, startIndex = 0) => {
+    setGalleryImages(images.length > 0 ? images : [FALLBACK_HOTEL_IMAGE]);
+    setGalleryTitle(title);
+    setCurrentPhotoIndex(startIndex);
+  };
 
   const handleLogout = async () => {
     try {
@@ -289,21 +450,36 @@ function PartnerHotelContent() {
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) { alert("You must be logged in to leave a review."); return; }
+    if (!user) {
+      toast.error("Please sign in to post a review.");
+      return;
+    }
     if (!newComment.trim()) return;
 
     setIsSubmittingReview(true);
     try {
       const reviewData = {
-        hotelName: decodedHotelName, userId: user.uid, userName: user.displayName || "AERO Traveler",
-        rating: newRating, comment: newComment.trim(), createdAt: serverTimestamp(),
-        upvotedBy: [], downvotedBy: [], replies: []
+        hotelName: decodedHotelName,
+        userId: user.uid,
+        userName: user.displayName || "AERO Traveler",
+        rating: newRating,
+        comment: newComment.trim(),
+        createdAt: serverTimestamp(),
+        upvotedBy: [],
+        downvotedBy: [],
+        replies: [],
       };
       const docRef = await addDoc(collection(db, "hotelReviews"), reviewData);
-      setReviews([{ ...reviewData, id: docRef.id, createdAt: { toMillis: () => Date.now() } } as any, ...reviews]);
-      setNewComment(""); setNewRating(5);
+      setReviews((prev) => [
+        { ...reviewData, id: docRef.id, createdAt: { toMillis: () => Date.now() } },
+        ...prev,
+      ]);
+      setNewComment("");
+      setNewRating(5);
+      toast.success("Review published.");
     } catch (error) {
-      console.error("Error posting review:", error); alert("Failed to post review.");
+      console.error("Error posting review:", error);
+      toast.error("Failed to publish review.");
     } finally {
       setIsSubmittingReview(false);
     }
@@ -311,34 +487,46 @@ function PartnerHotelContent() {
 
   const handleSubmitReply = async (e: React.FormEvent, reviewId: string) => {
     e.preventDefault();
-    if (!user) { alert("You must be logged in to reply."); return; }
+    if (!user) {
+      toast.error("Please sign in to reply.");
+      return;
+    }
     if (!replyText.trim()) return;
 
     setIsSubmittingReply(true);
     const newReply: ReviewReply = {
       id: Date.now().toString() + Math.random().toString(36).substring(2, 7),
-      userId: user.uid, userName: user.displayName || "AERO Traveler",
-      text: replyText.trim(), createdAt: Date.now()
+      userId: user.uid,
+      userName: user.displayName || "AERO Traveler",
+      text: replyText.trim(),
+      createdAt: Date.now(),
     };
 
     try {
       const reviewRef = doc(db, "hotelReviews", reviewId);
       await updateDoc(reviewRef, { replies: arrayUnion(newReply) });
-      setReviews(prev => prev.map(r => {
-        if (r.id === reviewId) { return { ...r, replies: [...(r.replies || []), newReply] }; }
-        return r;
-      }));
-      setReplyText(""); setReplyingTo(null);
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === reviewId ? { ...r, replies: [...(r.replies || []), newReply] } : r
+        )
+      );
+      setReplyText("");
+      setReplyingTo(null);
+      toast.success("Reply added.");
     } catch (error) {
-      console.error("Error posting reply:", error); alert("Failed to post reply.");
+      console.error("Error posting reply:", error);
+      toast.error("Failed to post reply.");
     } finally {
       setIsSubmittingReply(false);
     }
   };
 
-  const handleVote = async (reviewId: string, type: 'upvote' | 'downvote') => {
-    if (!user) { alert("You must be logged in to vote."); return; }
-    const review = reviews.find(r => r.id === reviewId);
+  const handleVote = async (reviewId: string, type: "upvote" | "downvote") => {
+    if (!user) {
+      toast.error("Please sign in to vote.");
+      return;
+    }
+    const review = reviews.find((r) => r.id === reviewId);
     if (!review) return;
 
     const hasUpvoted = review.upvotedBy?.includes(user.uid);
@@ -349,88 +537,40 @@ function PartnerHotelContent() {
     const reviewRef = doc(db, "hotelReviews", reviewId);
 
     try {
-      if (type === 'upvote') {
+      if (type === "upvote") {
         if (hasUpvoted) {
-          newUpvotedBy = newUpvotedBy.filter(id => id !== user.uid);
+          newUpvotedBy = newUpvotedBy.filter((id) => id !== user.uid);
           await updateDoc(reviewRef, { upvotedBy: arrayRemove(user.uid) });
         } else {
-          newUpvotedBy.push(user.uid); newDownvotedBy = newDownvotedBy.filter(id => id !== user.uid);
-          await updateDoc(reviewRef, { upvotedBy: arrayUnion(user.uid), downvotedBy: arrayRemove(user.uid) });
+          newUpvotedBy.push(user.uid);
+          newDownvotedBy = newDownvotedBy.filter((id) => id !== user.uid);
+          await updateDoc(reviewRef, {
+            upvotedBy: arrayUnion(user.uid),
+            downvotedBy: arrayRemove(user.uid),
+          });
         }
       } else {
         if (hasDownvoted) {
-          newDownvotedBy = newDownvotedBy.filter(id => id !== user.uid);
+          newDownvotedBy = newDownvotedBy.filter((id) => id !== user.uid);
           await updateDoc(reviewRef, { downvotedBy: arrayRemove(user.uid) });
         } else {
-          newDownvotedBy.push(user.uid); newUpvotedBy = newUpvotedBy.filter(id => id !== user.uid);
-          await updateDoc(reviewRef, { downvotedBy: arrayUnion(user.uid), upvotedBy: arrayRemove(user.uid) });
+          newDownvotedBy.push(user.uid);
+          newUpvotedBy = newUpvotedBy.filter((id) => id !== user.uid);
+          await updateDoc(reviewRef, {
+            downvotedBy: arrayUnion(user.uid),
+            upvotedBy: arrayRemove(user.uid),
+          });
         }
       }
-      setReviews(prev => prev.map(r => r.id === reviewId ? { ...r, upvotedBy: newUpvotedBy, downvotedBy: newDownvotedBy } : r));
-    } catch (error) { console.error("Error updating vote:", error); }
-  };
-
-  const handleInitiatePayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) { alert("Please log in to book."); router.push('/'); return; }
-    if (!selectedRoom || !checkIn || !checkOut || !arrivalTime || !departureTime) { 
-      alert("Please fill out all dates and times."); 
-      return; 
-    }
-    
-    if (isRoomCurrentlyOccupied) {
-       alert("Sorry! This room was just booked for these precise times. Please adjust your schedule.");
-       return;
-    }
-
-    if (trips.length > 0 && !selectedTripId) { alert("Please select an itinerary to attach this booking to."); return; }
-
-    const isScriptLoaded = await loadRazorpayScript();
-    if (!isScriptLoaded) return alert("Razorpay SDK failed to load. Check your internet connection.");
-
-    setIsBookingLoading(true);
-
-    const finalAmountINR = convert(selectedRoom.price) * nights;
-    const amountInPaise = Math.round(finalAmountINR * 100);
-
-    try {
-      const orderRes = await fetch("/api/razorpay", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: amountInPaise })
-      });
-      const orderData = await orderRes.json();
-
-      if (orderData.error) throw new Error(orderData.error);
-
-      const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_SZpnRvlSEBfADP",
-        amount: amountInPaise.toString(),
-        currency: "INR",
-        name: "AERO Hotels",
-        description: `${selectedRoom.hotelName} - ${nights} Night(s)`,
-        image: "https://cdn-icons-png.flaticon.com/512/3125/3125713.png", 
-        order_id: orderData.id, 
-        handler: async function (response: any) {
-          console.log("Payment Success:", response.razorpay_payment_id);
-          setPaymentStep("PROCESSING");
-          await processFinalBooking(response.razorpay_payment_id);
-        },
-        prefill: {
-          name: user.displayName || "Traveler",
-          email: user.email || "",
-          contact: "9999999999", 
-        },
-        theme: { color: "#10b981" }, 
-      };
-
-      const paymentObject = new (window as any).Razorpay(options);
-      paymentObject.open();
-
-    } catch (err) {
-      console.error(err);
-      alert("Payment initialization failed.");
-    } finally {
-      setIsBookingLoading(false);
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === reviewId
+            ? { ...r, upvotedBy: newUpvotedBy, downvotedBy: newDownvotedBy }
+            : r
+        )
+      );
+    } catch (error) {
+      console.error("Error updating vote:", error);
     }
   };
 
@@ -446,16 +586,16 @@ function PartnerHotelContent() {
         partnerId: selectedRoom.hotelOwnerId || "UNKNOWN_PARTNER",
         customerId: user.uid,
         customerName: user.displayName || "Traveler",
-        customerEmail: user.email || "", 
+        customerEmail: user.email || "",
         checkIn: checkIn || "",
         checkOut: checkOut || "",
         arrivalTime: arrivalTime || "14:00",
         departureTime: departureTime || "11:00",
         guests: Number(guests) || 2,
-        totalPriceBase: totalPriceInBase || 0, 
-        status: "Confirmed", 
-        transactionId: transactionId, 
-        createdAt: new Date()
+        totalPriceBase: totalPriceInBase || 0,
+        status: "Confirmed",
+        transactionId: transactionId,
+        createdAt: new Date(),
       });
 
       if (selectedTripId) {
@@ -464,25 +604,104 @@ function PartnerHotelContent() {
           title: `Check-in at ${selectedRoom.hotelName}`,
           type: "hotel",
           date: checkIn,
-          time: arrivalTime, 
+          time: arrivalTime,
           location: hotelCity,
           notes: `Room: ${selectedRoom.name} | Guests: ${guests} | Arrival: ${arrivalTime} | Departure: ${departureTime}`,
-          trackingNumber: transactionId.substring(4, 12).toUpperCase() 
+          trackingNumber: transactionId.substring(4, 12).toUpperCase(),
         });
       }
 
       setBookingSuccess(true);
+      toast.success("Reservation confirmed!");
       setTimeout(() => {
         setSelectedRoom(null);
         setBookingSuccess(false);
         setPaymentStep("FORM");
-        router.push('/itineraries'); 
-      }, 3000);
-
+        router.push("/itineraries");
+      }, 2600);
     } catch (error) {
       console.error("Booking failed:", error);
-      alert("Booking failed. Please try again.");
+      toast.error("Booking failed. Please try again.");
       setPaymentStep("FORM");
+    } finally {
+      setIsBookingLoading(false);
+    }
+  };
+
+  const handleInitiatePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      toast.error("Please log in to book.");
+      router.push("/");
+      return;
+    }
+    if (!selectedRoom || !checkIn || !checkOut || !arrivalTime || !departureTime) {
+      toast.error("Please select check-in and check-out dates.");
+      return;
+    }
+    if (hasInvalidDateRange) {
+      toast.error("Check-out must be after check-in.");
+      return;
+    }
+    if (isRoomCurrentlyOccupied) {
+      toast.error("This room is occupied for the selected schedule.");
+      return;
+    }
+    if (trips.length > 0 && !selectedTripId) {
+      toast.error("Please attach a trip itinerary.");
+      return;
+    }
+
+    const isScriptLoaded = await loadRazorpayScript();
+    if (!isScriptLoaded) {
+      toast.error("Razorpay SDK failed to load. Check your connection.");
+      return;
+    }
+
+    setIsBookingLoading(true);
+    const finalAmountINR = convert(selectedRoom.price) * nights;
+    const amountInPaise = Math.round(finalAmountINR * 100);
+
+    try {
+      const orderRes = await fetch("/api/razorpay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: amountInPaise }),
+      });
+      const orderData = await orderRes.json();
+
+      if (orderData.error) throw new Error(orderData.error);
+
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_SZpnRvlSEBfADP",
+        amount: amountInPaise.toString(),
+        currency: "INR",
+        name: "AERO Hotels",
+        description: `${selectedRoom.hotelName} - ${nights} Night(s)`,
+        image: "https://cdn-icons-png.flaticon.com/512/3125/3125713.png",
+        order_id: orderData.id,
+        handler: async function (response: RazorpayResponse) {
+          setPaymentStep("PROCESSING");
+          await processFinalBooking(response.razorpay_payment_id);
+        },
+        prefill: {
+          name: user.displayName || "Traveler",
+          email: user.email || "",
+          contact: "9999999999",
+        },
+        theme: { color: "#10b981" },
+      };
+
+      const RazorpayCtor = (
+        window as unknown as {
+          Razorpay: new (opts: typeof options) => { open: () => void };
+        }
+      ).Razorpay;
+      const paymentObject = new RazorpayCtor(options);
+      paymentObject.open();
+    } catch (err) {
+      console.error(err);
+      toast.error("Payment initialization failed.");
     } finally {
       setIsBookingLoading(false);
     }
@@ -491,9 +710,9 @@ function PartnerHotelContent() {
   const handleSendHotelMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim() || !user || !hotelContact) return;
-    
+
     const combinedChatId = `${user.uid}_${hotelContact.uid}`;
-    
+
     try {
       await addDoc(collection(db, "hotelChats"), {
         chatId: combinedChatId,
@@ -503,482 +722,871 @@ function PartnerHotelContent() {
         customerName: user.displayName || "Guest",
         senderId: user.uid,
         text: chatInput.trim(),
-        timestamp: serverTimestamp()
+        timestamp: serverTimestamp(),
       });
       setChatInput("");
     } catch (error) {
       console.error("Error sending chat:", error);
+      toast.error("Message could not be sent.");
     }
   };
 
   const handleNextPhoto = () => {
-    if (!viewingPhotosFor || !viewingPhotosFor.imageUrls) return;
-    setCurrentPhotoIndex((prev) => prev === viewingPhotosFor.imageUrls!.length - 1 ? 0 : prev + 1);
-  };
-  const handlePrevPhoto = () => {
-    if (!viewingPhotosFor || !viewingPhotosFor.imageUrls) return;
-    setCurrentPhotoIndex((prev) => prev === 0 ? viewingPhotosFor.imageUrls!.length - 1 : prev - 1);
+    if (galleryImages.length === 0) return;
+    setCurrentPhotoIndex((prev) => (prev === galleryImages.length - 1 ? 0 : prev + 1));
   };
 
-  if (isAuthLoading) {
+  const handlePrevPhoto = () => {
+    if (galleryImages.length === 0) return;
+    setCurrentPhotoIndex((prev) => (prev === 0 ? galleryImages.length - 1 : prev - 1));
+  };
+
+  if (isAuthLoading || isLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
+      <div className="h-screen flex flex-col items-center justify-center bg-[#05070A] gap-4">
+        <div className="h-12 w-12 rounded-full border-2 border-emerald-500/20 border-t-emerald-400 animate-spin" />
+        <p className="text-xs font-mono uppercase tracking-widest text-zinc-500">
+          Loading Property Dossier
+        </p>
       </div>
     );
   }
 
-  if (isLoading) return <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950"><Loader2 className="h-10 w-10 animate-spin text-emerald-500" /></div>;
-
-  const hotelCity = rooms.length > 0 ? rooms[0].city : "Unknown Location";
-  const heroImage = rooms.length > 0 ? (rooms[0].imageUrls?.[0] || rooms[0].imageUrl) : "https://images.unsplash.com/photo-1542314831-c6a4d1409a54?w=1200&q=80";
+  const avatarFallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+    user?.displayName || user?.email?.charAt(0).toUpperCase() || "T"
+  )}&background=10b981&color=fff&length=1`;
 
   return (
-    <div className="flex h-screen bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20">
-      
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-md z-40 md:hidden transition-opacity" onClick={() => setIsMobileMenuOpen(false)} />
-      )}
-
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col transform transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] print:hidden ${isMobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"} md:relative md:translate-x-0`}>
-        <div className="h-20 flex items-center px-8 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-          <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-3 shadow-sm">
-            <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
-          </div>
-          <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
-          <button onClick={() => setIsMobileMenuOpen(false)} className="ml-auto md:hidden p-2 text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><X className="h-5 w-5" /></button>
-        </div>
-        
-        <nav className="flex-1 px-4 py-8 overflow-y-auto custom-scrollbar flex flex-col gap-2">
-          <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><MapIcon className="h-5 w-5 mr-3 opacity-70" /> Dashboard</Link>
-          <Link href="/itineraries" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Calendar className="h-5 w-5 mr-3 opacity-70" /> Itineraries</Link>
-          <Link href="/chat" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><MessageSquare className="h-5 w-5 mr-3 opacity-70" /> Group Chat</Link>
-          <Link href="/expenses" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><CreditCard className="h-5 w-5 mr-3 opacity-70" /> Expenses</Link>
-          <Link href="/flights" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Plane className="h-5 w-5 mr-3 opacity-70" /> Book Flights</Link>
-          <Link href="/hotels" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white rounded-2xl font-bold transition-all"><BedDouble className="h-5 w-5 mr-3 text-emerald-600 dark:text-emerald-400" /> Book Hotels</Link>
-          <Link href="/history" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><History className="h-5 w-5 mr-3 opacity-70" /> Trip History</Link>
-          <Link href="/settings" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Settings className="h-5 w-5 mr-3 opacity-70" /> Settings</Link>
-          
-          <div className="mt-auto pt-6 border-t border-zinc-200 dark:border-zinc-800">
-            <Link href="/about" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all">
-              <Info className="h-5 w-5 mr-3 opacity-70" /> About Us
-            </Link>
-          </div>
-        </nav>
-      </aside>
+    <div className="flex h-screen bg-[#05070A] font-sans text-white overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
+      <Sidebar isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        <div className="absolute top-[10%] right-[-10%] w-[500px] h-[500px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none"></div>
+        <div className="pointer-events-none absolute top-[-12%] right-[-8%] w-[560px] h-[560px] bg-emerald-500/10 rounded-full blur-[150px]" />
 
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
-          <div className="flex items-center">
-            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
-              <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
+        {/* MOBILE TOP BAR */}
+        <div className="md:hidden h-20 bg-[#080B10]/90 backdrop-blur-2xl border-b border-white/10 flex items-center justify-between px-5 shrink-0 z-30 sticky top-0">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 bg-emerald-500/15 border border-emerald-500/30 rounded-full flex items-center justify-center">
+              <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
+            <span className="text-lg font-black tracking-widest uppercase text-white">AERO</span>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/hotels" className="p-2 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-full transition-colors"><Search className="h-5 w-5" /></Link>
-            
-            <div className="h-8 w-8 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-xs shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden shrink-0">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-              ) : (
-                user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-              )}
-            </div>
-
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors -mr-1"><Menu className="h-6 w-6" /></button>
+            <Link
+              href="/hotels"
+              className="p-2 text-zinc-400 hover:text-white hover:bg-white/5 rounded-full transition-colors"
+            >
+              <Search className="h-5 w-5" />
+            </Link>
+            <img
+              src={user?.photoURL || avatarFallback}
+              alt="Profile"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = avatarFallback;
+              }}
+              className="h-8 w-8 rounded-full border border-white/15 object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              className="p-1.5 text-zinc-400 hover:text-white rounded-full transition-colors"
+            >
+              <Menu className="h-6 w-6" />
+            </button>
           </div>
         </div>
 
-        <header className="hidden md:flex h-24 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 items-center justify-between px-12 z-20 shrink-0 sticky top-0 transition-all">
-          <div>
-            <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter">Property Details</h2>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1">Review rooms and availability.</p>
-          </div>
-          
-          <div className="flex items-center gap-6">
-            <Link href="/hotels" className="flex items-center bg-transparent border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-all px-6 py-3 rounded-full font-bold text-zinc-900 dark:text-white text-xs uppercase tracking-widest active:scale-95">
-              <ArrowLeft className="h-4 w-4 mr-2 text-zinc-500" /> Back to Search
+        {/* DESKTOP TOP BAR */}
+        <header className="hidden md:flex h-20 bg-[#070A0F]/80 backdrop-blur-2xl border-b border-white/10 items-center justify-between px-10 z-20 shrink-0 sticky top-0">
+          <div className="flex items-center gap-4">
+            <Link
+              href="/hotels"
+              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-zinc-300 hover:text-white transition-all"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-emerald-400" />
+              Back to Stays
             </Link>
-
-            <div className="h-8 w-px bg-zinc-200 dark:bg-zinc-800/80"></div>
-
-            <div className="flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-                ) : (
-                  user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-                )}
-              </div>
-
-              <button 
-                onClick={handleLogout} 
-                title="Log Out"
-                className="flex items-center justify-center h-10 w-10 rounded-full text-zinc-400 dark:text-zinc-500 hover:text-rose-500 dark:hover:text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-all"
-              >
-                <LogOut className="h-[22px] w-[22px]" strokeWidth={2} />
-              </button>
+            <div className="h-5 w-px bg-white/10" />
+            <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
+              <span className="text-emerald-400 font-bold">PARTNER</span>
+              <span>/</span>
+              <span className="text-white font-semibold truncate max-w-[260px]">
+                {decodedHotelName}
+              </span>
             </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {lowestRate !== null && (
+              <div className="hidden lg:flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-4 py-1.5 text-xs">
+                <span className="text-zinc-300">From</span>
+                <span className="font-black text-emerald-400 font-mono">
+                  {symbol}
+                  {convert(lowestRate).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                </span>
+                <span className="text-zinc-400">/ night</span>
+              </div>
+            )}
+            <img
+              src={user?.photoURL || avatarFallback}
+              alt="Profile"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = avatarFallback;
+              }}
+              className="h-9 w-9 rounded-full border border-white/15 object-cover"
+            />
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Log Out"
+              className="flex items-center justify-center h-9 w-9 rounded-full text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </header>
 
+        {/* MAIN SCROLLABLE CONTENT */}
         <main className="flex-1 overflow-y-auto custom-scrollbar relative z-10">
-          
-          <div className="relative h-[40vh] md:h-[50vh] w-full bg-zinc-900 dark:bg-black overflow-hidden mb-8 md:mb-12 border-b border-zinc-800">
-            <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.15] mix-blend-overlay pointer-events-none"></div>
-            <img src={heroImage} alt={decodedHotelName} className="absolute inset-0 w-full h-full object-cover opacity-50 dark:opacity-40 filter grayscale-[0.2]" />
-            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent"></div>
-            <div className="absolute top-[-50%] right-[-10%] w-[500px] h-[500px] bg-emerald-500/20 rounded-full blur-[100px] pointer-events-none"></div>
-
-            <div className="absolute bottom-10 left-0 w-full px-6 md:px-12 z-20 max-w-7xl mx-auto">
-              <div className="flex flex-wrap items-center gap-3 mb-4">
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 backdrop-blur-md border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest shadow-sm">
-                  <Sparkles className="h-3 w-3" /> Exclusive Partner
-                </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-[10px] font-bold uppercase tracking-widest shadow-sm">
-                  <Star className="h-3.5 w-3.5 fill-white text-white" /> 
-                  {averageRating} <span className="font-medium text-zinc-300 ml-1">({reviews.length} Reviews)</span>
-                </div>
-              </div>
-
-              <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter drop-shadow-md mb-3 leading-tight">{decodedHotelName}</h1>
-              
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4 mt-2">
-                <p className="text-zinc-300 font-bold flex items-center text-sm md:text-base"><MapPin className="h-4 w-4 mr-2 text-emerald-500" /> {hotelCity}</p>
-                
-                {hotelCoords && (
-                  <a 
-                    href={`https://www.google.com/maps/search/?api=1&query=${hotelCoords.lat},${hotelCoords.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center text-[10px] font-bold text-white uppercase tracking-widest bg-white/10 hover:bg-white/20 backdrop-blur-md px-5 py-2.5 rounded-full transition-all border border-white/20 shadow-sm w-max active:scale-95"
-                  >
-                    <MapIcon className="h-3.5 w-3.5 mr-2" /> Show on Map
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="max-w-7xl mx-auto px-4 md:px-12 pb-24 relative z-30">
-            
-            {hotelContact && (
-              <div className="mb-12 bg-white dark:bg-zinc-900/40 rounded-[2rem] border border-zinc-200 dark:border-zinc-800/50 p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm">
-                <div className="flex items-center gap-5 w-full md:w-auto">
-                  <div className="h-16 w-16 bg-emerald-500/10 text-emerald-500 rounded-full flex items-center justify-center border border-emerald-500/20 shrink-0">
-                    <Building2 className="h-8 w-8" />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 py-8 md:py-10 pb-24 space-y-10">
+            {/* ==========================================
+                BENTO HERO & GALLERY MOSAIC
+            ========================================== */}
+            <section className="space-y-6">
+              {/* Property Title & Badges */}
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold uppercase tracking-widest">
+                      <Sparkles className="h-3 w-3" /> Verified Partner · 0% Fee
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-white text-xs font-bold">
+                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                      {averageRating}
+                      <span className="text-zinc-400 font-medium">
+                        ({reviews.length} {reviews.length === 1 ? "review" : "reviews"})
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 text-xs font-semibold capitalize">
+                      <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+                      {hotelCity}
+                    </span>
                   </div>
-                  <div>
-                    <h3 className="text-xl font-black text-zinc-900 dark:text-white tracking-tight">Property Management</h3>
-                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">Verified Host</p>
-                    {hotelContact.email && (
-                      <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400 mt-2 flex items-center">
-                        <Mail className="h-4 w-4 mr-2" /> {hotelContact.email}
-                      </p>
-                    )}
-                  </div>
+
+                  <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tighter leading-[1.02]">
+                    {decodedHotelName}
+                  </h1>
                 </div>
-                
-                <div className="flex flex-wrap w-full md:w-auto gap-3 shrink-0">
-                  {hotelContact.phone && (
-                    <a 
-                      href={`tel:${hotelContact.phone}`}
-                      className="flex-1 md:flex-none px-5 py-3.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full text-xs font-bold uppercase tracking-widest transition-colors flex items-center justify-center border border-zinc-200 dark:border-zinc-700 shadow-sm active:scale-95"
+
+                <div className="flex flex-wrap items-center gap-3">
+                  {hotelCoords && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${hotelCoords.lat},${hotelCoords.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] hover:bg-white/10 px-5 py-3 text-xs font-bold uppercase tracking-widest text-white transition-all"
                     >
-                      <Phone className="h-4 w-4 mr-2" /> Call
+                      <MapIcon className="h-4 w-4 text-emerald-400" /> View on Map
                     </a>
                   )}
-                  {hotelContact.email && (
-                    <a 
-                      href={`mailto:${hotelContact.email}`}
-                      className="flex-1 md:flex-none px-5 py-3.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded-full text-xs font-bold uppercase tracking-widest transition-colors flex items-center justify-center border border-zinc-200 dark:border-zinc-700 shadow-sm active:scale-95"
-                    >
-                      <Mail className="h-4 w-4 mr-2" /> Mail
-                    </a>
-                  )}
-                  <button 
-                    onClick={() => {
-                      if(!user) { alert("Please log in to chat with the host."); return; }
-                      setIsChatOpen(true);
-                    }}
-                    className="flex-1 md:flex-none px-5 py-3.5 bg-emerald-500 text-zinc-950 hover:bg-emerald-400 rounded-full text-xs font-bold uppercase tracking-widest transition-colors flex items-center justify-center shadow-[0_0_15px_rgba(16,185,129,0.2)] active:scale-95"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openGallery(exteriorGallery, `${decodedHotelName} · Exterior`, 0)
+                    }
+                    className="inline-flex items-center gap-2 rounded-full bg-white text-zinc-950 hover:bg-emerald-400 px-5 py-3 text-xs font-bold uppercase tracking-widest transition-all shadow-lg cursor-pointer"
                   >
-                    <MessageSquare className="h-4 w-4 mr-2" /> Chat
+                    <ImageIcon className="h-4 w-4" /> Explore Exterior ({exteriorGallery.length})
                   </button>
                 </div>
               </div>
-            )}
 
-            <div className="mb-20">
-              <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
-                <div>
-                  <h2 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">Available Rooms</h2>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1.5">For {guests} guests from {checkIn || 'Dates TBD'}</p>
-                </div>
-                
-                <div className="flex items-center gap-4">
-                  {isCheckingAvailability && (
-                    <div className="flex items-center text-[10px] font-bold text-emerald-500 uppercase tracking-widest">
-                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Live Syncing...
+              {/* Photo Mosaic */}
+              <div
+                className={`grid gap-3 md:gap-4 rounded-[2rem] overflow-hidden border border-white/10 bg-[#090D14] p-2 ${
+                  secondaryPhotos.length > 0 ? "grid-cols-1 md:grid-cols-12" : "grid-cols-1"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    openGallery(exteriorGallery, `${decodedHotelName} · Exterior`, 0)
+                  }
+                  className={`relative overflow-hidden rounded-[1.5rem] group cursor-pointer ${
+                    secondaryPhotos.length > 0
+                      ? "md:col-span-8 h-[280px] sm:h-[360px] md:h-[420px]"
+                      : "h-[300px] sm:h-[380px] md:h-[440px]"
+                  }`}
+                >
+                  <img
+                    src={heroImage}
+                    alt={`${decodedHotelName} exterior`}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = FALLBACK_HOTEL_IMAGE;
+                    }}
+                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                  <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-zinc-950/75 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                    {hotelExteriorPhotos.length > 0
+                      ? "Verified Property Exterior"
+                      : "Exterior Showcase"}
+                  </div>
+                </button>
+
+                {secondaryPhotos.length > 0 && (
+                  <div
+                    className={`hidden md:grid md:col-span-4 gap-3 md:gap-4 h-[420px] ${
+                      secondaryPhotos.length === 1 ? "grid-rows-1" : "grid-rows-2"
+                    }`}
+                  >
+                    {secondaryPhotos.map((photoUrl, idx) => (
+                      <button
+                        key={photoUrl + idx}
+                        type="button"
+                        onClick={() =>
+                          openGallery(exteriorGallery, `${decodedHotelName} · Exterior`, idx + 1)
+                        }
+                        className="relative overflow-hidden rounded-[1.5rem] group cursor-pointer"
+                      >
+                        <img
+                          src={photoUrl}
+                          alt={`${decodedHotelName} exterior view ${idx + 2}`}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = FALLBACK_HOTEL_IMAGE;
+                          }}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        />
+                        <div className="absolute inset-0 bg-black/15 group-hover:bg-black/0 transition-colors" />
+                        {idx === secondaryPhotos.length - 1 && exteriorGallery.length > 3 && (
+                          <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center">
+                            <span className="rounded-full bg-white/15 border border-white/25 px-4 py-2 text-xs font-bold text-white">
+                              +{exteriorGallery.length - 3} More Exterior Photos
+                            </span>
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* ==========================================
+                PROPERTY CONCIERGE & HIGHLIGHTS BAR
+            ========================================== */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-8 rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 md:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0 shadow-[0_0_24px_rgba(16,185,129,0.15)]">
+                    <Building2 className="h-7 w-7" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-lg md:text-xl font-black text-white tracking-tight">
+                        Property Concierge
+                      </h2>
+                      <span className="rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                        Verified Host
+                      </span>
                     </div>
-                  )}
-                  <div className="relative group">
-                    <ArrowDownUp className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-hover:text-emerald-500 transition-colors pointer-events-none" />
-                    <select 
-                      value={sortBy} 
-                      onChange={(e) => setSortBy(e.target.value)}
-                      className="pl-10 pr-8 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-full text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white shadow-sm outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer appearance-none transition-all"
-                    >
-                      <option value="recommended">Recommended</option>
-                      <option value="price_asc">Price: Low to High</option>
-                      <option value="price_desc">Price: High to Low</option>
-                    </select>
-                    <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+                    <p className="text-sm text-zinc-400 mt-1 truncate">
+                      {hotelContact?.email || "Direct messaging and support available"}
+                    </p>
                   </div>
                 </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {hotelContact?.phone && (
+                    <a
+                      href={`tel:${hotelContact.phone}`}
+                      className="px-4 py-3 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/10 text-xs font-bold uppercase tracking-widest text-white transition-colors inline-flex items-center gap-2"
+                    >
+                      <Phone className="h-3.5 w-3.5 text-emerald-400" /> Call
+                    </a>
+                  )}
+                  {hotelContact?.email && (
+                    <a
+                      href={`mailto:${hotelContact.email}`}
+                      className="px-4 py-3 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/10 text-xs font-bold uppercase tracking-widest text-white transition-colors inline-flex items-center gap-2"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-sky-400" /> Email
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!user) {
+                        toast.error("Please sign in to chat with the host.");
+                        return;
+                      }
+                      if (!hotelContact?.uid) {
+                        toast.error("Host chat is currently unavailable.");
+                        return;
+                      }
+                      setIsChatOpen(true);
+                    }}
+                    className="px-5 py-3 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold uppercase tracking-widest transition-all shadow-[0_0_24px_rgba(16,185,129,0.25)] inline-flex items-center gap-2 cursor-pointer active:scale-95"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" /> Live Chat
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-4 rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 grid grid-cols-3 gap-3 text-center">
+                <div className="rounded-2xl bg-white/[0.03] border border-white/5 p-3 flex flex-col items-center justify-center">
+                  <ShieldCheck className="h-4 w-4 text-emerald-400 mb-1.5" />
+                  <p className="text-xs font-bold text-white">0% Fee</p>
+                  <p className="text-[10px] text-zinc-500">No OTA Markup</p>
+                </div>
+                <div className="rounded-2xl bg-white/[0.03] border border-white/5 p-3 flex flex-col items-center justify-center">
+                  <Clock className="h-4 w-4 text-sky-400 mb-1.5" />
+                  <p className="text-xs font-bold text-white">Instant</p>
+                  <p className="text-[10px] text-zinc-500">Live Room Lock</p>
+                </div>
+                <div className="rounded-2xl bg-white/[0.03] border border-white/5 p-3 flex flex-col items-center justify-center">
+                  <Calendar className="h-4 w-4 text-amber-400 mb-1.5" />
+                  <p className="text-xs font-bold text-white">Auto-Sync</p>
+                  <p className="text-[10px] text-zinc-500">Adds to Trip</p>
+                </div>
+              </div>
+            </section>
+
+            {/* ==========================================
+                INLINE AVAILABILITY CONTROLS + ROOMS
+            ========================================== */}
+            <section className="space-y-6">
+              <div className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-5 md:p-6 space-y-5">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">
+                      Available Rooms
+                    </h2>
+                    <p className="text-xs font-medium text-zinc-400 mt-1">
+                      {displayedRooms.length} {displayedRooms.length === 1 ? "room" : "rooms"} available
+                      {checkIn && checkOut ? ` · ${nights} night${nights > 1 ? "s" : ""}` : ""} ·{" "}
+                      {guests} {Number(guests) === 1 ? "guest" : "guests"}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    {isCheckingAvailability && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 text-[11px] font-bold text-emerald-400">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Checking live inventory
+                      </span>
+                    )}
+                    <div className="relative">
+                      <ArrowDownUp className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400 pointer-events-none" />
+                      <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        className="pl-9 pr-8 py-2.5 bg-black/60 border border-white/10 hover:border-white/25 rounded-full text-xs font-bold text-white outline-none focus:border-emerald-500 cursor-pointer appearance-none transition-all"
+                      >
+                        <option value="recommended">Recommended</option>
+                        <option value="price_asc">Price: Low to High</option>
+                        <option value="price_desc">Price: High to Low</option>
+                      </select>
+                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400 pointer-events-none" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Inline Stay Dates & Guest Bar */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-white/10">
+                  <div className="rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">
+                      Check-In Date
+                    </label>
+                    <input
+                      type="date"
+                      value={checkIn}
+                      onChange={(e) => setCheckIn(e.target.value)}
+                      className="w-full bg-transparent text-sm font-semibold text-white outline-none cursor-pointer [color-scheme:dark]"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">
+                      Check-Out Date
+                    </label>
+                    <input
+                      type="date"
+                      value={checkOut}
+                      onChange={(e) => setCheckOut(e.target.value)}
+                      className="w-full bg-transparent text-sm font-semibold text-white outline-none cursor-pointer [color-scheme:dark]"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5 relative">
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">
+                      Guests
+                    </label>
+                    <select
+                      value={guests}
+                      onChange={(e) => setGuests(e.target.value)}
+                      className="w-full bg-transparent text-sm font-semibold text-white outline-none cursor-pointer appearance-none pr-6"
+                    >
+                      <option value="1" className="bg-zinc-950">1 Guest</option>
+                      <option value="2" className="bg-zinc-950">2 Guests</option>
+                      <option value="3" className="bg-zinc-950">3 Guests</option>
+                      <option value="4" className="bg-zinc-950">4 Guests</option>
+                      <option value="6" className="bg-zinc-950">6 Guests</option>
+                    </select>
+                    <ChevronDown className="absolute right-3.5 bottom-3 h-4 w-4 text-zinc-400 pointer-events-none" />
+                  </div>
+                </div>
+
+                {hasInvalidDateRange && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-300 flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    Check-out date should be after check-in date for accurate pricing and availability.
+                  </div>
+                )}
               </div>
 
               {displayedRooms.length === 0 ? (
-                <div className="bg-transparent rounded-[2rem] p-16 text-center border border-dashed border-zinc-300 dark:border-zinc-800 animate-in zoom-in-95 duration-500">
-                  <div className="h-16 w-16 bg-white dark:bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-4 border border-zinc-200 dark:border-zinc-800 shadow-sm"><BedDouble className="h-8 w-8 text-zinc-400" /></div>
-                  <p className="text-zinc-900 dark:text-white font-bold text-xl mb-2 tracking-tight">No rooms available for these dates.</p>
-                  <p className="text-zinc-500 font-medium text-sm">All rooms are fully booked or cannot accommodate {guests} guests. Try adjusting your dates.</p>
+                <div className="rounded-[2rem] p-14 text-center border border-dashed border-white/15 bg-[#090D14]">
+                  <div className="h-14 w-14 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-white/10">
+                    <BedDouble className="h-7 w-7 text-zinc-400" />
+                  </div>
+                  <p className="text-white font-bold text-xl mb-2 tracking-tight">
+                    No matching rooms for {guests} guests on these dates.
+                  </p>
+                  <p className="text-zinc-400 text-sm max-w-md mx-auto mb-6">
+                    Rooms may be reserved for those dates or sized for fewer guests. Adjust the dates or guest selector above to view more inventory.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckIn("");
+                      setCheckOut("");
+                      setGuests("1");
+                    }}
+                    className="rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition-colors cursor-pointer"
+                  >
+                    Clear Filters
+                  </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                  {displayedRooms.map(room => (
-                    <div 
-                      key={room.id} 
-                      onMouseMove={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        e.currentTarget.style.setProperty('--x', `${e.clientX - rect.left}px`);
-                        e.currentTarget.style.setProperty('--y', `${e.clientY - rect.top}px`);
-                      }}
-                      className="bg-white dark:bg-zinc-900/40 rounded-[2rem] border border-zinc-200 dark:border-zinc-800/50 shadow-sm overflow-hidden flex flex-col hover:shadow-2xl hover:border-zinc-300 dark:hover:border-zinc-700 transition-all duration-500 group relative hover:-translate-y-2"
-                    >
-                      <div className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10" style={{ background: `radial-gradient(400px circle at var(--x, 0) var(--y, 0), rgba(16, 185, 129, 0.08), transparent 40%)` }} />
-                      <div className="h-56 relative overflow-hidden z-20">
-                        <img src={room.imageUrls?.[0] || room.imageUrl || "https://images.unsplash.com/photo-1518733057094-95b53143d2a7?w=800"} alt={room.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" />
-                        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/80 via-transparent to-transparent opacity-60 group-hover:opacity-80 transition-opacity duration-300"></div>
-                        
-                        <div className="absolute top-4 left-4 bg-white/90 dark:bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest text-zinc-900 dark:text-white flex items-center border border-white/20 shadow-sm">
-                          <Users className="h-3 w-3 mr-1.5 text-emerald-500" /> Up to {room.maxGuests || 2} Guests
-                        </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {displayedRooms.map((room) => {
+                    const roomAmenities =
+                      room.amenities && room.amenities.length > 0
+                        ? room.amenities.slice(0, 4)
+                        : ["Free WiFi", "Smart TV", "Climate Control"];
+                    const roomPhotos =
+                      room.imageUrls && room.imageUrls.length > 0
+                        ? room.imageUrls
+                        : [room.imageUrl || FALLBACK_ROOM_IMAGE];
+                    const convertedNightly = convert(room.price);
+                    const stayEstimate = convertedNightly * nights;
 
-                        {room.imageUrls && room.imageUrls.length > 1 && (
-                          <div className="absolute bottom-4 right-4 bg-black/60 backdrop-blur-md text-white text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full flex items-center border border-white/20">
-                            <ImageIcon className="h-3 w-3 mr-1.5" /> {room.imageUrls.length} Photos
-                          </div>
-                        )}
-                      </div>
-                      <div className="p-6 md:p-8 flex-1 flex flex-col relative z-20">
-                        <h3 className="font-black text-2xl text-zinc-900 dark:text-white mb-5 tracking-tight">{room.name}</h3>
-                        <div className="flex flex-wrap gap-2 mb-6">
-                          <span className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full flex items-center"><Wifi className="h-3 w-3 mr-1.5 text-zinc-500"/> Free WiFi</span>
-                          <span className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full flex items-center"><Tv className="h-3 w-3 mr-1.5 text-zinc-500"/> Smart TV</span>
-                          <span className="bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full flex items-center"><Wind className="h-3 w-3 mr-1.5 text-zinc-500"/> AC</span>
-                        </div>
-                        
-                        <div className="mt-auto pt-6 border-t border-zinc-100 dark:border-zinc-800 flex flex-col gap-4">
-                          <div className="flex items-end justify-between">
-                            <div>
-                              <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Price</p>
-                              <p className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter truncate">
-                                {symbol}{convert(room.price).toLocaleString(undefined, {maximumFractionDigits: 0})}
-                                <span className="text-xs font-medium text-zinc-500 tracking-normal ml-1">/night</span>
-                              </p>
-                            </div>
-                            <button 
-                              onClick={() => { 
-                                if(!user) { alert("Please log in to book."); router.push('/'); return; }
-                                setSelectedRoom(room); setPaymentStep("FORM"); 
-                              }} 
-                              className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-6 py-3.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all shadow-md hover:opacity-90 active:scale-95 shrink-0"
-                            >
-                              Book Now
-                            </button>
+                    return (
+                      <SpotlightCard
+                        key={room.id}
+                        className="rounded-[2rem] border border-white/10 bg-[#0A0E14] overflow-hidden flex flex-col group hover:border-emerald-500/35 transition-all duration-300"
+                      >
+                        <div className="h-56 relative overflow-hidden bg-zinc-900">
+                          <img
+                            src={roomPhotos[0] || FALLBACK_ROOM_IMAGE}
+                            alt={room.name}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = FALLBACK_ROOM_IMAGE;
+                            }}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0E14] via-black/20 to-transparent" />
+
+                          <div className="absolute top-3.5 left-3.5 bg-zinc-950/75 backdrop-blur-md px-3 py-1.5 rounded-full text-[11px] font-semibold text-white flex items-center gap-1.5 border border-white/15">
+                            <Users className="h-3.5 w-3.5 text-emerald-400" />
+                            Up to {room.maxGuests || 2} Guests
                           </div>
 
-                          {room.imageUrls && room.imageUrls.length > 1 && (
-                            <button 
-                              onClick={() => { setViewingPhotosFor(room); setCurrentPhotoIndex(0); }}
-                              className="w-full bg-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 py-3.5 rounded-full text-[10px] uppercase tracking-widest font-bold transition-colors flex items-center justify-center border border-zinc-200 dark:border-zinc-700 active:scale-95 mt-2"
+                          {roomPhotos.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => openGallery(roomPhotos, room.name, 0)}
+                              className="absolute bottom-3.5 right-3.5 bg-zinc-950/80 hover:bg-zinc-900 backdrop-blur-md text-white text-[11px] font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 border border-white/15 cursor-pointer transition-colors"
                             >
-                              <ImageIcon className="h-4 w-4 mr-2" /> View Room Gallery
+                              <ImageIcon className="h-3 w-3 text-emerald-400" />
+                              {roomPhotos.length} Photos
                             </button>
                           )}
                         </div>
-                      </div>
-                    </div>
-                  ))}
+
+                        <div className="p-6 flex-1 flex flex-col justify-between gap-5">
+                          <div>
+                            <h3 className="font-black text-2xl text-white tracking-tight mb-4">
+                              {room.name}
+                            </h3>
+
+                            <div className="flex flex-wrap gap-2">
+                              {roomAmenities.map((amenity) => (
+                                <span
+                                  key={amenity}
+                                  className="bg-white/[0.04] border border-white/10 text-zinc-300 text-[11px] font-medium px-3 py-1.5 rounded-full inline-flex items-center gap-1.5"
+                                >
+                                  {getAmenityIcon(amenity)}
+                                  {amenity}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="pt-5 border-t border-white/10 space-y-4">
+                            <div className="flex items-end justify-between gap-3">
+                              <div>
+                                <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                                  Direct Partner Rate
+                                </p>
+                                <p className="text-2xl font-black text-white tracking-tight font-mono mt-0.5">
+                                  {symbol}
+                                  {convertedNightly.toLocaleString(undefined, {
+                                    maximumFractionDigits: 0,
+                                  })}
+                                  <span className="text-xs font-sans font-medium text-zinc-400 ml-1">
+                                    / night
+                                  </span>
+                                </p>
+                                {checkIn && checkOut && !hasInvalidDateRange && (
+                                  <p className="text-[11px] font-mono text-emerald-400 mt-0.5">
+                                    {symbol}
+                                    {stayEstimate.toLocaleString(undefined, {
+                                      maximumFractionDigits: 0,
+                                    })}{" "}
+                                    for {nights} night{nights > 1 ? "s" : ""}
+                                  </p>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!user) {
+                                    toast.error("Please log in to book.");
+                                    router.push("/");
+                                    return;
+                                  }
+                                  setSelectedRoom(room);
+                                  setPaymentStep("FORM");
+                                }}
+                                className="bg-white text-zinc-950 hover:bg-emerald-400 px-6 py-3 rounded-full text-xs font-extrabold uppercase tracking-widest transition-all shadow-lg active:scale-95 cursor-pointer shrink-0"
+                              >
+                                Reserve
+                              </button>
+                            </div>
+
+                            {roomPhotos.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => openGallery(roomPhotos, room.name, 0)}
+                                className="w-full py-2.5 rounded-full border border-white/10 hover:border-white/20 hover:bg-white/5 text-xs font-semibold text-zinc-300 hover:text-white transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                              >
+                                <ImageIcon className="h-3.5 w-3.5 text-emerald-400" /> View Room Gallery
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </SpotlightCard>
+                    );
+                  })}
                 </div>
               )}
-            </div>
+            </section>
 
-            <div className="border-t border-zinc-200 dark:border-zinc-800 pt-16">
-              <div className="flex items-center justify-between mb-10">
-                <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight flex items-center">
-                  Guest Reviews <span className="ml-4 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 text-sm font-bold px-4 py-1.5 rounded-full">{reviews.length}</span>
-                </h2>
+            {/* ==========================================
+                GUEST REVIEWS & RATING BREAKDOWN
+            ========================================== */}
+            <section className="border-t border-white/10 pt-12 space-y-8">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-2">
+                    Verified Feedback
+                  </p>
+                  <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
+                    Guest Reviews
+                    <span className="bg-white/5 border border-white/10 text-zinc-300 text-xs font-mono font-bold px-3 py-1 rounded-full">
+                      {reviews.length}
+                    </span>
+                  </h2>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 xl:grid-cols-3 gap-10">
-                <div className="xl:col-span-1">
-                  <div className="bg-white dark:bg-zinc-900/50 rounded-[2rem] p-8 md:p-10 border border-zinc-200 dark:border-zinc-800/50 shadow-sm sticky top-32">
-                    <div className="h-12 w-12 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white rounded-full flex items-center justify-center mb-6 shadow-sm border border-zinc-200 dark:border-zinc-700">
-                      <MessageSquare className="h-5 w-5" />
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+                {/* Left Column: Rating Distribution + Review Composer */}
+                <div className="xl:col-span-4 space-y-6 xl:sticky xl:top-28">
+                  <div className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-4xl font-black text-white font-mono">{averageRating}</p>
+                        <p className="text-xs text-zinc-400 mt-1">
+                          Based on {reviews.length} verified{" "}
+                          {reviews.length === 1 ? "stay" : "stays"}
+                        </p>
+                      </div>
+                      <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+                        <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
+                      </div>
                     </div>
-                    <h3 className="text-xl font-bold text-zinc-900 dark:text-white mb-2 tracking-tight">Write a Review</h3>
-                    <p className="text-zinc-500 dark:text-zinc-400 text-sm font-medium mb-8">Share your experience at {decodedHotelName} with other travelers.</p>
+
+                    <div className="space-y-2 pt-2 border-t border-white/10">
+                      {ratingBreakdown.map((row) => (
+                        <div key={row.star} className="flex items-center gap-3 text-xs">
+                          <span className="w-6 font-mono text-zinc-400">{row.star}★</span>
+                          <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-amber-400"
+                              style={{ width: `${row.pct}%` }}
+                            />
+                          </div>
+                          <span className="w-8 text-right font-mono text-zinc-500">{row.count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 md:p-7">
+                    <h3 className="text-lg font-bold text-white tracking-tight mb-1">
+                      Write a Review
+                    </h3>
+                    <p className="text-zinc-400 text-xs mb-6">
+                      Share your stay experience at {decodedHotelName}.
+                    </p>
 
                     {!user ? (
-                      <div className="bg-zinc-50 dark:bg-zinc-950 p-6 rounded-2xl text-center border border-zinc-200 dark:border-zinc-800">
-                        <p className="text-sm font-bold text-zinc-500 dark:text-zinc-400 mb-4">You must be logged in to leave a review.</p>
-                        <button onClick={() => router.push('/')} className="w-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 font-bold py-3.5 rounded-full text-xs uppercase tracking-widest transition-all hover:opacity-90 active:scale-95 shadow-md">Sign In</button>
+                      <div className="bg-black/50 p-5 rounded-2xl text-center border border-white/10">
+                        <p className="text-xs font-semibold text-zinc-400 mb-4">
+                          Sign in to publish a verified review.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => router.push("/")}
+                          className="w-full bg-white text-zinc-950 font-bold py-3 rounded-full text-xs uppercase tracking-widest cursor-pointer"
+                        >
+                          Sign In
+                        </button>
                       </div>
                     ) : (
-                      <form onSubmit={handleSubmitReview}>
-                        <div className="mb-6">
-                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3 ml-1">Overall Rating</label>
-                          <div className="flex gap-2">
+                      <form onSubmit={handleSubmitReview} className="space-y-5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2.5">
+                            Overall Rating
+                          </label>
+                          <div className="flex gap-1.5">
                             {[1, 2, 3, 4, 5].map((star) => (
                               <button
                                 key={star}
                                 type="button"
                                 onClick={() => setNewRating(star)}
-                                className="focus:outline-none transition-transform hover:scale-110 active:scale-95"
+                                className="transition-transform hover:scale-110 active:scale-95 cursor-pointer"
                               >
-                                <Star className={`h-8 w-8 ${star <= newRating ? 'fill-amber-400 text-amber-400 drop-shadow-sm' : 'fill-zinc-100 text-zinc-200 dark:fill-zinc-800 dark:text-zinc-700'}`} />
+                                <Star
+                                  className={`h-7 w-7 ${
+                                    star <= newRating
+                                      ? "fill-amber-400 text-amber-400"
+                                      : "fill-zinc-900 text-zinc-700"
+                                  }`}
+                                />
                               </button>
                             ))}
                           </div>
                         </div>
-                        
-                        <div className="mb-8">
-                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-3 ml-1">Your Comment</label>
-                          <textarea 
+
+                        <div>
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">
+                            Your Experience
+                          </label>
+                          <textarea
                             value={newComment}
                             onChange={(e) => setNewComment(e.target.value)}
-                            placeholder="How was the cleanliness, staff, and location?"
+                            placeholder="How were the rooms, hospitality, and location?"
                             required
                             rows={4}
-                            className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 outline-none font-medium text-sm text-zinc-900 dark:text-white resize-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all placeholder:text-zinc-500"
+                            className="w-full bg-black/50 border border-white/10 rounded-2xl p-4 outline-none text-sm text-white resize-none focus:border-emerald-500 transition-all placeholder:text-zinc-600"
                           />
                         </div>
-                        
-                        <button type="submit" disabled={isSubmittingReview || !newComment.trim()} className="w-full bg-emerald-500 text-zinc-950 font-bold text-xs uppercase tracking-widest py-4 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 disabled:shadow-none flex justify-center items-center active:scale-95">
-                          {isSubmittingReview ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post Public Review"}
+
+                        <button
+                          type="submit"
+                          disabled={isSubmittingReview || !newComment.trim()}
+                          className="w-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs uppercase tracking-widest py-3.5 rounded-full transition-all disabled:opacity-50 flex justify-center items-center cursor-pointer active:scale-95"
+                        >
+                          {isSubmittingReview ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            "Post Review"
+                          )}
                         </button>
                       </form>
                     )}
                   </div>
                 </div>
 
-                <div className="xl:col-span-2">
+                {/* Right Column: Review Feed */}
+                <div className="xl:col-span-8">
                   {reviews.length === 0 ? (
-                    <div className="text-center py-24 bg-transparent rounded-[2rem] border border-dashed border-zinc-300 dark:border-zinc-800">
-                      <Star className="h-10 w-10 text-zinc-300 dark:text-zinc-600 mx-auto mb-4" />
-                      <h4 className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight mb-2">No reviews yet</h4>
-                      <p className="text-zinc-500 dark:text-zinc-400 font-medium text-sm">Be the first to share your thoughts about this hotel.</p>
+                    <div className="text-center py-20 rounded-[2rem] border border-dashed border-white/15 bg-[#090D14]">
+                      <Star className="h-10 w-10 text-zinc-600 mx-auto mb-3" />
+                      <h4 className="text-xl font-bold text-white tracking-tight mb-1">
+                        No reviews yet
+                      </h4>
+                      <p className="text-zinc-400 text-sm">
+                        Be the first traveler to share feedback for {decodedHotelName}.
+                      </p>
                     </div>
                   ) : (
-                    <div className="space-y-6">
+                    <div className="space-y-5">
                       {reviews.map((review) => {
                         const upvotes = review.upvotedBy?.length || 0;
                         const downvotes = review.downvotedBy?.length || 0;
-                        const hasUpvoted = user && review.upvotedBy?.includes(user.uid);
-                        const hasDownvoted = user && review.downvotedBy?.includes(user.uid);
+                        const hasUpvoted = Boolean(user && review.upvotedBy?.includes(user.uid));
+                        const hasDownvoted = Boolean(user && review.downvotedBy?.includes(user.uid));
 
                         return (
-                          <div key={review.id} className="bg-white dark:bg-zinc-900/40 p-6 md:p-8 rounded-[2rem] border border-zinc-200 dark:border-zinc-800/50 shadow-sm flex flex-col transition-colors hover:border-zinc-300 dark:hover:border-zinc-700">
-                            <div className="flex justify-between items-start mb-6">
-                              <div className="flex items-center gap-4">
-                                <div className="h-12 w-12 bg-zinc-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-zinc-900 dark:text-white font-bold text-lg shadow-inner border border-zinc-200 dark:border-zinc-700">
+                          <div
+                            key={review.id}
+                            className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 md:p-7 hover:border-white/20 transition-colors"
+                          >
+                            <div className="flex justify-between items-start gap-4 mb-4">
+                              <div className="flex items-center gap-3.5">
+                                <div className="h-11 w-11 rounded-full bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-300 font-bold text-base">
                                   {review.userName.charAt(0).toUpperCase()}
                                 </div>
                                 <div>
-                                  <p className="font-bold text-zinc-900 dark:text-white tracking-tight">{review.userName}</p>
-                                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mt-0.5">
-                                    {review.createdAt?.toMillis ? new Date(review.createdAt.toMillis()).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : "Just now"}
+                                  <p className="font-bold text-white tracking-tight">
+                                    {review.userName}
+                                  </p>
+                                  <p className="text-[11px] font-mono text-zinc-500">
+                                    {review.createdAt?.toMillis
+                                      ? new Date(review.createdAt.toMillis()).toLocaleDateString(
+                                          "en-US",
+                                          { year: "numeric", month: "short", day: "numeric" }
+                                        )
+                                      : "Just now"}
                                   </p>
                                 </div>
                               </div>
-                              <div className="flex gap-0.5 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-zinc-800">
+
+                              <div className="flex items-center gap-0.5 bg-black/50 px-3 py-1.5 rounded-full border border-white/10">
                                 {[...Array(5)].map((_, i) => (
-                                  <Star key={i} className={`h-3.5 w-3.5 ${i < review.rating ? 'fill-amber-400 text-amber-400' : 'fill-transparent text-zinc-300 dark:text-zinc-700'}`} />
+                                  <Star
+                                    key={i}
+                                    className={`h-3.5 w-3.5 ${
+                                      i < review.rating
+                                        ? "fill-amber-400 text-amber-400"
+                                        : "fill-transparent text-zinc-700"
+                                    }`}
+                                  />
                                 ))}
                               </div>
                             </div>
-                            <p className="text-zinc-600 dark:text-zinc-300 leading-relaxed font-medium md:pl-16 flex-1 text-sm md:text-base">{review.comment}</p>
-                            
-                            <div className="md:ml-16 mt-6 flex flex-wrap items-center gap-6 pt-5 border-t border-zinc-100 dark:border-zinc-800/50">
+
+                            <p className="text-zinc-300 leading-relaxed text-sm md:text-base md:pl-14">
+                              {review.comment}
+                            </p>
+
+                            <div className="md:pl-14 mt-5 flex flex-wrap items-center gap-5 pt-4 border-t border-white/10">
                               <div className="flex items-center gap-4">
-                                <button 
-                                  onClick={() => handleVote(review.id, 'upvote')}
-                                  className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest transition-colors ${hasUpvoted ? 'text-emerald-500' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'}`}
+                                <button
+                                  type="button"
+                                  onClick={() => handleVote(review.id, "upvote")}
+                                  className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                    hasUpvoted ? "text-emerald-400" : "text-zinc-400 hover:text-white"
+                                  }`}
                                 >
-                                  <ThumbsUp className={`h-4 w-4 ${hasUpvoted ? 'fill-current' : ''}`} />
-                                  {upvotes > 0 && upvotes}
+                                  <ThumbsUp className={`h-3.5 w-3.5 ${hasUpvoted ? "fill-current" : ""}`} />
+                                  {upvotes > 0 && <span>{upvotes}</span>}
                                 </button>
-                                <button 
-                                  onClick={() => handleVote(review.id, 'downvote')}
-                                  className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest transition-colors ${hasDownvoted ? 'text-rose-500' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'}`}
+                                <button
+                                  type="button"
+                                  onClick={() => handleVote(review.id, "downvote")}
+                                  className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                    hasDownvoted ? "text-rose-400" : "text-zinc-400 hover:text-white"
+                                  }`}
                                 >
-                                  <ThumbsDown className={`h-4 w-4 ${hasDownvoted ? 'fill-current' : ''}`} />
-                                  {downvotes > 0 && downvotes}
+                                  <ThumbsDown className={`h-3.5 w-3.5 ${hasDownvoted ? "fill-current" : ""}`} />
+                                  {downvotes > 0 && <span>{downvotes}</span>}
                                 </button>
                               </div>
-                              
-                              <button 
-                                onClick={() => setReplyingTo(replyingTo === review.id ? null : review.id)}
-                                className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest transition-colors ${replyingTo === review.id ? 'text-emerald-500' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300'}`}
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReplyingTo(replyingTo === review.id ? null : review.id)
+                                }
+                                className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                                  replyingTo === review.id
+                                    ? "text-emerald-400"
+                                    : "text-zinc-400 hover:text-white"
+                                }`}
                               >
-                                <MessageSquare className="h-4 w-4" /> Reply
+                                <MessageSquare className="h-3.5 w-3.5" /> Reply
                               </button>
                             </div>
 
                             {replyingTo === review.id && (
-                              <div className="md:ml-16 mt-5 animate-in fade-in slide-in-from-top-2 duration-200">
-                                <form onSubmit={(e) => handleSubmitReply(e, review.id)} className="flex gap-3">
-                                  <input 
-                                    type="text" 
-                                    value={replyText}
-                                    onChange={(e) => setReplyText(e.target.value)}
-                                    placeholder="Write a reply..."
-                                    className="flex-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-full px-5 py-3 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all text-zinc-900 dark:text-white font-medium placeholder-zinc-500"
-                                    required
-                                  />
-                                  <button type="submit" disabled={isSubmittingReply} className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-6 py-3 rounded-full text-xs font-bold uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center shadow-md active:scale-95">
-                                    {isSubmittingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : "Post"}
-                                  </button>
-                                </form>
-                              </div>
+                              <form
+                                onSubmit={(e) => handleSubmitReply(e, review.id)}
+                                className="md:ml-14 mt-4 flex gap-2.5"
+                              >
+                                <input
+                                  type="text"
+                                  value={replyText}
+                                  onChange={(e) => setReplyText(e.target.value)}
+                                  placeholder="Write a reply..."
+                                  className="flex-1 bg-black/60 border border-white/15 rounded-full px-4 py-2.5 text-sm outline-none focus:border-emerald-500 text-white placeholder:text-zinc-500"
+                                  required
+                                />
+                                <button
+                                  type="submit"
+                                  disabled={isSubmittingReply}
+                                  className="bg-white text-zinc-950 hover:bg-emerald-400 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50 cursor-pointer"
+                                >
+                                  {isSubmittingReply ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    "Post"
+                                  )}
+                                </button>
+                              </form>
                             )}
 
                             {review.replies && review.replies.length > 0 && (
-                              <div className="md:ml-16 mt-6 space-y-4">
-                                {review.replies.map(reply => (
-                                  <div key={reply.id} className="bg-zinc-50 dark:bg-zinc-950/50 p-5 rounded-2xl border border-zinc-100 dark:border-zinc-800/50">
-                                    <div className="flex items-center justify-between mb-2">
-                                      <div className="flex items-center gap-3">
-                                        <div className="h-8 w-8 bg-zinc-200 dark:bg-zinc-800 rounded-full flex items-center justify-center text-zinc-900 dark:text-white font-bold text-[10px] border border-zinc-300 dark:border-zinc-700 shadow-sm">
+                              <div className="md:ml-14 mt-4 space-y-3">
+                                {review.replies.map((reply) => (
+                                  <div
+                                    key={reply.id}
+                                    className="bg-black/45 p-4 rounded-2xl border border-white/10"
+                                  >
+                                    <div className="flex items-center justify-between mb-1.5">
+                                      <div className="flex items-center gap-2.5">
+                                        <div className="h-7 w-7 bg-white/10 rounded-full flex items-center justify-center text-white font-bold text-[10px]">
                                           {reply.userName.charAt(0).toUpperCase()}
                                         </div>
-                                        <p className="font-bold text-xs text-zinc-900 dark:text-white">{reply.userName}</p>
+                                        <p className="font-bold text-xs text-white">
+                                          {reply.userName}
+                                        </p>
                                       </div>
-                                      <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">
-                                        {new Date(reply.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                                      <span className="text-[10px] font-mono text-zinc-500">
+                                        {new Date(reply.createdAt).toLocaleDateString("en-US", {
+                                          month: "short",
+                                          day: "numeric",
+                                        })}
                                       </span>
                                     </div>
-                                    <p className="text-sm text-zinc-600 dark:text-zinc-300 font-medium pl-11 leading-relaxed">{reply.text}</p>
+                                    <p className="text-sm text-zinc-300 pl-9 leading-relaxed">
+                                      {reply.text}
+                                    </p>
                                   </div>
                                 ))}
                               </div>
                             )}
-
                           </div>
                         );
                       })}
@@ -986,220 +1594,463 @@ function PartnerHotelContent() {
                   )}
                 </div>
               </div>
-            </div>
-
+            </section>
           </div>
         </main>
       </div>
 
-      {viewingPhotosFor && viewingPhotosFor.imageUrls && (
-        <div className="fixed inset-0 bg-black/95 backdrop-blur-xl flex flex-col items-center justify-center z-[100] animate-in fade-in duration-300">
-          <div className="absolute top-0 w-full p-6 md:p-8 flex justify-between items-center z-10 bg-gradient-to-b from-black/80 to-transparent">
-            <div className="text-white">
-              <h3 className="font-black text-xl md:text-2xl tracking-tight">{viewingPhotosFor.name}</h3>
-              <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-widest mt-1">{currentPhotoIndex + 1} / {viewingPhotosFor.imageUrls.length}</p>
-            </div>
-            <button onClick={() => setViewingPhotosFor(null)} className="text-zinc-400 hover:text-white bg-white/10 hover:bg-white/20 p-3 rounded-full transition-colors backdrop-blur-md active:scale-95">
-              <X className="h-6 w-6" />
-            </button>
-          </div>
-
-          <div className="relative w-full max-w-6xl px-4 md:px-16 flex items-center justify-center flex-1">
-            <button onClick={handlePrevPhoto} className="absolute left-4 md:left-8 bg-white/10 hover:bg-white/20 text-white p-3 md:p-4 rounded-full backdrop-blur-md transition-all hover:scale-110 active:scale-95 z-10 border border-white/10">
-              <ChevronLeft className="h-6 w-6 md:h-8 md:w-8" />
-            </button>
-            <img src={viewingPhotosFor.imageUrls[currentPhotoIndex]} alt={`Photo ${currentPhotoIndex + 1}`} className="max-h-[70vh] w-auto object-contain rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.5)] animate-in zoom-in-95 duration-200 border border-white/10" />
-            <button onClick={handleNextPhoto} className="absolute right-4 md:right-8 bg-white/10 hover:bg-white/20 text-white p-3 md:p-4 rounded-full backdrop-blur-md transition-all hover:scale-110 active:scale-95 z-10 border border-white/10">
-              <ChevronRight className="h-6 w-6 md:h-8 md:w-8" />
-            </button>
-          </div>
-
-          <div className="h-28 w-full bg-black/80 p-5 flex justify-center gap-3 overflow-x-auto custom-scrollbar border-t border-white/10 backdrop-blur-md">
-            {viewingPhotosFor.imageUrls.map((url, idx) => (
-              <button key={idx} onClick={() => setCurrentPhotoIndex(idx)} className={`h-full w-24 shrink-0 rounded-xl overflow-hidden transition-all border-2 ${currentPhotoIndex === idx ? 'border-emerald-500 opacity-100 scale-105 shadow-[0_0_15px_rgba(16,185,129,0.3)]' : 'border-transparent opacity-40 hover:opacity-70'}`}>
-                <img src={url} alt="Thumbnail" className="h-full w-full object-cover" />
+      {/* ==========================================
+          GALLERY LIGHTBOX MODAL
+      ========================================== */}
+      <AnimatePresence>
+        {galleryImages.length > 0 && galleryTitle && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-center z-[100]"
+          >
+            <div className="w-full p-6 md:px-10 flex justify-between items-center z-10 border-b border-white/10">
+              <div>
+                <h3 className="font-black text-xl md:text-2xl text-white tracking-tight">
+                  {galleryTitle}
+                </h3>
+                <p className="text-zinc-400 text-xs font-mono mt-0.5">
+                  Photo {currentPhotoIndex + 1} of {galleryImages.length}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setGalleryImages([]);
+                  setGalleryTitle("");
+                }}
+                className="text-zinc-400 hover:text-white bg-white/10 hover:bg-white/20 p-2.5 rounded-full transition-colors cursor-pointer"
+              >
+                <X className="h-5 w-5" />
               </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {selectedRoom && (
-        <div className="fixed inset-0 bg-zinc-900/60 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-zinc-950 rounded-[2.5rem] p-8 md:p-10 w-full max-w-[500px] shadow-2xl relative border border-transparent dark:border-zinc-800 animate-in zoom-in-95 duration-300">
-            
-            {bookingSuccess ? (
-              <div className="text-center py-10">
-                <div className="h-20 w-20 bg-emerald-500/10 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6 border border-emerald-500/20">
-                  <CheckCircle2 className="h-10 w-10" />
-                </div>
-                <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight mb-2">Booking Secured!</h2>
-                <p className="text-zinc-500 dark:text-zinc-400 font-medium text-sm">Payment successful. Room locked. Adding to itinerary...</p>
-              </div>
-            ) : paymentStep === "PROCESSING" ? (
-              <div className="text-center py-10">
-                <Loader2 className="h-12 w-12 text-emerald-500 animate-spin mx-auto mb-6" />
-                <h2 className="text-2xl font-black text-zinc-900 dark:text-white mb-2 tracking-tight">Finalizing Details...</h2>
-                <p className="text-zinc-500 dark:text-zinc-400 font-medium text-sm">Verifying payment with bank and confirming your room block.</p>
-              </div>
-            ) : (
-              <>
-                <button onClick={() => setSelectedRoom(null)} className="absolute top-6 right-6 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 p-2.5 rounded-full transition-colors active:scale-95"><X className="h-4 w-4" /></button>
-                
-                <h2 className="text-2xl font-black text-zinc-900 dark:text-white mb-2 tracking-tight">Checkout</h2>
-                <p className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest mb-6 flex items-center"><Shield className="h-3.5 w-3.5 mr-1.5"/> Secured by Razorpay</p>
-                
-                {isRoomCurrentlyOccupied && (
-                  <div className="bg-rose-500/10 border border-rose-500/20 text-rose-500 text-[10px] font-bold uppercase tracking-widest px-4 py-3 rounded-xl mb-6 flex items-center">
-                    <AlertCircle className="h-4 w-4 mr-2 shrink-0" /> Room is unavailable for these precise times.
-                  </div>
-                )}
-
-                <div className="bg-zinc-50 dark:bg-zinc-900/50 p-5 rounded-2xl border border-zinc-200 dark:border-zinc-800 mb-8 flex items-center gap-4">
-                  <img src={selectedRoom.imageUrls?.[0] || selectedRoom.imageUrl} alt="Room" className="h-16 w-16 rounded-xl object-cover shadow-sm" />
-                  <div className="min-w-0">
-                    <p className="font-bold text-zinc-900 dark:text-white truncate text-base">{selectedRoom.name}</p>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mt-1">{symbol}{convert(selectedRoom.price).toLocaleString(undefined, {maximumFractionDigits: 0})} / night</p>
-                  </div>
-                </div>
-
-                <form onSubmit={handleInitiatePayment} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Check-In Date</label>
-                      <input type="date" value={checkIn} onChange={(e)=>setCheckIn(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 outline-none text-sm font-bold text-zinc-900 dark:text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer dark:[color-scheme:dark] transition-all" required />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Arrival Time</label>
-                      <input type="time" value={arrivalTime} onChange={(e)=>setArrivalTime(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 outline-none text-sm font-bold text-zinc-900 dark:text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer dark:[color-scheme:dark] transition-all" required />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Check-Out Date</label>
-                      <input type="date" value={checkOut} onChange={(e)=>setCheckOut(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 outline-none text-sm font-bold text-zinc-900 dark:text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer dark:[color-scheme:dark] transition-all" required />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Departure Time</label>
-                      <input type="time" value={departureTime} onChange={(e)=>setDepartureTime(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl px-4 py-3 outline-none text-sm font-bold text-zinc-900 dark:text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer dark:[color-scheme:dark] transition-all" required />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 pt-2">
-                    <div className="relative group">
-                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Guests</label>
-                      <select value={guests} onChange={(e)=>setGuests(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-4 pr-8 py-3 outline-none text-sm font-bold text-zinc-900 dark:text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer appearance-none transition-all">
-                        <option value="1">1 Guest</option><option value="2">2 Guests</option><option value="3">3 Guests</option><option value="4">4 Guests</option>
-                      </select>
-                      <ChevronDown className="absolute right-3 bottom-3 h-4 w-4 text-zinc-400 pointer-events-none group-hover:text-emerald-500 transition-colors" />
-                    </div>
-                    <div className="relative group">
-                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Attach to Trip</label>
-                      <select 
-                        value={selectedTripId} 
-                        onChange={(e) => setSelectedTripId(e.target.value)}
-                        className="w-full bg-emerald-50/50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-xl pl-4 pr-8 py-3 outline-none text-sm font-bold text-zinc-900 dark:text-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 cursor-pointer appearance-none transition-all"
-                      >
-                        {trips.length === 0 ? <option value="">No Trips Found</option> : trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
-                      </select>
-                      <ChevronDown className="absolute right-3 bottom-3 h-4 w-4 text-emerald-500/70 pointer-events-none group-hover:text-emerald-500 transition-colors" />
-                    </div>
-                  </div>
-
-                  <div className="bg-zinc-100 dark:bg-zinc-900 rounded-2xl p-5 mt-2 flex justify-between items-center border border-zinc-200 dark:border-zinc-800">
-                    <div>
-                      <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Total Price</p>
-                      <p className="text-xs font-bold text-zinc-900 dark:text-zinc-300 mt-1">{nights} night{nights > 1 ? 's' : ''}</p>
-                    </div>
-                    <p className="text-3xl font-black text-zinc-900 dark:text-white tracking-tighter">
-                      {symbol}{(convert(selectedRoom.price) * nights).toLocaleString(undefined, {maximumFractionDigits: 0})}
-                    </p>
-                  </div>
-
-                  <button type="submit" disabled={isBookingLoading || isCheckingAvailability || isRoomCurrentlyOccupied} className={`w-full py-4 rounded-full font-bold text-xs uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] flex justify-center items-center mt-2 active:scale-95 group ${isRoomCurrentlyOccupied ? 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed shadow-none' : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400 disabled:opacity-50 disabled:shadow-none'}`}>
-                    {isBookingLoading || isCheckingAvailability ? <Loader2 className="h-5 w-5 animate-spin" /> : <><CreditCard className="h-4 w-4 mr-2 group-hover:scale-110 transition-transform" /> Pay with Razorpay</>}
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {isChatOpen && (
-        <div className="fixed inset-0 z-[110] flex justify-end">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onClick={() => setIsChatOpen(false)}></div>
-          <div className="relative w-full max-w-md bg-zinc-950 h-full border-l border-zinc-800 flex flex-col shadow-2xl animate-in slide-in-from-right duration-300">
-            
-            <div className="h-24 border-b border-zinc-800 flex items-center justify-between px-6 bg-zinc-900/80 backdrop-blur-md shrink-0">
-              <div className="flex items-center gap-4">
-                <div className="h-12 w-12 bg-emerald-500/10 text-emerald-500 rounded-full flex items-center justify-center border border-emerald-500/20 shadow-sm">
-                  <Building2 className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-white text-lg tracking-tight truncate max-w-[200px]">{decodedHotelName}</h3>
-                  <p className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest mt-0.5 flex items-center">
-                    <span className="relative flex h-2 w-2 mr-1.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span> Live Support
-                  </p>
-                </div>
-              </div>
-              <button onClick={() => setIsChatOpen(false)} className="h-10 w-10 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-full flex items-center justify-center transition-colors active:scale-95 border border-zinc-800"><X className="h-5 w-5" /></button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 custom-scrollbar flex flex-col gap-4 bg-zinc-950 relative">
-              {chatMessages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-zinc-500 opacity-70 z-10">
-                  <div className="h-16 w-16 bg-zinc-900 border border-zinc-800 rounded-full flex items-center justify-center mb-4 shadow-sm">
-                    <MessageSquare className="h-8 w-8 text-zinc-600" />
-                  </div>
-                  <p className="text-sm font-bold text-white tracking-tight mb-1">Start a conversation</p>
-                  <p className="text-xs font-medium text-center px-8">Ask the host about amenities, early check-in, or special requests.</p>
-                </div>
-              ) : (
-                chatMessages.map(msg => {
-                  const isMe = msg.senderId === user?.uid;
-                  return (
-                    <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`px-5 py-3.5 rounded-2xl max-w-[85%] shadow-md ${isMe ? 'bg-emerald-500 text-zinc-950 rounded-br-sm' : 'bg-zinc-800 text-white rounded-bl-sm border border-zinc-700'}`}>
-                        <p className="text-sm font-medium leading-relaxed">{msg.text}</p>
-                        {msg.timestamp && (
-                          <p className={`text-[8px] font-bold uppercase tracking-widest mt-2 text-right ${isMe ? 'text-emerald-900/60' : 'text-zinc-400'}`}>
-                            {new Date(msg.timestamp.toDate()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })
+            <div className="relative w-full max-w-6xl px-4 md:px-16 flex items-center justify-center flex-1 py-6">
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handlePrevPhoto}
+                  className="absolute left-4 md:left-8 bg-white/10 hover:bg-white/20 text-white p-3 rounded-full backdrop-blur-md transition-all border border-white/15 cursor-pointer"
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+              )}
+              <img
+                src={galleryImages[currentPhotoIndex] || FALLBACK_HOTEL_IMAGE}
+                alt={`Gallery item ${currentPhotoIndex + 1}`}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = FALLBACK_HOTEL_IMAGE;
+                }}
+                className="max-h-[68vh] w-auto object-contain rounded-3xl shadow-2xl border border-white/10"
+              />
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleNextPhoto}
+                  className="absolute right-4 md:right-8 bg-white/10 hover:bg-white/20 text-white p-3 rounded-full backdrop-blur-md transition-all border border-white/15 cursor-pointer"
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
               )}
             </div>
 
-            <form onSubmit={handleSendHotelMessage} className="p-5 border-t border-zinc-800 bg-zinc-900/80 backdrop-blur-md flex gap-3 shrink-0 z-10">
-               <input 
-                 value={chatInput} 
-                 onChange={e => setChatInput(e.target.value)} 
-                 placeholder="Type your message..." 
-                 className="flex-1 bg-zinc-950 border border-zinc-800 rounded-full px-6 py-4 text-sm font-medium text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder-zinc-600 shadow-inner"
-               />
-               <button 
-                 type="submit" 
-                 disabled={!chatInput.trim()}
-                 className="h-14 w-14 bg-emerald-500 text-zinc-950 rounded-full flex items-center justify-center hover:bg-emerald-400 transition-all shrink-0 active:scale-95 disabled:opacity-50 shadow-[0_0_15px_rgba(16,185,129,0.2)]"
-               >
-                 <Send className="h-5 w-5 ml-0.5" />
-               </button>
-            </form>
+            <div className="h-24 w-full bg-black/70 px-6 py-4 flex justify-center gap-3 overflow-x-auto border-t border-white/10">
+              {galleryImages.map((url, idx) => (
+                <button
+                  key={url + idx}
+                  type="button"
+                  onClick={() => setCurrentPhotoIndex(idx)}
+                  className={`h-full w-24 shrink-0 rounded-xl overflow-hidden transition-all border-2 cursor-pointer ${
+                    currentPhotoIndex === idx
+                      ? "border-emerald-400 opacity-100 scale-105"
+                      : "border-transparent opacity-45 hover:opacity-80"
+                  }`}
+                >
+                  <img src={url} alt="Thumbnail" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ==========================================
+          CHECKOUT MODAL
+      ========================================== */}
+      <AnimatePresence>
+        {selectedRoom && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[100]"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="bg-[#0A0E14] rounded-[2rem] p-7 md:p-9 w-full max-w-[520px] shadow-2xl relative border border-white/15 max-h-[92vh] overflow-y-auto custom-scrollbar"
+            >
+              {bookingSuccess ? (
+                <div className="text-center py-10">
+                  <div className="h-16 w-16 bg-emerald-500/15 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-5 border border-emerald-500/30">
+                    <CheckCircle2 className="h-8 w-8" />
+                  </div>
+                  <h2 className="text-2xl font-black text-white tracking-tight mb-2">
+                    Reservation Confirmed
+                  </h2>
+                  <p className="text-zinc-400 text-sm">
+                    Payment verified. Syncing your check-in card to your trip itinerary...
+                  </p>
+                </div>
+              ) : paymentStep === "PROCESSING" ? (
+                <div className="text-center py-10">
+                  <Loader2 className="h-10 w-10 text-emerald-400 animate-spin mx-auto mb-5" />
+                  <h2 className="text-xl font-black text-white mb-2">Finalizing Booking...</h2>
+                  <p className="text-zinc-400 text-sm">
+                    Locking your room dates and updating your itinerary timeline.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRoom(null)}
+                    className="absolute top-6 right-6 text-zinc-400 hover:text-white hover:bg-white/10 p-2 rounded-full transition-colors cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+
+                  <h2 className="text-2xl font-black text-white tracking-tight">
+                    Reserve Room
+                  </h2>
+                  <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-widest mt-1 mb-6 flex items-center gap-1.5">
+                    <Shield className="h-3.5 w-3.5" /> Secured by Razorpay · 0% Commission
+                  </p>
+
+                  {isRoomCurrentlyOccupied && (
+                    <div className="bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs font-semibold px-4 py-3 rounded-xl mb-5 flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      This room is already booked for those exact times.
+                    </div>
+                  )}
+
+                  {hasInvalidDateRange && (
+                    <div className="bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-semibold px-4 py-3 rounded-xl mb-5 flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      Check-out date &amp; time must be after check-in.
+                    </div>
+                  )}
+
+                  <div className="bg-black/45 p-4 rounded-2xl border border-white/10 mb-6 flex items-center gap-4">
+                    <img
+                      src={selectedRoom.imageUrls?.[0] || selectedRoom.imageUrl || FALLBACK_ROOM_IMAGE}
+                      alt={selectedRoom.name}
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = FALLBACK_ROOM_IMAGE;
+                      }}
+                      className="h-16 w-16 rounded-xl object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">{selectedRoom.name}</p>
+                      <p className="text-xs font-mono text-emerald-400 mt-1">
+                        {symbol}
+                        {convert(selectedRoom.price).toLocaleString(undefined, {
+                          maximumFractionDigits: 0,
+                        })}{" "}
+                        / night
+                      </p>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleInitiatePayment} className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                          Check-In Date
+                        </label>
+                        <input
+                          type="date"
+                          value={checkIn}
+                          onChange={(e) => setCheckIn(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                          Arrival Time
+                        </label>
+                        <input
+                          type="time"
+                          value={arrivalTime}
+                          onChange={(e) => setArrivalTime(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                          Check-Out Date
+                        </label>
+                        <input
+                          type="date"
+                          value={checkOut}
+                          onChange={(e) => setCheckOut(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                          Departure Time
+                        </label>
+                        <input
+                          type="time"
+                          value={departureTime}
+                          onChange={(e) => setDepartureTime(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3.5">
+                      <div className="relative">
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                          Guests
+                        </label>
+                        <select
+                          value={guests}
+                          onChange={(e) => setGuests(e.target.value)}
+                          className="w-full bg-black/50 border border-white/10 rounded-xl pl-3.5 pr-8 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 appearance-none"
+                        >
+                          <option value="1" className="bg-zinc-950">1 Guest</option>
+                          <option value="2" className="bg-zinc-950">2 Guests</option>
+                          <option value="3" className="bg-zinc-950">3 Guests</option>
+                          <option value="4" className="bg-zinc-950">4 Guests</option>
+                        </select>
+                        <ChevronDown className="absolute right-3 bottom-3 h-4 w-4 text-zinc-400 pointer-events-none" />
+                      </div>
+                      <div className="relative">
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                          Attach to Trip
+                        </label>
+                        <select
+                          value={selectedTripId}
+                          onChange={(e) => setSelectedTripId(e.target.value)}
+                          className="w-full bg-emerald-500/10 border border-emerald-500/25 rounded-xl pl-3.5 pr-8 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 appearance-none"
+                        >
+                          {trips.length === 0 ? (
+                            <option value="" className="bg-zinc-950">No Active Trips</option>
+                          ) : (
+                            trips.map((t) => (
+                              <option key={t.id} value={t.id} className="bg-zinc-950">
+                                {t.title}
+                              </option>
+                            ))
+                          )}
+                        </select>
+                        <ChevronDown className="absolute right-3 bottom-3 h-4 w-4 text-emerald-400 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    <div className="bg-black/60 rounded-2xl p-4 border border-white/10 space-y-2 text-xs">
+                      <div className="flex justify-between text-zinc-400">
+                        <span>
+                          {symbol}
+                          {convert(selectedRoom.price).toLocaleString(undefined, {
+                            maximumFractionDigits: 0,
+                          })}{" "}
+                          × {nights} night{nights > 1 ? "s" : ""}
+                        </span>
+                        <span className="font-mono text-white">
+                          {symbol}
+                          {(convert(selectedRoom.price) * nights).toLocaleString(undefined, {
+                            maximumFractionDigits: 0,
+                          })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-zinc-400">
+                        <span>AERO Partner Platform Fee</span>
+                        <span className="font-mono text-emerald-400">Free (0%)</span>
+                      </div>
+                      <div className="flex justify-between items-center pt-2 border-t border-white/10">
+                        <span className="font-bold uppercase tracking-wider text-white">
+                          Total Payable
+                        </span>
+                        <span className="text-2xl font-black text-white font-mono">
+                          {symbol}
+                          {(convert(selectedRoom.price) * nights).toLocaleString(undefined, {
+                            maximumFractionDigits: 0,
+                          })}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={
+                        isBookingLoading ||
+                        isCheckingAvailability ||
+                        isRoomCurrentlyOccupied ||
+                        hasInvalidDateRange
+                      }
+                      className={`w-full py-4 rounded-full font-extrabold text-xs uppercase tracking-widest transition-all flex justify-center items-center gap-2 cursor-pointer ${
+                        isRoomCurrentlyOccupied || hasInvalidDateRange
+                          ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                          : "bg-emerald-400 text-zinc-950 hover:bg-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.25)] disabled:opacity-50"
+                      }`}
+                    >
+                      {isBookingLoading || isCheckingAvailability ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <CreditCard className="h-4 w-4" /> Pay with Razorpay
+                        </>
+                      )}
+                    </button>
+                  </form>
+                </>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ==========================================
+          LIVE HOST CHAT DRAWER
+      ========================================== */}
+      <AnimatePresence>
+        {isChatOpen && (
+          <div className="fixed inset-0 z-[110] flex justify-end">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              onClick={() => setIsChatOpen(false)}
+            />
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="relative w-full max-w-md bg-[#080B10] h-full border-l border-white/10 flex flex-col shadow-2xl"
+            >
+              <div className="h-20 border-b border-white/10 flex items-center justify-between px-6 bg-[#0A0E14] shrink-0">
+                <div className="flex items-center gap-3.5">
+                  <div className="h-11 w-11 bg-emerald-500/15 text-emerald-400 rounded-2xl flex items-center justify-center border border-emerald-500/25">
+                    <Building2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-white text-base tracking-tight truncate max-w-[210px]">
+                      {decodedHotelName}
+                    </h3>
+                    <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mt-0.5 flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                      Direct Host Concierge
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsChatOpen(false)}
+                  className="h-9 w-9 bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white rounded-full flex items-center justify-center transition-colors border border-white/10 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar flex flex-col gap-3.5">
+                {chatMessages.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-zinc-500 text-center px-6">
+                    <div className="h-14 w-14 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center mb-4">
+                      <MessageSquare className="h-6 w-6 text-zinc-400" />
+                    </div>
+                    <p className="text-sm font-bold text-white mb-1">Start a conversation</p>
+                    <p className="text-xs text-zinc-400">
+                      Ask the property about early check-in, parking, or group amenities.
+                    </p>
+                  </div>
+                ) : (
+                  chatMessages.map((msg) => {
+                    const isMe = msg.senderId === user?.uid;
+                    return (
+                      <div key={msg.id} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
+                        <div
+                          className={`px-4 py-3 rounded-2xl max-w-[85%] ${
+                            isMe
+                              ? "bg-emerald-400 text-zinc-950 rounded-br-sm"
+                              : "bg-white/10 text-white rounded-bl-sm border border-white/10"
+                          }`}
+                        >
+                          <p className="text-sm font-medium leading-relaxed">{msg.text}</p>
+                          {msg.timestamp && (
+                            <p
+                              className={`text-[10px] font-mono mt-1.5 text-right ${
+                                isMe ? "text-zinc-900/70" : "text-zinc-400"
+                              }`}
+                            >
+                              {new Date(msg.timestamp.toDate()).toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <form
+                onSubmit={handleSendHotelMessage}
+                className="p-4 border-t border-white/10 bg-[#0A0E14] flex gap-2.5 shrink-0"
+              >
+                <input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="Message property host..."
+                  className="flex-1 bg-black/60 border border-white/15 rounded-full px-5 py-3 text-sm text-white outline-none focus:border-emerald-500 placeholder:text-zinc-500"
+                />
+                <button
+                  type="submit"
+                  disabled={!chatInput.trim()}
+                  className="h-11 w-11 bg-emerald-400 hover:bg-emerald-300 text-zinc-950 rounded-full flex items-center justify-center transition-all shrink-0 disabled:opacity-40 cursor-pointer"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 export default function PartnerHotelPage() {
   return (
-    <Suspense fallback={<div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950"><Loader2 className="h-10 w-10 animate-spin text-emerald-500" /></div>}>
+    <Suspense
+      fallback={
+        <div className="h-screen flex items-center justify-center bg-[#05070A]">
+          <Loader2 className="h-10 w-10 animate-spin text-emerald-400" />
+        </div>
+      }
+    >
       <PartnerHotelContent />
     </Suspense>
   );

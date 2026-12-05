@@ -1,349 +1,722 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
-import React, { useRef, useState, useEffect } from "react";
-import { motion, useScroll, useTransform, useSpring, AnimatePresence } from "framer-motion";
-import Link from "next/link";
-import { PlaneTakeoff, Map, Receipt, BedDouble, ArrowRight, MessageSquare, MousePointer2, GitMerge, LayoutDashboard, Sparkles, Layers } from "lucide-react";
-import { useMotionValue } from "framer-motion";
 
-// ==========================================
-// 1. DATA ASSETS
-// ==========================================
-const TRAVEL_DATA = [
-  "https://images.unsplash.com/photo-1499856871958-5b9627545d1a?w=1200&q=80",
-  "https://images.unsplash.com/photo-1533929736458-ca588d08c8be?w=1200&q=80",
-  "https://images.unsplash.com/photo-1542314831-c6a4d1409a54?w=1200&q=80",
+import React, { useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowRight,
+  BedDouble,
+  Check,
+  CheckCircle2,
+  Compass,
+  GitMerge,
+  Layers,
+  LayoutDashboard,
+  Map,
+  MessageSquare,
+  MousePointer2,
+  Plane,
+  Radio,
+  Receipt,
+  ScanLine,
+  Sparkles,
+  ThumbsUp,
+  X,
+} from "lucide-react";
+import SpotlightCard from "../components/landing/SpotlightCard";
+import { MarketingFooter, MarketingHeader } from "../components/landing/MarketingChrome";
+
+interface RippleScenario {
+  id: string;
+  triggerLabel: string;
+  triggerSource: string;
+  latency: string;
+  outcomes: {
+    module: string;
+    status: string;
+    detail: string;
+    accent: string;
+  }[];
+}
+
+const RIPPLE_SCENARIOS: RippleScenario[] = [
+  {
+    id: "poll-win",
+    triggerLabel: "Hotel Poll Reaches Unanimous Vote",
+    triggerSource: "Voting Stack · 4/4 Yes",
+    latency: "142ms fan-out",
+    outcomes: [
+      {
+        module: "Itinerary Timeline",
+        status: "Check-in Anchored",
+        detail: "Faloria Alpine Chalet pinned to Day 1–4 map route.",
+        accent: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+      },
+      {
+        module: "Split Ledger",
+        status: "Deposit Queued",
+        detail: "₹56,800 divided evenly across 4 members (₹14,200/ea).",
+        accent: "text-sky-400 border-sky-500/30 bg-sky-500/10",
+      },
+      {
+        module: "Group Comms",
+        status: "Broadcast Sent",
+        detail: "Notification dispatched to all active trip devices.",
+        accent: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+      },
+      {
+        module: "B2B Partner",
+        status: "Direct UPI Ready",
+        detail: "Zero-commission checkout unlocked for instant settlement.",
+        accent: "text-teal-400 border-teal-500/30 bg-teal-500/10",
+      },
+    ],
+  },
+  {
+    id: "flight-pnr",
+    triggerLabel: "Duffel NDC Flight Booking Confirmed",
+    triggerSource: "Flights Engine · PNR #AER842",
+    latency: "218ms fan-out",
+    outcomes: [
+      {
+        module: "Itinerary Timeline",
+        status: "Flight Card Added",
+        detail: "DEL 02:15 → VCE 07:25 injected with terminal gate tracking.",
+        accent: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+      },
+      {
+        module: "Email & PDF",
+        status: "E-Ticket Sent",
+        detail: "Generated boarding dossier delivered via Nodemailer.",
+        accent: "text-sky-400 border-sky-500/30 bg-sky-500/10",
+      },
+      {
+        module: "Smart Climate",
+        status: "Arrival Weather",
+        detail: "Venice touchdown forecast (16°C Clear) synced to packing list.",
+        accent: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+      },
+      {
+        module: "Split Ledger",
+        status: "Fare Logged",
+        detail: "Airfare receipts linked to trip budget analytics automatically.",
+        accent: "text-teal-400 border-teal-500/30 bg-teal-500/10",
+      },
+    ],
+  },
+  {
+    id: "receipt-ocr",
+    triggerLabel: "Dinner Receipt Scanned via Camera",
+    triggerSource: "AI Receipt OCR · Gemini Vision",
+    latency: "310ms fan-out",
+    outcomes: [
+      {
+        module: "AI Parser",
+        status: "Line Items Read",
+        detail: "Extracted ₹6,400 total, Dining category, and tax breakdown.",
+        accent: "text-emerald-400 border-emerald-500/30 bg-emerald-500/10",
+      },
+      {
+        module: "Debt Graph",
+        status: "Balances Updated",
+        detail: "Simplified net transfers across 4 travelers instantaneously.",
+        accent: "text-sky-400 border-sky-500/30 bg-sky-500/10",
+      },
+      {
+        module: "Spend Analytics",
+        status: "Chart Recomputed",
+        detail: "Food category share and daily burn rate refreshed live.",
+        accent: "text-amber-400 border-amber-500/30 bg-amber-500/10",
+      },
+      {
+        module: "Trip Wrapped",
+        status: "Stats Archived",
+        detail: "Total expedition spend updated for post-trip recap card.",
+        accent: "text-teal-400 border-teal-500/30 bg-teal-500/10",
+      },
+    ],
+  },
 ];
 
-// ==========================================
-// 2. FLAWLESS PHYSICS CURSOR
-// ==========================================
-const CustomCursor = () => {
-  const mouseX = useMotionValue(-100);
-  const mouseY = useMotionValue(-100);
-  const springX = useSpring(mouseX, { stiffness: 500, damping: 28, mass: 0.1 });
-  const springY = useSpring(mouseY, { stiffness: 500, damping: 28, mass: 0.1 });
-  const [isHovering, setIsHovering] = useState(false);
+const LEGACY_ITEMS = [
+  "15+ scattered browser tabs and dead bookmark folders",
+  "Important hotel links buried inside 400 unread chat messages",
+  "Manual spreadsheets calculating who paid for dinner or cabs",
+  "15–22% hidden OTA commissions baked into group stays",
+];
 
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseX.set(e.clientX - 16);
-      mouseY.set(e.clientY - 16);
-      const target = e.target as HTMLElement;
-      const isClickable = window.getComputedStyle(target).cursor === "pointer" || target.closest('a') || target.closest('button');
-      setIsHovering(!!isClickable);
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [mouseX, mouseY]);
+const AERO_ITEMS = [
+  "One trip workspace uniting AI maps, flights, stays, and expenses",
+  "Structured Tinder-style hotel voting polls with instant consensus",
+  "AI Receipt OCR + automatic debt-graph simplification in <500ms",
+  "Direct B2B partner properties with 0% booking markups",
+];
 
-  return (
-    <motion.div
-      className="fixed left-0 top-0 z-[9999] h-8 w-8 rounded-full border border-emerald-500 bg-emerald-500/10 backdrop-blur-sm mix-blend-screen pointer-events-none hidden md:flex items-center justify-center"
-      style={{ x: springX, y: springY }}
-      animate={{ scale: isHovering ? 2.5 : 1, backgroundColor: isHovering ? "rgba(16, 185, 129, 0.2)" : "rgba(16, 185, 129, 0)", borderWidth: isHovering ? "2px" : "1px" }}
-    >
-       <motion.div className="h-1.5 w-1.5 bg-emerald-400 rounded-full" animate={{ opacity: isHovering ? 0 : 1 }} />
-    </motion.div>
-  );
-};
-
-// ==========================================
-// 3. MAGNETIC COMPONENT
-// ==========================================
-const MagneticElement = ({ children, className }: { children: React.ReactNode; className?: string }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-
-  const handleMouse = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!ref.current) return;
-    const { clientX, clientY } = e;
-    const { height, width, left, top } = ref.current.getBoundingClientRect();
-    setPosition({ x: (clientX - (left + width / 2)) * 0.3, y: (clientY - (top + height / 2)) * 0.3 });
-  };
-
-  return (
-    <motion.div ref={ref} onMouseMove={handleMouse} onMouseLeave={() => setPosition({x:0, y:0})} animate={{ x: position.x, y: position.y }} transition={{ type: "spring", stiffness: 150, damping: 15 }} className={className}>
-      {children}
-    </motion.div>
-  );
-};
-
-// ==========================================
-// 4. SCROLL REVEAL TYPOGRAPHY
-// ==========================================
-const TextReveal = ({ text }: { text: string }) => {
-  const ref = useRef(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 80%", "end 40%"] });
-  const words = text.split(" ");
-
-  return (
-    <p ref={ref} className="text-4xl md:text-7xl font-black tracking-tighter leading-[1.1] text-white/20 flex flex-wrap gap-x-3 md:gap-x-5 gap-y-2">
-      {words.map((word, i) => {
-        const start = i / words.length;
-        const end = start + 1 / words.length;
-        const opacity = useTransform(scrollYProgress, [start, end], [0.1, 1]);
-        return <motion.span key={i} style={{ opacity }} className="text-white">{word}</motion.span>;
-      })}
-    </p>
-  );
-};
-
-// ==========================================
-// 5. MAIN PLATFORM PAGE
-// ==========================================
 export default function PlatformPage() {
-  const mainRef = useRef(null);
-  const { scrollYProgress } = useScroll({ target: mainRef });
-  const smoothProgress = useSpring(scrollYProgress, { stiffness: 50, damping: 20 });
-  
-  const heroY = useTransform(smoothProgress, [0, 0.2], [0, 200]);
-  const heroOpacity = useTransform(smoothProgress, [0, 0.2], [1, 0]);
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string>("poll-win");
+  const activeScenario =
+    RIPPLE_SCENARIOS.find((s) => s.id === selectedScenarioId) ?? RIPPLE_SCENARIOS[0];
 
   return (
-    <div ref={mainRef} className="bg-[#050505] text-white min-h-screen font-sans selection:bg-emerald-500/30 overflow-x-hidden relative">
-      <CustomCursor />
-      
-      {/* GLOBAL NOISE */}
-      <div className="fixed inset-0 z-0 pointer-events-none opacity-[0.03] mix-blend-screen bg-[url('https://grainy-gradients.vercel.app/noise.svg')]"></div>
+    <div className="min-h-screen bg-[#05070A] text-white font-sans selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden relative">
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute -top-36 left-1/2 -translate-x-1/2 w-[820px] h-[480px] rounded-full bg-emerald-500/12 blur-[150px]" />
+        <div className="absolute bottom-0 left-[-10%] w-[520px] h-[520px] rounded-full bg-sky-500/6 blur-[140px]" />
+      </div>
 
-      {/* NAVBAR */}
-      <nav className="fixed top-0 w-full z-50 px-6 md:px-12 py-8 flex justify-between items-center mix-blend-difference pointer-events-none">
-        <Link href="/landing" className="flex items-center gap-3 pointer-events-auto">
-          <PlaneTakeoff className="h-8 w-8 text-emerald-400" />
-          <span className="text-2xl font-black tracking-tighter text-white">AERO</span>
-        </Link>
-        <MagneticElement className="pointer-events-auto">
-          <Link href="/" className="px-8 py-4 bg-white text-black font-black text-xs uppercase tracking-widest rounded-full hover:bg-emerald-400 transition-colors shadow-2xl">
-            Access Portal
-          </Link>
-        </MagneticElement>
-      </nav>
+      <MarketingHeader />
 
-      {/* ==========================================
-          HERO SECTION (THE OS CONCEPT)
-      ========================================== */}
-      <section className="h-screen w-full relative flex flex-col items-center justify-center overflow-hidden bg-[#050505]">
-        
-        <motion.div style={{ opacity: heroOpacity, y: heroY }} className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.15)_0%,transparent_60%)]"></div>
-          
-          {/* Abstract Layered UI Visual */}
-          <div className="relative w-[100vw] h-[100vw] md:w-[60vw] md:h-[60vw] perspective-[1200px] flex items-center justify-center">
-             <motion.div animate={{ rotateX: [60, 50, 60], rotateZ: [0, 5, 0], y: [0, -20, 0] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} className="absolute w-[60%] h-[60%] border border-white/10 bg-white/[0.02] backdrop-blur-sm rounded-3xl shadow-2xl"></motion.div>
-             <motion.div animate={{ rotateX: [60, 65, 60], rotateZ: [0, -5, 0], y: [40, 20, 40] }} transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }} className="absolute w-[50%] h-[50%] border border-emerald-500/20 bg-emerald-500/[0.02] backdrop-blur-md rounded-3xl shadow-2xl"></motion.div>
-             <motion.div animate={{ rotateX: [60, 55, 60], rotateZ: [0, 3, 0], y: [80, 60, 80] }} transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }} className="absolute w-[40%] h-[40%] border border-white/5 bg-black/50 backdrop-blur-xl rounded-3xl shadow-2xl flex items-center justify-center">
-                <Layers className="h-16 w-16 text-emerald-500/30" />
-             </motion.div>
-          </div>
-        </motion.div>
+      <main className="relative z-10">
+        {/* ==========================================
+            HERO SECTION
+        ========================================== */}
+        <section className="relative pt-36 md:pt-44 pb-24 px-6 overflow-hidden">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                "linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px)",
+              backgroundSize: "56px 56px",
+            }}
+          />
 
-        <div className="relative z-10 w-full px-6 flex flex-col items-center text-center mt-10">
-          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.2 }} className="mb-8">
-            <div className="inline-flex items-center gap-3 px-5 py-2.5 rounded-full border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl text-emerald-400">
-              <LayoutDashboard className="h-4 w-4" />
-              <span className="text-xs font-bold uppercase tracking-widest text-zinc-300">The Workspace</span>
-            </div>
-          </motion.div>
+          <div className="max-w-6xl mx-auto text-center relative z-10">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 backdrop-blur-md px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-400 mb-8"
+            >
+              <LayoutDashboard className="w-3.5 h-3.5" />
+              AERO OS · Product Architecture
+            </motion.div>
 
-          <motion.h1 initial={{ opacity: 0, scale: 0.95, filter: "blur(10px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ duration: 1.2, delay: 0.4 }} className="text-[12vw] md:text-[8vw] font-black tracking-tighter leading-[0.85] text-white uppercase mix-blend-screen">
-            A UNIFIED<br/>
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-teal-400 to-emerald-700 drop-shadow-[0_0_30px_rgba(16,185,129,0.3)]">
-              ECOSYSTEM.
-            </span>
-          </motion.h1>
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.08 }}
+              className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tighter text-white leading-[1.02] max-w-4xl mx-auto"
+            >
+              One cohesive suite.
+              <span className="block bg-gradient-to-r from-emerald-300 via-teal-300 to-sky-300 bg-clip-text text-transparent pb-1">
+                Every travel workflow.
+              </span>
+            </motion.h1>
 
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8, duration: 1.5 }} className="mt-10 text-lg md:text-2xl font-medium text-zinc-400 max-w-2xl tracking-tight">
-            Four hyper-optimized modules running in perfect synchrony. Leave the chaotic group chats and fragmented spreadsheets behind.
-          </motion.p>
-        </div>
-      </section>
+            <motion.p
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.16 }}
+              className="mt-6 text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto leading-relaxed font-medium"
+            >
+              Four tightly coupled engines—AI Itinerary Architect, Hybrid Stays &amp; Flights, Real-Time Split Ledger, and Live Radar—built on a single synchronized state layer.
+            </motion.p>
 
-      {/* ==========================================
-          SCROLL REVEAL TEXT
-      ========================================== */}
-      <section className="py-40 px-6 max-w-7xl mx-auto min-h-screen flex items-center">
-        <TextReveal text="A journey is a complex, dynamic system with multiple moving parts. AERO orchestrates the logistics, finances, and communications into a single, beautiful interface." />
-      </section>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.24 }}
+              className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-4"
+            >
+              <Link
+                href="/?auth=signup"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 px-8 py-4 text-base font-extrabold transition-all shadow-[0_0_36px_rgba(16,185,129,0.3)] group"
+              >
+                Launch Workspace
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </Link>
+              <Link
+                href="/infrastructure"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 hover:bg-white/10 text-white px-8 py-4 text-base font-semibold transition-colors"
+              >
+                <Layers className="w-4 h-4 text-emerald-400" />
+                Inspect Edge Mesh
+              </Link>
+            </motion.div>
 
-      {/* ==========================================
-          THE 4 MODULES (BENTO GRID)
-      ========================================== */}
-      <section className="py-32 px-6 relative z-10 bg-black border-y border-white/5 overflow-hidden">
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-emerald-900/10 blur-[150px] pointer-events-none"></div>
-        <div className="max-w-7xl mx-auto relative z-10">
-          <h2 className="text-4xl md:text-6xl font-black tracking-tighter mb-16 text-center">The Application Suite.</h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            
-            {/* ITINERARY (Large) */}
-            <div className="lg:col-span-2 bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 md:p-14 relative overflow-hidden group hover:border-white/10 transition-colors">
-               <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
-               <div className="relative z-10 flex flex-col md:flex-row gap-10 items-center">
-                 <div className="flex-1">
-                   <div className="h-16 w-16 bg-black border border-white/10 rounded-2xl flex items-center justify-center mb-6 shadow-inner text-emerald-400"><Map className="h-8 w-8" /></div>
-                   <h3 className="text-3xl font-black tracking-tighter mb-4">Geospatial Routing</h3>
-                   <p className="text-zinc-400 leading-relaxed">Drag-and-drop locations. Our AI calculates optimal transit times and sequences your days automatically.</p>
-                 </div>
-                 <div className="w-full md:w-64 h-48 bg-black rounded-2xl border border-white/5 p-4 flex flex-col gap-3 shadow-2xl relative overflow-hidden">
-                    <div className="w-full h-8 bg-zinc-900 rounded-md border border-white/5"></div>
-                    <div className="w-3/4 h-8 bg-zinc-900 rounded-md border border-white/5"></div>
-                    <div className="w-full h-8 bg-emerald-900/40 rounded-md border border-emerald-500/20"></div>
-                    {/* Simulated Path Line */}
-                    <div className="absolute left-6 top-8 bottom-8 w-[2px] bg-emerald-500/30"></div>
-                 </div>
-               </div>
-            </div>
-
-            {/* EXPENSES (Small) */}
-            <div className="bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 relative overflow-hidden group hover:border-white/10 transition-colors">
-               <div className="h-14 w-14 bg-black border border-white/10 rounded-2xl flex items-center justify-center mb-6 shadow-inner text-rose-400"><Receipt className="h-6 w-6" /></div>
-               <h3 className="text-2xl font-black tracking-tighter mb-4">Ledger Sync</h3>
-               <p className="text-zinc-400 leading-relaxed text-sm">Log an expense and immediately see exactly who owes whom. Fully tokenized and mathematically sound.</p>
-            </div>
-
-            {/* CHAT (Small) */}
-            <div className="bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 relative overflow-hidden group hover:border-white/10 transition-colors">
-               <div className="h-14 w-14 bg-black border border-white/10 rounded-2xl flex items-center justify-center mb-6 shadow-inner text-sky-400"><MessageSquare className="h-6 w-6" /></div>
-               <h3 className="text-2xl font-black tracking-tighter mb-4">Comms Link</h3>
-               <p className="text-zinc-400 leading-relaxed text-sm">Threaded discussions tied directly to specific itinerary items. Stop losing context in external apps.</p>
-            </div>
-
-            {/* HOTELS (Large) */}
-            <div className="lg:col-span-2 bg-[#0a0a0a] border border-white/5 rounded-[2.5rem] p-10 md:p-14 relative overflow-hidden flex flex-col md:flex-row items-center gap-12 group hover:border-white/10 transition-colors">
-               <div className="flex-1 z-10">
-                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/20 bg-teal-500/10 mb-6">
-                   <span className="text-[10px] font-bold uppercase tracking-widest text-teal-400">Exclusive Network</span>
-                 </div>
-                 <h3 className="text-3xl font-black tracking-tighter mb-4">B2B Hospitality</h3>
-                 <p className="text-zinc-400 text-lg leading-relaxed">Browse millions of global listings alongside our verified partner network. Book directly with 0% commission fees injected into your ledger automatically.</p>
-               </div>
-               <div className="w-full md:w-64 h-48 bg-black rounded-2xl border border-white/5 overflow-hidden relative shadow-2xl shrink-0">
-                  <img src={TRAVEL_DATA[2]} className="w-full h-full object-cover opacity-50 grayscale group-hover:grayscale-0 transition-all duration-700" alt="Hotel" />
-                  <div className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-md rounded-xl p-3 border border-white/10 flex items-center justify-between">
-                     <span className="text-xs font-bold text-white">Grand Resort</span>
-                     <span className="text-[10px] text-teal-400 font-bold uppercase">Verified</span>
+            {/* Layered 3D Perspective Preview Strip */}
+            <motion.div
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.3 }}
+              className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto text-left"
+            >
+              {[
+                { icon: <Map className="w-4 h-4 text-emerald-400" />, title: "Spatial Routes", sub: "Gemini AI + Open-Meteo" },
+                { icon: <BedDouble className="w-4 h-4 text-teal-400" />, title: "0% Fee Stays", sub: "Partner + OTA Aggregator" },
+                { icon: <Receipt className="w-4 h-4 text-rose-400" />, title: "Split Ledger", sub: "AI OCR + Debt Solver" },
+                { icon: <Radio className="w-4 h-4 text-sky-400" />, title: "Live Radar", sub: "GPS Pins + Trip Chat" },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="rounded-2xl border border-white/10 bg-[#0A0E14]/90 backdrop-blur-xl p-4 hover:border-emerald-500/35 transition-colors"
+                >
+                  <div className="h-8 w-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center mb-3">
+                    {card.icon}
                   </div>
-               </div>
-            </div>
-
+                  <p className="text-sm font-bold text-white">{card.title}</p>
+                  <p className="text-xs text-zinc-400 mt-0.5">{card.sub}</p>
+                </div>
+              ))}
+            </motion.div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ==========================================
-          MULTIPLAYER / LIVE CURSOR ANIMATION
-      ========================================== */}
-      <section className="py-40 relative z-10 overflow-hidden bg-[#020202]">
-         <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-2 gap-20 items-center">
-            
-            <div>
-               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-white/5 mb-6">
-                 <GitMerge className="h-4 w-4 text-emerald-400" />
-                 <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-300">Multiplayer Native</span>
-               </div>
-               <h2 className="text-5xl md:text-7xl font-black tracking-tighter mb-8 leading-none">Total<br/>Synchrony.</h2>
-               <p className="text-xl text-zinc-400 font-medium leading-relaxed mb-8">
-                 When one person updates the itinerary or logs an expense, every connected device on the network updates instantly via WebSocket connections. You will never look at outdated information again.
-               </p>
+        {/* ==========================================
+            INTERACTIVE CROSS-MODULE RIPPLE SIMULATOR
+        ========================================== */}
+        <section className="py-24 px-6 border-t border-white/5 bg-[#06090D]">
+          <div className="max-w-6xl mx-auto">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+              <div className="max-w-2xl">
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-3">
+                  Shared State Fabric
+                </p>
+                <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white">
+                  One action updates everything.
+                </h2>
+              </div>
+              <span className="font-mono text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-3.5 py-1.5 self-start md:self-auto">
+                Click an event to inspect sync
+              </span>
             </div>
 
-            {/* Simulated Live Environment */}
-            <div className="w-full h-[400px] bg-[#0a0a0a] rounded-[3rem] border border-white/5 shadow-2xl relative overflow-hidden">
-               {/* Abstract Grid */}
-               <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10 mix-blend-screen"></div>
-               <div className="absolute inset-0 border-[0.5px] border-white/[0.02] grid grid-cols-6 grid-rows-4">
-                  {[...Array(24)].map((_, i) => <div key={i} className="border-[0.5px] border-white/[0.02]"></div>)}
-               </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              <div className="lg:col-span-5 flex flex-col gap-3">
+                {RIPPLE_SCENARIOS.map((scenario) => {
+                  const active = scenario.id === activeScenario.id;
+                  return (
+                    <button
+                      key={scenario.id}
+                      type="button"
+                      onClick={() => setSelectedScenarioId(scenario.id)}
+                      className={`text-left rounded-2xl p-5 border transition-all cursor-pointer ${
+                        active
+                          ? "bg-white/[0.06] border-emerald-500/40 shadow-[0_12px_36px_rgba(16,185,129,0.08)]"
+                          : "bg-white/[0.015] border-white/5 hover:border-white/15"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-3 mb-1.5">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+                          {scenario.triggerSource}
+                        </span>
+                        <span className="text-[11px] font-mono text-zinc-500">
+                          {scenario.latency}
+                        </span>
+                      </div>
+                      <p className="text-base md:text-lg font-bold text-white">
+                        {scenario.triggerLabel}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
 
-               {/* Central UI Element */}
-               <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-32 bg-black border border-white/10 rounded-2xl shadow-xl flex items-center justify-center flex-col">
-                  <div className="h-2 w-32 bg-zinc-800 rounded-full mb-4"></div>
-                  <div className="h-2 w-24 bg-emerald-900/50 rounded-full"></div>
-               </div>
+              <div className="lg:col-span-7 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-6 md:p-8 flex flex-col justify-between">
+                <div className="flex items-center justify-between pb-5 mb-6 border-b border-white/10">
+                  <div className="flex items-center gap-2.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="text-sm font-bold text-white">
+                      Downstream Workspace Fan-Out
+                    </span>
+                  </div>
+                  <span className="text-xs font-mono text-zinc-400">
+                    {activeScenario.latency}
+                  </span>
+                </div>
 
-               {/* Simulated Cursors */}
-               <motion.div animate={{ x: [50, 250, 150, 50], y: [50, 100, 250, 50] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }} className="absolute z-20 flex flex-col items-center drop-shadow-xl">
-                  <MousePointer2 className="h-6 w-6 text-rose-500 fill-rose-500 -rotate-12" />
-                  <span className="bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full mt-1">Alex</span>
-               </motion.div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeScenario.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.22 }}
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+                  >
+                    {activeScenario.outcomes.map((item) => (
+                      <div
+                        key={item.module}
+                        className="rounded-2xl border border-white/10 bg-black/45 p-5 flex flex-col justify-between gap-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                            {item.module}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${item.accent}`}
+                          >
+                            {item.status}
+                          </span>
+                        </div>
+                        <p className="text-sm text-zinc-200 leading-relaxed">
+                          {item.detail}
+                        </p>
+                      </div>
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
+        </section>
 
-               <motion.div animate={{ x: [300, 100, 250, 300], y: [250, 200, 80, 250] }} transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }} className="absolute z-20 flex flex-col items-center drop-shadow-xl">
-                  <MousePointer2 className="h-6 w-6 text-sky-500 fill-sky-500 -rotate-12" />
-                  <span className="bg-sky-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full mt-1">Sarah</span>
-               </motion.div>
-
-               <motion.div animate={{ x: [150, 280, 80, 150], y: [300, 50, 150, 300] }} transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }} className="absolute z-20 flex flex-col items-center drop-shadow-xl">
-                  <MousePointer2 className="h-6 w-6 text-emerald-500 fill-emerald-500 -rotate-12" />
-                  <span className="bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full mt-1">You</span>
-               </motion.div>
+        {/* ==========================================
+            THE 4-MODULE APPLICATION SUITE
+        ========================================== */}
+        <section className="py-24 md:py-32 px-6 border-t border-white/5 bg-[#05070A]">
+          <div className="max-w-7xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-16">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-3">
+                The Application Suite
+              </p>
+              <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
+                Built for depth, not bloat.
+              </h2>
             </div>
 
-         </div>
-      </section>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {/* Geospatial Routing */}
+              <SpotlightCard className="md:col-span-2 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="flex flex-col md:flex-row gap-8 items-center justify-between h-full">
+                  <div className="flex-1">
+                    <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-6">
+                      <Compass className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-2xl md:text-3xl font-bold text-white tracking-tight mb-3">
+                      Geospatial Routing &amp; Weather
+                    </h3>
+                    <p className="text-zinc-400 leading-relaxed">
+                      Generate chronologically ordered routes via Gemini AI, drag-edit stops with your group, and verify 5-day Open-Meteo forecasts alongside live flight status.
+                    </p>
+                  </div>
 
-      {/* ==========================================
-          FINAL CTA
-      ========================================== */}
-      <section className="relative h-[80vh] flex flex-col items-center justify-center overflow-hidden bg-black border-t border-white/5">
-         <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.1, 0.2, 0.1] }} transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }} className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
-            <div className="w-[120vw] h-[120vw] md:w-[80vw] md:h-[80vw] bg-emerald-500/30 rounded-full blur-[150px]"></div>
-         </motion.div>
+                  <div className="w-full md:w-72 rounded-2xl border border-white/10 bg-black/55 p-4 space-y-2.5 shrink-0">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-emerald-400 mb-1">
+                      <span className="flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" /> Route Locked
+                      </span>
+                      <span>18°C Clear</span>
+                    </div>
+                    {[
+                      { time: "09:00", stop: "Sensoji Morning Walk" },
+                      { time: "13:30", stop: "Tsukiji Market Lunch" },
+                      { time: "18:00", stop: "Shibuya Sky Sunset" },
+                    ].map((row) => (
+                      <div
+                        key={row.time}
+                        className="flex items-center gap-3 rounded-xl bg-white/[0.04] border border-white/5 px-3 py-2 text-xs"
+                      >
+                        <span className="font-mono font-bold text-emerald-400">{row.time}</span>
+                        <span className="text-zinc-200 truncate">{row.stop}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </SpotlightCard>
 
-         <div className="relative z-10 text-center px-6 w-full max-w-5xl">
-            <h2 className="text-[10vw] md:text-[6vw] font-black tracking-tighter leading-[0.9] mb-12 text-white drop-shadow-2xl">
-               ENTER THE<br/>ECOSYSTEM.
+              {/* Ledger Sync */}
+              <SpotlightCard className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="flex flex-col justify-between h-full">
+                  <div>
+                    <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 mb-6">
+                      <ScanLine className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-2xl font-bold text-white tracking-tight mb-3">
+                      Ledger &amp; Receipt OCR
+                    </h3>
+                    <p className="text-zinc-400 text-sm leading-relaxed mb-6">
+                      Scan paper receipts with camera upload, convert currencies dynamically, and collapse multi-way group debts into clean single transfers.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/50 px-4 py-3 flex items-center justify-between text-xs">
+                    <span className="text-zinc-400">Net Settlement</span>
+                    <span className="font-mono font-bold text-emerald-400">2 Transfers Total</span>
+                  </div>
+                </div>
+              </SpotlightCard>
+
+              {/* Comms & Radar */}
+              <SpotlightCard className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="flex flex-col justify-between h-full">
+                  <div>
+                    <div className="h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 mb-6">
+                      <MessageSquare className="w-6 h-6" />
+                    </div>
+                    <h3 className="text-2xl font-bold text-white tracking-tight mb-3">
+                      Comms Link &amp; Radar
+                    </h3>
+                    <p className="text-zinc-400 text-sm leading-relaxed mb-6">
+                      Trip-scoped group messaging paired with opt-in live GPS pins on Leaflet radar maps so no traveler gets separated.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/50 px-4 py-3 flex items-center justify-between text-xs">
+                    <span className="text-zinc-400">Active Beacons</span>
+                    <span className="font-mono font-bold text-sky-400">Live Broadcast</span>
+                  </div>
+                </div>
+              </SpotlightCard>
+
+              {/* Hybrid Hospitality & Flights */}
+              <SpotlightCard className="md:col-span-2 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+                <div className="flex flex-col md:flex-row gap-8 items-center justify-between h-full">
+                  <div className="flex-1">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/25 bg-teal-500/10 mb-5">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-teal-300">
+                        Exclusive Network
+                      </span>
+                    </div>
+                    <h3 className="text-2xl md:text-3xl font-bold text-white tracking-tight mb-3">
+                      B2B Hospitality &amp; Duffel Flights
+                    </h3>
+                    <p className="text-zinc-400 leading-relaxed mb-5">
+                      Compare standard stays against verified AERO partner hotels with 0% commissions, vote together as a group, and book NDC flights with instant PDF boarding passes.
+                    </p>
+                    <Link
+                      href="/partner/join"
+                      className="inline-flex items-center gap-2 text-sm font-bold text-emerald-400 hover:text-emerald-300 transition-colors"
+                    >
+                      Explore Partner Portal <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+
+                  <div className="w-full md:w-72 rounded-2xl border border-white/10 overflow-hidden relative h-48 shrink-0 bg-zinc-900">
+                    <img
+                      src="https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=900&q=80"
+                      alt="Verified partner resort"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = "/bg-full.jpg";
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+                    <div className="absolute bottom-3 left-3 right-3 rounded-xl bg-zinc-950/80 backdrop-blur-md border border-white/15 px-3.5 py-2.5 flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-bold text-white">Grand Resort</p>
+                        <p className="text-[10px] text-emerald-400 font-mono">0% OTA Markup</p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                        <ThumbsUp className="w-2.5 h-2.5 text-emerald-400" /> 4/4
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </SpotlightCard>
+            </div>
+          </div>
+        </section>
+
+        {/* ==========================================
+            MULTIPLAYER / LIVE COLLABORATION STAGE
+        ========================================== */}
+        <section className="py-24 md:py-32 px-6 border-t border-white/5 bg-[#04060A]">
+          <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <div className="lg:col-span-5">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-400 mb-6">
+                <GitMerge className="h-3.5 w-3.5" />
+                <span className="text-xs font-bold uppercase tracking-widest">
+                  Multiplayer Native
+                </span>
+              </div>
+              <h2 className="text-4xl md:text-6xl font-black tracking-tight text-white leading-[1.05] mb-6">
+                Total synchrony across every device.
+              </h2>
+              <p className="text-lg text-zinc-400 leading-relaxed mb-8">
+                When one traveler adds an activity, casts a hotel vote, or uploads a receipt, every connected workspace updates live via Firestore listeners—zero manual refreshes required.
+              </p>
+              <div className="flex flex-wrap gap-3 text-xs font-semibold text-zinc-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 border border-white/10 px-3.5 py-2">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Instant Invite Codes
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 border border-white/10 px-3.5 py-2">
+                  <Plane className="w-3.5 h-3.5 text-emerald-400" /> Auto-Archived History
+                </span>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 h-[410px] rounded-[2.5rem] bg-[#090D14] border border-white/10 shadow-2xl relative overflow-hidden p-6 md:p-10 flex items-center justify-center">
+              <div
+                className="absolute inset-0 opacity-20"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)",
+                  backgroundSize: "36px 36px",
+                }}
+              />
+
+              {/* Central Interactive Workspace Card */}
+              <div className="relative z-10 w-full max-w-[380px] xl:max-w-md rounded-2xl border border-white/15 bg-black/85 backdrop-blur-xl p-5 shadow-2xl space-y-3.5">
+                <div className="flex items-center justify-between gap-3 pb-2 border-b border-white/10">
+                  <span className="text-xs font-mono uppercase tracking-wider text-emerald-400">
+                    Kyoto Expedition · Day 3
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <div className="flex -space-x-1.5">
+                      <span className="h-5 w-5 rounded-full bg-rose-500 border border-black text-[9px] font-bold text-white flex items-center justify-center">
+                        M
+                      </span>
+                      <span className="h-5 w-5 rounded-full bg-sky-400 border border-black text-[9px] font-bold text-zinc-950 flex items-center justify-center">
+                        A
+                      </span>
+                      <span className="h-5 w-5 rounded-full bg-emerald-400 border border-black text-[9px] font-bold text-zinc-950 flex items-center justify-center">
+                        Y
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-zinc-400">3 Live</span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-rose-500/35 bg-rose-500/[0.06] p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white truncate">Fushimi Inari Dawn Hike</p>
+                    <p className="text-xs text-zinc-300 mt-0.5">06:15 · Verified Transit Pass</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-rose-500/15 border border-rose-500/30 px-2.5 py-0.5 text-[10px] font-semibold text-rose-300">
+                    Maya editing
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-sky-500/30 bg-sky-500/[0.05] p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white truncate">Arashiyama Ryokan Stay</p>
+                    <p className="text-xs text-zinc-400 mt-0.5">Group Poll · 4/4 Voted Yes</p>
+                  </div>
+                  <span className="shrink-0 text-xs font-mono font-bold text-emerald-400">Locked</span>
+                </div>
+
+                <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Synced &lt;500ms
+                  </span>
+                  <span className="rounded-full bg-white/5 border border-white/10 px-2.5 py-1 text-zinc-300">
+                    + Add Stop
+                  </span>
+                </div>
+              </div>
+
+              {/* Animated Multiplayer Cursors (Pinned to outer canvas margins so text stays unobstructed) */}
+              <motion.div
+                animate={{ x: [0, 14, 4, 0], y: [0, 10, -4, 0] }}
+                transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
+                className="hidden sm:flex absolute top-7 left-7 z-20 flex-col items-start pointer-events-none"
+              >
+                <MousePointer2 className="h-4 w-4 text-rose-400 fill-rose-400" />
+                <span className="bg-rose-500 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full ml-3 shadow-lg">
+                  Maya
+                </span>
+              </motion.div>
+
+              <motion.div
+                animate={{ x: [0, -14, 4, 0], y: [0, 8, -4, 0] }}
+                transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
+                className="hidden sm:flex absolute top-7 right-7 z-20 flex-col items-start pointer-events-none"
+              >
+                <MousePointer2 className="h-4 w-4 text-emerald-400 fill-emerald-400" />
+                <span className="bg-emerald-400 text-zinc-950 text-[10px] font-bold px-2.5 py-0.5 rounded-full ml-3 shadow-lg">
+                  You
+                </span>
+              </motion.div>
+
+              <motion.div
+                animate={{ x: [0, -16, 4, 0], y: [0, -10, 4, 0] }}
+                transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+                className="hidden sm:flex absolute bottom-7 right-8 z-20 flex-col items-start pointer-events-none"
+              >
+                <MousePointer2 className="h-4 w-4 text-sky-400 fill-sky-400" />
+                <span className="bg-sky-400 text-zinc-950 text-[10px] font-bold px-2.5 py-0.5 rounded-full ml-3 shadow-lg">
+                  Arjun
+                </span>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+
+        {/* ==========================================
+            COMPARISON: LEGACY VS AERO
+        ========================================== */}
+        <section className="py-24 px-6 border-t border-white/5 bg-[#06090D]">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-3">
+                Why Upgrade
+              </p>
+              <h2 className="text-3xl md:text-5xl font-black tracking-tight text-white">
+                Built to replace tool sprawl.
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8">
+                <p className="text-xs font-bold uppercase tracking-widest text-zinc-500 mb-6">
+                  Legacy Group Planning
+                </p>
+                <ul className="space-y-4">
+                  {LEGACY_ITEMS.map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-sm text-zinc-400">
+                      <span className="mt-0.5 h-5 w-5 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0">
+                        <X className="w-3 h-3 text-rose-400" />
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-[2rem] border border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-[#0A0E14] to-[#0A0E14] p-8">
+                <p className="text-xs font-bold uppercase tracking-widest text-emerald-400 mb-6">
+                  AERO Travel Operating System
+                </p>
+                <ul className="space-y-4">
+                  {AERO_ITEMS.map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-sm text-zinc-200">
+                      <span className="mt-0.5 h-5 w-5 rounded-full bg-emerald-500/20 border border-emerald-500/35 flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3 text-emerald-400" />
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ==========================================
+            CLOSING CTA
+        ========================================== */}
+        <section className="py-28 px-6 border-t border-white/10 bg-[#04060A] text-center relative overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="w-[540px] h-[300px] rounded-full bg-emerald-500/15 blur-[130px]" />
+          </div>
+          <div className="relative z-10 max-w-3xl mx-auto">
+            <h2 className="text-4xl md:text-6xl font-black tracking-tight text-white mb-6">
+              Ready to enter the ecosystem?
             </h2>
-            <MagneticElement className="mx-auto block w-fit">
-               <Link href="/" className="relative group inline-flex items-center justify-center">
-                  <div className="absolute inset-0 bg-emerald-500 rounded-full blur-2xl opacity-40 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative flex items-center gap-4 md:gap-6 bg-white text-black px-12 md:px-16 py-6 md:py-8 rounded-full text-xl md:text-2xl font-black uppercase tracking-widest overflow-hidden shadow-2xl">
-                     <span className="relative z-10">Start Planning</span>
-                     <ArrowRight className="h-6 w-6 md:h-8 md:w-8 relative z-10 group-hover:translate-x-2 transition-transform duration-500" />
-                  </div>
-               </Link>
-            </MagneticElement>
-         </div>
-      </section>
-
-      {/* ==========================================
-          FOOTER
-      ========================================== */}
-      <footer className="bg-[#020202] py-20 border-t border-white/5 relative z-20 overflow-hidden">
-        <div className="max-w-7xl mx-auto px-6 relative z-10">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-12 mb-32">
-             <div>
-                <div className="flex items-center gap-4 mb-8">
-                   <PlaneTakeoff className="h-10 w-10 text-white" />
-                   <span className="text-4xl font-black tracking-tighter">AERO</span>
-                </div>
-                <p className="text-xl text-zinc-500 font-medium max-w-sm">The unified standard for geospatial planning and asynchronous ledger synchronization.</p>
-             </div>
-             <div className="flex flex-col sm:flex-row gap-12 text-sm font-bold uppercase tracking-widest text-zinc-500">
-                <div className="flex flex-col gap-4">
-                   <Link href="/platform" className="text-white hover:text-emerald-400 transition-colors">Platform</Link>
-                   <Link href="/infrastructure" className="hover:text-emerald-400 transition-colors">Infrastructure</Link>
-                </div>
-                <div className="flex flex-col gap-4">
-                   <Link href="/security" className="hover:text-emerald-400 transition-colors">Security</Link>
-                   <Link href="/partner/join" className="hover:text-emerald-400 transition-colors">B2B Portal</Link>
-                </div>
-             </div>
+            <p className="text-lg text-zinc-400 mb-10">
+              Create your free workspace and coordinate your next expedition in minutes.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link
+                href="/?auth=signup"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-white text-zinc-950 hover:bg-emerald-400 px-9 py-4 text-base font-extrabold transition-all shadow-[0_0_32px_rgba(255,255,255,0.18)]"
+              >
+                Start Planning Free <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/security"
+                className="w-full sm:w-auto inline-flex items-center justify-center rounded-full border border-white/20 hover:bg-white/10 text-white px-8 py-4 text-base font-semibold transition-colors"
+              >
+                Review Security Architecture
+              </Link>
+            </div>
           </div>
-          
-          <div className="flex flex-col md:flex-row justify-between items-center pt-8 border-t border-white/10 text-xs font-bold uppercase tracking-widest text-zinc-600">
-             <p>© {new Date().getFullYear()} AERO TECHNOLOGIES.</p>
-             <div className="flex items-center gap-4 mt-4 md:mt-0">
-                <span>All Systems Nominal</span>
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-             </div>
-          </div>
-        </div>
-        
-        <div className="absolute bottom-[-5vw] md:bottom-[-10vw] left-0 right-0 text-[20vw] font-black text-white/[0.02] text-center pointer-events-none select-none tracking-tighter leading-none">
-           AERO
-        </div>
-      </footer>
+        </section>
+      </main>
 
+      <MarketingFooter />
     </div>
   );
 }

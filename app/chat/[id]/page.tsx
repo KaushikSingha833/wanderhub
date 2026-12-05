@@ -1,4 +1,6 @@
 "use client";
+import Sidebar from "../../components/Sidebar";
+
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -317,44 +319,41 @@ export default function TripChatPage() {
         </div>
       )}
 
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-md z-40 md:hidden" onClick={(e) => { e.stopPropagation(); setIsMobileMenuOpen(false); }} />
-      )}
-
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col transform transition-all duration-300 md:relative md:translate-x-0 ${isMobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`} onClick={e => e.stopPropagation()}>
-        <div className="h-20 flex items-center justify-between px-8 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-          <div className="flex items-center">
-            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-3 shadow-sm">
-              <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
-            </div>
-            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
-          </div>
-          <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden p-2 text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><X className="h-5 w-5" /></button>
-        </div>
-        
-        <nav className="flex-1 px-4 py-8 overflow-y-auto custom-scrollbar flex flex-col gap-2">
-          <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Map className="h-5 w-5 mr-3 opacity-70" /> Dashboard</Link>
-          <Link href="/itineraries" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Calendar className="h-5 w-5 mr-3 opacity-70" /> Itineraries</Link>
-          <Link href="/chat" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white rounded-2xl font-bold transition-all"><MessageSquare className="h-5 w-5 mr-3 text-emerald-600 dark:text-emerald-400" /> Group Chat</Link>
-          <Link href="/expenses" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><CreditCard className="h-5 w-5 mr-3 opacity-70" /> Expenses</Link>
-          <Link href="/flights" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Plane className="h-5 w-5 mr-3 opacity-70" /> Book Flights</Link>
-          <Link href="/hotels" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><BedDouble className="h-5 w-5 mr-3 opacity-70" /> Book Hotels</Link>
-          <Link href="/history" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><History className="h-5 w-5 mr-3 opacity-70" /> Trip History</Link>
-          <Link href="/settings" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Settings className="h-5 w-5 mr-3 opacity-70" /> Settings</Link>
-          
-          <div className="mt-auto pt-6 border-t border-zinc-200 dark:border-zinc-800">
-            <Link href="/about" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all">
-              <Info className="h-5 w-5 mr-3 opacity-70" /> About Us
-            </Link>
-          </div>
-        </nav>
-      </aside>
+      <Sidebar isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
 
       <div className="flex-1 flex flex-col h-screen relative bg-zinc-50 dark:bg-zinc-950">
+        {/* Cinematic Travel Chat Texture */}
+        <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.04] dark:opacity-[0.06] text-zinc-900 dark:text-white" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="aero-pattern" x="0" y="0" width="100" height="100" patternUnits="userSpaceOnUse">
+              <circle cx="10" cy="10" r="1.5" fill="currentColor" />
+              <circle cx="60" cy="10" r="1" fill="currentColor" />
+              <circle cx="10" cy="60" r="1" fill="currentColor" />
+              <circle cx="60" cy="60" r="1.5" fill="currentColor" />
+              <path d="M 0 50 Q 25 25 50 50 T 100 50" stroke="currentColor" strokeWidth="0.5" fill="none" opacity="0.3" />
+              <path d="M 0 60 Q 25 35 50 60 T 100 60" stroke="currentColor" strokeWidth="0.5" fill="none" opacity="0.2" />
+              
+              <g transform="translate(25, 20) scale(0.4)" stroke="currentColor" strokeWidth="2" fill="none" opacity="0.8">
+                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
+                <circle cx="12" cy="9" r="2.5" />
+              </g>
+
+              <g transform="translate(75, 65) scale(0.3) rotate(-45)" stroke="currentColor" strokeWidth="2" fill="none" opacity="0.8">
+                <path d="M17.8 19.2L16 11l-4-4c-1.7-1.7-4.1-2.1-5.7-1.7-.4.2-1.2.6-1.6 1L3 8c-.4.4-.8 1.2-1 1.6-.4 1.6 0 4 1.7 5.7l4 4 8.2 1.8c.8.2 1.6.1 2.3-.3l1.8-1.8c.3-.5.4-1.1.2-1.8z" />
+                <path d="M12 12l2.8 2.8" />
+              </g>
+              
+              <path d="M85 25 l-4 4 m0 -4 l4 4" stroke="currentColor" strokeWidth="1" opacity="0.4"/>
+              <path d="M30 85 l-4 4 m0 -4 l4 4" stroke="currentColor" strokeWidth="1" opacity="0.4"/>
+              <line x1="26" y1="35" x2="65" y2="65" stroke="currentColor" strokeWidth="0.5" strokeDasharray="3 3" opacity="0.3" />
+            </pattern>
+          </defs>
+          <rect x="0" y="0" width="100%" height="100%" fill="url(#aero-pattern)" />
+        </svg>
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] dark:opacity-[0.1] mix-blend-overlay pointer-events-none"></div>
         <div className="absolute top-[10%] right-[-10%] w-[500px] h-[500px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none"></div>
 
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-4 shrink-0 z-30 sticky top-0" onClick={e => e.stopPropagation()}>
+        <div className="md:hidden h-20 bg-zinc-950/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-4 shrink-0 z-30 sticky top-0" onClick={e => e.stopPropagation()}>
           <button onClick={() => router.push(`/trips/${tripId}`)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-full transition-colors"><ArrowLeft className="h-5 w-5" /></button>
           
           <div className="flex flex-col items-center flex-1 min-w-0 px-2">
@@ -375,7 +374,7 @@ export default function TripChatPage() {
           </div>
         </div>
 
-        <header className="hidden md:flex h-24 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 items-center justify-between px-10 z-20 shrink-0 sticky top-0" onClick={e => e.stopPropagation()}>
+        <header className="hidden md:flex h-24 bg-zinc-950/80 backdrop-blur-2xl border-b border-white/5 items-center justify-between px-10 z-20 shrink-0 sticky top-0" onClick={e => e.stopPropagation()}>
           <div>
             <div className="flex items-center gap-3">
               <MessageSquare className="h-6 w-6 text-zinc-400" />
@@ -480,7 +479,7 @@ export default function TripChatPage() {
                           <p className="text-[15px] font-medium leading-relaxed break-words whitespace-pre-wrap">{renderMessageText(msg.text)}</p>
                           
                           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
-                            <div className={`absolute -bottom-3 ${isMe ? 'right-2' : 'left-2'} flex gap-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-full px-2 py-0.5 shadow-md text-xs z-10`}>
+                            <div className={`absolute -bottom-3 ${isMe ? 'right-2' : 'left-2'} flex gap-1 bg-zinc-950 border border-white/10 rounded-full px-2 py-0.5 shadow-xl text-xs z-10`}>
                               {Object.entries(msg.reactions).map(([emoji, users]) => (
                                 users.length > 0 && (
                                   <span 
@@ -498,9 +497,9 @@ export default function TripChatPage() {
                         </div>
 
                         {selectedMessageId === msg.id && (
-                          <div className={`absolute top-full mt-3 flex flex-col gap-1 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl rounded-2xl p-2 z-50 animate-in zoom-in-95 duration-100 ${isMe ? 'right-0' : 'left-12'}`}>
+                          <div className={`absolute top-full mt-3 flex flex-col gap-1 bg-zinc-950 border border-white/5 shadow-2xl rounded-2xl p-2 z-50 animate-in zoom-in-95 duration-100 ${isMe ? 'right-0' : 'left-12'}`}>
                             
-                            <div className="flex items-center gap-2 px-2 border-b border-zinc-100 dark:border-zinc-800 pb-2 mb-1">
+                            <div className="flex items-center gap-2 px-2 border-b border-white/5 pb-2 mb-1">
                               {REACTION_EMOJIS.map(emoji => (
                                 <button key={emoji} onClick={() => handleReact(msg.id, emoji)} className="hover:scale-125 transition-transform p-1.5 text-xl bg-zinc-50 dark:bg-zinc-800 rounded-full">{emoji}</button>
                               ))}
@@ -539,7 +538,7 @@ export default function TripChatPage() {
           )}
         </main>
 
-        <div className="bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-t border-zinc-200 dark:border-zinc-800 p-2 md:p-6 shrink-0 z-20 sticky bottom-0" onClick={e => e.stopPropagation()}>
+        <div className="bg-zinc-950/80 backdrop-blur-2xl border-t border-white/5 p-2 md:p-6 shrink-0 z-20 sticky bottom-0" onClick={e => e.stopPropagation()}>
           <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto relative flex items-end gap-2 md:gap-3">
             
             <div className="relative flex-1 flex items-center">
@@ -572,7 +571,7 @@ export default function TripChatPage() {
                   }
                 }}
                 placeholder={isMobile ? "Message..." : "Type your message... (Shift+Enter for new line)"}
-                className={`w-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl md:rounded-[28px] pl-12 pr-4 md:pl-14 md:pr-6 py-3 md:py-4 outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all font-medium text-sm md:text-base text-zinc-900 dark:text-white placeholder-zinc-500 resize-none ${isScrolled ? 'overflow-y-auto' : 'overflow-hidden'} min-h-[44px] md:min-h-[56px] max-h-[120px] leading-tight md:leading-[24px] custom-scrollbar`}
+                className={`w-full bg-zinc-900 border border-white/10 rounded-3xl md:rounded-[28px] pl-12 pr-4 md:pl-14 md:pr-6 py-3 md:py-4 outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all font-medium text-sm md:text-base text-white placeholder-zinc-500 resize-none ${isScrolled ? 'overflow-y-auto' : 'overflow-hidden'} min-h-[44px] md:min-h-[56px] max-h-[120px] leading-tight md:leading-[24px] custom-scrollbar`}
                 rows={1}
                 style={{ height: newMessage ? undefined : (isMobile ? '44px' : '56px') }}
               />

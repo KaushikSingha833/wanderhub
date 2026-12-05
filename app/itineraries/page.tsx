@@ -1,4 +1,6 @@
 "use client";
+import Sidebar from "../components/Sidebar";
+
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -427,56 +429,23 @@ export default function ItinerariesPage() {
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(avatarName)}&background=10b981&color=fff&length=1`;
 
   if (isLoading && trips.length === 0 && !selectedTripId) {
-      return <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950 transition-colors"><div className="animate-spin h-10 w-10 border-4 border-emerald-500 border-t-transparent rounded-full"></div></div>;
+      return <div className="h-screen flex items-center justify-center bg-zinc-950 transition-colors"><div className="animate-spin h-10 w-10 border-4 border-emerald-500 border-t-transparent rounded-full"></div></div>;
   }
 
   return (
-    <div className="flex h-screen bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20">
+    <div className="flex h-screen bg-black font-sans text-white overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20">
       
-      {isMobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-md z-40 md:hidden transition-opacity duration-300"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800 flex flex-col transform transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] print:hidden ${isMobileMenuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"} md:relative md:translate-x-0`}>
-        <div className="h-20 flex items-center px-8 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-          <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-3 shadow-sm">
-            <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
-          </div>
-          <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
-          <button onClick={() => setIsMobileMenuOpen(false)} className="ml-auto md:hidden p-2 text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><X className="h-5 w-5" /></button>
-        </div>
-        
-        <nav className="flex-1 px-4 py-8 overflow-y-auto custom-scrollbar flex flex-col gap-2">
-          <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Map className="h-5 w-5 mr-3 opacity-70" /> Dashboard</Link>
-          <Link href="/itineraries" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white rounded-2xl font-bold transition-all"><Calendar className="h-5 w-5 mr-3 text-emerald-600 dark:text-emerald-400" /> Itineraries</Link>
-          <Link href="/chat" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all">
-            <MessageSquare className="h-5 w-5 mr-3 opacity-70" /> Group Chat
-          </Link>
-          <Link href="/expenses" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><CreditCard className="h-5 w-5 mr-3 opacity-70" /> Expenses</Link>
-          <Link href="/flights" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Plane className="h-5 w-5 mr-3 opacity-70" /> Book Flights</Link>
-          <Link href="/hotels" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><BedDouble className="h-5 w-5 mr-3 opacity-70" /> Book Hotels</Link>
-          <Link href="/history" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><History className="h-5 w-5 mr-3 opacity-70" /> Trip History</Link>
-          <Link href="/settings" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all"><Settings className="h-5 w-5 mr-3 opacity-70" /> Settings</Link>
-          
-          <div className="mt-auto pt-6 border-t border-zinc-200 dark:border-zinc-800">
-            <Link href="/about" className="flex items-center px-4 py-3 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white rounded-2xl font-medium transition-all">
-              <Info className="h-5 w-5 mr-3 opacity-70" /> About Us
-            </Link>
-          </div>
-        </nav>
-      </aside>
+      <Sidebar isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
+        <div className="absolute top-0 left-1/4 w-[800px] h-[300px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none z-0"></div>
         
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-20 bg-zinc-950/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
           <div className="flex items-center">
-            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
-              <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
+            <div className="h-8 w-8 bg-emerald-500/10 rounded-full flex items-center justify-center mr-2 border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+              <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
+            <span className="text-xl font-black tracking-widest text-white uppercase">AERO</span>
           </div>
           <div className="flex items-center gap-2">
             <img 
@@ -487,21 +456,21 @@ export default function ItinerariesPage() {
                 e.currentTarget.onerror = null; 
                 e.currentTarget.src = fallbackAvatar;
               }}
-              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-sm" 
+              className="h-8 w-8 rounded-full border border-white/10 object-cover shadow-sm" 
             />
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-400 rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
           </div>
         </div>
 
-        <header className="h-auto md:h-24 py-4 md:py-0 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex flex-col md:flex-row md:items-center justify-between px-6 md:px-12 z-20 print:hidden shrink-0 gap-4 sticky top-0 transition-all">
+        <header className="h-auto md:h-24 py-4 md:py-0 bg-zinc-950/80 backdrop-blur-2xl border-b border-white/5 flex flex-col md:flex-row md:items-center justify-between px-6 md:px-12 z-20 print:hidden shrink-0 gap-4 sticky top-0 transition-all">
           <div>
-            <h2 className="text-2xl font-black text-zinc-900 dark:text-white hidden md:block tracking-tighter">Master Schedule</h2>
-            <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 hidden md:block mt-0.5">Plan and track your group journey.</p>
+            <h2 className="text-2xl font-black text-white hidden md:block tracking-tighter">Master Schedule</h2>
+            <p className="text-sm font-medium text-zinc-400 hidden md:block mt-0.5">Plan and track your group journey.</p>
           </div>
           
           <div className="flex flex-wrap items-center gap-3 md:gap-5 w-full md:w-auto justify-between md:justify-end">
             <div className="relative flex-1 md:flex-none group">
-              <MapIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 dark:text-zinc-500 group-hover:text-emerald-500 transition-colors pointer-events-none" />
+              <MapIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 group-hover:text-emerald-500 transition-colors pointer-events-none" />
               <select 
                 value={selectedTripId} 
                 onChange={(e) => setSelectedTripId(e.target.value)}
@@ -548,21 +517,21 @@ export default function ItinerariesPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-12 print:p-0 print:bg-white bg-[#FDFDFD] dark:bg-transparent custom-scrollbar relative z-10">
+        <main className="flex-1 overflow-y-auto p-4 md:p-12 print:p-0 print:bg-white bg-transparent custom-scrollbar relative z-10">
           <div className="max-w-[1000px] mx-auto pb-24">
             
             {selectedTripId && (
-              <div className="flex justify-start mb-10 print:hidden animate-in fade-in slide-in-from-bottom-4 duration-500 border-b border-zinc-200 dark:border-zinc-800 w-full overflow-x-auto custom-scrollbar pb-1">
+              <div className="flex justify-start mb-10 print:hidden animate-in fade-in slide-in-from-bottom-4 duration-500 border-b border-white/5 w-full overflow-x-auto custom-scrollbar pb-1">
                 <div className="flex gap-8">
                   <button 
                     onClick={() => setActiveTab('itinerary')} 
-                    className={`flex items-center pb-4 text-xs font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === 'itinerary' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'}`}
+                    className={`flex items-center pb-4 text-xs font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === 'itinerary' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-zinc-500 hover:text-zinc-300'}`}
                   >
                     <AlignLeft className="h-4 w-4 mr-2" /> Itinerary
                   </button>
                   <button 
                     onClick={() => setActiveTab('live_map')} 
-                    className={`flex items-center pb-4 text-xs font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === 'live_map' ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white' : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'}`}
+                    className={`flex items-center pb-4 text-xs font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === 'live_map' ? 'border-emerald-500 text-emerald-400' : 'border-transparent text-zinc-500 hover:text-zinc-300'}`}
                   >
                     <Radio className="h-4 w-4 mr-2" /> Live Map
                   </button>
@@ -573,16 +542,16 @@ export default function ItinerariesPage() {
             {activeTab === 'itinerary' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
                 {selectedTripId && !isWeatherLoading && weatherData.length > 0 && (
-                  <div className="mb-14 relative overflow-hidden rounded-[2rem] p-8 md:p-10 print:hidden border border-zinc-200 dark:border-zinc-800 bg-zinc-950 shadow-2xl">
+                  <div className="mb-14 relative overflow-hidden rounded-[2rem] p-8 md:p-10 print:hidden border border-white/5 bg-zinc-900/50 backdrop-blur-xl shadow-2xl">
                     <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-10 mix-blend-overlay pointer-events-none"></div>
                     <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-emerald-500/10 rounded-full blur-[80px] pointer-events-none"></div>
                     
                     <div className="relative z-10">
-                      <div className="flex items-center justify-between mb-8 pb-6 border-b border-zinc-800">
+                      <div className="flex items-center justify-between mb-8 pb-6 border-b border-white/5">
                         <h3 className="text-xl font-bold text-white flex items-center tracking-tight">
                           <Sun className="h-5 w-5 mr-3 text-emerald-400"/> Destination Forecast
                         </h3>
-                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest border border-zinc-800 px-3 py-1 rounded-full">Live API</span>
+                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest border border-white/5 px-3 py-1 rounded-full">Live API</span>
                       </div>
                       
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
@@ -600,7 +569,7 @@ export default function ItinerariesPage() {
                                 e.currentTarget.style.setProperty('--x', `${e.clientX - rect.left}px`);
                                 e.currentTarget.style.setProperty('--y', `${e.clientY - rect.top}px`);
                               }}
-                              className="bg-zinc-900 rounded-2xl p-5 flex flex-col items-center text-center border border-zinc-800 hover:border-zinc-700 hover:-translate-y-1 transition-all duration-300 group relative overflow-hidden"
+                              className="bg-black/40 rounded-2xl p-5 flex flex-col items-center text-center border border-white/5 hover:border-white/10 hover:-translate-y-1 transition-all duration-300 group relative overflow-hidden"
                             >
                               <div className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" style={{ background: `radial-gradient(200px circle at var(--x, 0) var(--y, 0), rgba(16, 185, 129, 0.15), transparent 80%)` }} />
                               
@@ -624,46 +593,46 @@ export default function ItinerariesPage() {
                 )}
                 
                 {selectedTripId && isWeatherLoading && (
-                  <div className="mb-14 bg-zinc-50 dark:bg-zinc-950 rounded-[2rem] p-8 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col items-center justify-center h-48 animate-pulse print:hidden">
+                  <div className="mb-14 bg-zinc-900/50 backdrop-blur-xl rounded-[2rem] p-8 border border-white/5 shadow-sm flex flex-col items-center justify-center h-48 animate-pulse print:hidden">
                     <Loader2 className="h-8 w-8 mb-4 animate-spin text-emerald-500" /> 
-                    <p className="text-zinc-500 dark:text-zinc-400 font-bold text-[10px] uppercase tracking-widest">Connecting to Weather Satellites...</p>
+                    <p className="text-zinc-400 font-bold text-[10px] uppercase tracking-widest">Connecting to Weather Satellites...</p>
                   </div>
                 )}
                 {selectedTripId && weatherError && !isWeatherLoading && (
-                  <div className="mb-14 bg-zinc-50 dark:bg-zinc-900 rounded-[2rem] p-6 border border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 font-medium flex items-center justify-center print:hidden shadow-inner">
-                    <CloudRain className="h-5 w-5 mr-3 text-zinc-400 dark:text-zinc-500" /> {weatherError}
+                  <div className="mb-14 bg-zinc-900/50 backdrop-blur-xl rounded-[2rem] p-6 border border-white/5 text-zinc-400 font-medium flex items-center justify-center print:hidden shadow-inner">
+                    <CloudRain className="h-5 w-5 mr-3 text-zinc-500" /> {weatherError}
                   </div>
                 )}
 
                 {trips.length === 0 ? (
                   <div className="text-center py-24 md:py-32">
-                    <div className="h-20 w-20 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-6">
-                      <Calendar className="h-8 w-8 text-zinc-400" />
+                    <div className="h-20 w-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-6">
+                      <Calendar className="h-8 w-8 text-zinc-500" />
                     </div>
-                    <h3 className="text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">No Trips Found</h3>
-                    <p className="text-zinc-500 dark:text-zinc-400 font-medium mt-2 mb-8 text-sm">Head back to the dashboard to start planning.</p>
-                    <Link href="/" className="inline-flex bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-8 py-3 rounded-full font-bold hover:opacity-90 transition-opacity text-sm">Go to Dashboard</Link>
+                    <h3 className="text-2xl font-bold text-white tracking-tight">No Trips Found</h3>
+                    <p className="text-zinc-400 font-medium mt-2 mb-8 text-sm">Head back to the dashboard to start planning.</p>
+                    <Link href="/" className="inline-flex bg-white text-zinc-900 px-8 py-3 rounded-full font-bold hover:opacity-90 transition-opacity text-sm">Go to Dashboard</Link>
                   </div>
                 ) : activities.length === 0 ? (
-                  <div className="text-center py-24 md:py-32 bg-transparent rounded-[2rem] border border-dashed border-zinc-300 dark:border-zinc-800 print:hidden px-6 relative overflow-hidden">
+                  <div className="text-center py-24 md:py-32 bg-zinc-900/30 backdrop-blur-xl rounded-[2rem] border border-dashed border-white/10 print:hidden px-6 relative overflow-hidden">
                     <div className="relative z-10">
-                      <div className="h-20 w-20 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-6 border border-zinc-200 dark:border-zinc-800">
-                        <Sparkles className="h-8 w-8 text-zinc-400 dark:text-zinc-500" />
+                      <div className="h-20 w-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-6 border border-white/5">
+                        <Sparkles className="h-8 w-8 text-emerald-500" />
                       </div>
-                      <h3 className="text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">Your canvas is blank.</h3>
-                      <p className="text-zinc-500 dark:text-zinc-400 font-medium mt-3 mb-8 max-w-md mx-auto text-sm leading-relaxed">Let our AI engine build a complete, optimized itinerary for you in seconds.</p>
-                      <button onClick={() => setShowAiModal(true)} className="w-full md:w-auto bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-8 py-3.5 rounded-full font-bold text-sm hover:opacity-90 transition-all flex items-center justify-center mx-auto active:scale-95 group">
+                      <h3 className="text-2xl font-bold text-white tracking-tight">Your canvas is blank.</h3>
+                      <p className="text-zinc-400 font-medium mt-3 mb-8 max-w-md mx-auto text-sm leading-relaxed">Let our AI engine build a complete, optimized itinerary for you in seconds.</p>
+                      <button onClick={() => setShowAiModal(true)} className="w-full md:w-auto bg-white text-zinc-900 px-8 py-3.5 rounded-full font-bold text-sm hover:opacity-90 transition-all flex items-center justify-center mx-auto active:scale-95 group">
                         Generate Magic Schedule <ArrowRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="space-y-12 md:space-y-16 relative">
-                    <div className="absolute left-[1.35rem] md:left-[2.75rem] top-24 bottom-10 w-[2px] bg-zinc-200 dark:bg-zinc-800 print:hidden"></div>
+                    <div className="absolute left-[1.35rem] md:left-[2.75rem] top-24 bottom-10 w-[2px] bg-gradient-to-b from-emerald-500/50 via-zinc-800 to-transparent print:hidden"></div>
 
-                    <div className="hidden print:block mb-10 pb-6 border-b border-zinc-900 dark:border-white/20">
-                      <h1 className="text-4xl font-black text-zinc-900 dark:text-white tracking-tighter">{trips.find(t => t.id === selectedTripId)?.title} - Master Itinerary</h1>
-                      <p className="text-zinc-500 dark:text-zinc-400 font-bold mt-2 text-xs uppercase tracking-widest">Generated securely by AERO</p>
+                    <div className="hidden print:block mb-10 pb-6 border-b border-white/20">
+                      <h1 className="text-4xl font-black text-white tracking-tighter">{trips.find(t => t.id === selectedTripId)?.title} - Master Itinerary</h1>
+                      <p className="text-zinc-500 font-bold mt-2 text-xs uppercase tracking-widest">Generated securely by AERO</p>
                     </div>
 
                     {sortedDates.map((date, index) => {
@@ -673,9 +642,9 @@ export default function ItinerariesPage() {
 
                       return (
                         <div key={date} className="relative z-10">
-                          <div className="sticky top-0 bg-[#FDFDFD]/95 dark:bg-zinc-950/95 backdrop-blur-xl print:bg-transparent z-30 pt-6 pb-4 mb-8 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 md:ml-1 border-b border-zinc-200 dark:border-zinc-800 -mt-6">
-                            <div className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-4 py-1.5 rounded-full text-[10px] font-bold tracking-widest uppercase inline-block w-max">Day {index + 1}</div>
-                            <h3 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">{weekday}, <span className="text-zinc-500 dark:text-zinc-400">{dateNum}</span></h3>
+                          <div className="sticky top-0 bg-black/80 backdrop-blur-3xl print:bg-transparent z-30 pt-6 pb-4 mb-8 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 md:ml-1 border-b border-white/5 -mt-6">
+                            <div className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-4 py-1.5 rounded-full text-[10px] font-bold tracking-widest uppercase inline-block w-max">Day {index + 1}</div>
+                            <h3 className="text-2xl md:text-3xl font-black text-white tracking-tight">{weekday}, <span className="text-zinc-500">{dateNum}</span></h3>
                           </div>
 
                           <div className="space-y-6 md:pl-[5.5rem]">
@@ -689,10 +658,10 @@ export default function ItinerariesPage() {
                                     e.currentTarget.style.setProperty('--x', `${e.clientX - rect.left}px`);
                                     e.currentTarget.style.setProperty('--y', `${e.clientY - rect.top}px`);
                                   }}
-                                  className="group relative bg-white dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800/50 rounded-[1.5rem] md:rounded-[2rem] shadow-sm hover:border-zinc-400 dark:hover:border-zinc-600 transition-all duration-300 print:border-zinc-300 print:shadow-none"
+                                  className="group relative bg-zinc-950/80 backdrop-blur-2xl border border-white/5 rounded-[1.5rem] md:rounded-[2rem] shadow-2xl hover:border-white/10 hover:-translate-y-1 transition-all duration-300 print:border-zinc-300 print:shadow-none"
                                 >
                                   
-                                  <div className="absolute top-1/2 -translate-y-1/2 -left-[4.3rem] w-4 h-4 rounded-full bg-white dark:bg-zinc-950 border-4 border-zinc-300 dark:border-zinc-700 hidden md:block group-hover:border-emerald-500 group-hover:scale-125 transition-all z-20"></div>
+                                  <div className="absolute top-1/2 -translate-y-1/2 -left-[4.3rem] w-4 h-4 rounded-full bg-zinc-950 border-[4px] border-zinc-700 hidden md:block group-hover:border-emerald-500 group-hover:scale-125 group-hover:shadow-[0_0_15px_rgba(16,185,129,0.5)] transition-all z-20"></div>
 
                                   <div className="pointer-events-none absolute inset-0 rounded-[1.5rem] md:rounded-[2rem] overflow-hidden hidden dark:block z-0">
                                     <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" style={{ background: `radial-gradient(800px circle at var(--x, 0) var(--y, 0), rgba(16, 185, 129, 0.08), transparent 40%)` }} />
@@ -700,29 +669,29 @@ export default function ItinerariesPage() {
 
                                   <div className="relative z-10 p-5 md:p-8 cursor-pointer" onClick={() => toggleExpand(act.id)}>
                                     <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-8">
-                                      <div className="flex items-center md:flex-col md:justify-center md:w-24 shrink-0 bg-transparent p-0 rounded-none border-none md:border-r md:border-zinc-200 dark:md:border-zinc-800 md:pr-6">
-                                        <div className="h-10 w-10 md:h-12 md:w-12 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center mr-3 md:mr-0 md:mb-3 group-hover:scale-110 transition-transform">
+                                      <div className="flex items-center md:flex-col md:justify-center md:w-24 shrink-0 bg-transparent p-0 rounded-none border-none md:border-r md:border-white/10 md:pr-6">
+                                        <div className="h-10 w-10 md:h-12 md:w-12 rounded-full border border-white/10 bg-zinc-900 shadow-[0_0_15px_rgba(0,0,0,0.5)] flex items-center justify-center mr-3 md:mr-0 md:mb-3 group-hover:border-emerald-500/50 group-hover:scale-110 group-hover:shadow-[0_0_20px_rgba(16,185,129,0.2)] transition-all">
                                           {getIcon(act.type)}
                                         </div>
-                                        <span className="text-lg md:text-sm font-bold text-zinc-900 dark:text-white tracking-tight">{act.time}</span>
+                                        <span className="text-lg md:text-sm font-bold text-white tracking-tight">{act.time}</span>
                                       </div>
 
                                       <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2 mb-2">
-                                          <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 px-3 py-0.5 rounded-full">{act.type}</span>
-                                          {act.trackingNumber && <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 flex items-center ml-2"><Hash className="h-3 w-3 mr-0.5"/> {act.trackingNumber}</span>}
+                                          <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400 border border-emerald-500/20 bg-emerald-500/10 px-3 py-0.5 rounded-full">{act.type}</span>
+                                          {act.trackingNumber && <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center ml-2"><Hash className="h-3 w-3 mr-0.5"/> {act.trackingNumber}</span>}
                                         </div>
-                                        <h4 className="text-xl md:text-3xl font-bold text-zinc-900 dark:text-white truncate tracking-tight">{act.title}</h4>
+                                        <h4 className="text-xl md:text-3xl font-bold text-white truncate tracking-tight">{act.title}</h4>
                                         {act.location && !isExpanded && (
-                                          <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 mt-2 flex items-center truncate"><MapPin className="h-3.5 w-3.5 mr-1.5 shrink-0"/> {act.location}</p>
+                                          <p className="text-sm font-medium text-zinc-400 mt-2 flex items-center truncate"><MapPin className="h-3.5 w-3.5 mr-1.5 shrink-0"/> {act.location}</p>
                                         )}
                                       </div>
 
-                                      <div className="flex items-center justify-end gap-2 md:ml-4 border-t border-zinc-100 dark:border-zinc-800/50 md:border-none pt-3 md:pt-0 mt-2 md:mt-0">
+                                      <div className="flex items-center justify-end gap-2 md:ml-4 border-t border-white/5 md:border-none pt-3 md:pt-0 mt-2 md:mt-0">
                                         <button onClick={(e) => { e.stopPropagation(); handleDeleteActivity(act.id); }} className="p-3 text-zinc-400 hover:text-white hover:bg-rose-500 rounded-full transition-all print:hidden opacity-100 md:opacity-0 group-hover:opacity-100" title="Delete Activity">
                                           <Trash2 className="h-4 w-4" />
                                         </button>
-                                        <div className={`p-2.5 rounded-full transition-colors border border-transparent ${isExpanded ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white' : 'bg-transparent text-zinc-400 group-hover:border-zinc-200 dark:group-hover:border-zinc-700'}`}>
+                                        <div className={`p-2.5 rounded-full transition-colors border border-transparent ${isExpanded ? 'bg-zinc-800 text-white' : 'bg-transparent text-zinc-500 group-hover:border-white/10'}`}>
                                           {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
                                         </div>
                                       </div>
@@ -730,14 +699,14 @@ export default function ItinerariesPage() {
                                   </div>
                                   
                                   {isExpanded && (
-                                    <div className="relative z-10 bg-zinc-50 dark:bg-zinc-900/30 border-t border-zinc-200 dark:border-zinc-800/50 p-6 md:p-8 md:pl-[8.5rem] animate-in slide-in-from-top-2 fade-in duration-300 print:pl-4 print:bg-white rounded-b-[1.5rem] md:rounded-b-[2rem]">
+                                    <div className="relative z-10 bg-zinc-950/50 border-t border-white/5 p-6 md:p-8 md:pl-[8.5rem] animate-in slide-in-from-top-2 fade-in duration-300 print:pl-4 print:bg-white rounded-b-[1.5rem] md:rounded-b-[2rem]">
                                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                         <div className="space-y-4">
                                           <div className="flex items-start gap-4">
-                                            <div className="h-8 w-8 rounded-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center shrink-0 shadow-sm"><MapPin className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" /></div>
+                                            <div className="h-8 w-8 rounded-full bg-zinc-900 border border-white/5 flex items-center justify-center shrink-0 shadow-sm"><MapPin className="h-3.5 w-3.5 text-zinc-400" /></div>
                                             <div className="flex-1 pt-1">
-                                              <p className="text-sm font-bold text-zinc-900 dark:text-zinc-200 mb-3 leading-relaxed">{act.location || "No address provided"}</p>
-                                              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.location || act.title)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] font-bold uppercase tracking-widest text-zinc-900 dark:text-white bg-white dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 px-5 py-2.5 rounded-full transition-colors print:hidden shadow-sm border border-zinc-200 dark:border-zinc-700">
+                                              <p className="text-sm font-bold text-zinc-200 mb-3 leading-relaxed">{act.location || "No address provided"}</p>
+                                              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(act.location || act.title)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center text-[10px] font-bold uppercase tracking-widest text-white bg-zinc-900 hover:bg-zinc-800 px-5 py-2.5 rounded-full transition-colors print:hidden shadow-sm border border-white/10">
                                                 <Navigation className="h-3 w-3 mr-2" /> Get Directions
                                               </a>
                                             </div>
@@ -746,9 +715,9 @@ export default function ItinerariesPage() {
 
                                         <div className="space-y-4">
                                           <div className="flex items-start gap-4">
-                                            <div className="h-8 w-8 rounded-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center shrink-0 shadow-sm"><Info className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" /></div>
+                                            <div className="h-8 w-8 rounded-full bg-zinc-900 border border-white/5 flex items-center justify-center shrink-0 shadow-sm"><Info className="h-3.5 w-3.5 text-zinc-400" /></div>
                                             <div className="flex-1 pt-1">
-                                              <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400 leading-relaxed italic">"{act.notes || "No additional notes for this event."}"</p>
+                                              <p className="text-sm font-medium text-zinc-400 leading-relaxed italic">"{act.notes || "No additional notes for this event."}"</p>
                                             </div>
                                           </div>
 
@@ -776,27 +745,27 @@ export default function ItinerariesPage() {
             )}
 
             {activeTab === 'live_map' && (
-              <div className="h-[70vh] rounded-[2rem] overflow-hidden relative shadow-lg border border-zinc-200 dark:border-zinc-800 animate-in fade-in slide-in-from-bottom-4 duration-500 bg-zinc-950">
+              <div className="h-[70vh] rounded-[2rem] overflow-hidden relative shadow-lg border border-white/5 animate-in fade-in slide-in-from-bottom-4 duration-500 bg-zinc-950">
                 
-                <div className="absolute top-6 left-6 z-[1000] bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl p-6 rounded-3xl shadow-2xl border border-zinc-200 dark:border-zinc-800 w-64">
-                   <h3 className="font-bold text-zinc-900 dark:text-white flex items-center mb-2 tracking-tight">
+                <div className="absolute top-6 left-6 z-[1000] bg-zinc-950/80 backdrop-blur-2xl p-6 rounded-3xl shadow-2xl border border-white/5 w-64">
+                   <h3 className="font-bold text-white flex items-center mb-2 tracking-tight">
                      <span className="relative flex h-3 w-3 mr-3">
                        {isBroadcasting && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
-                       <span className={`relative inline-flex rounded-full h-3 w-3 ${isBroadcasting ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-700'}`}></span>
+                       <span className={`relative inline-flex rounded-full h-3 w-3 ${isBroadcasting ? 'bg-emerald-500' : 'bg-zinc-700'}`}></span>
                      </span>
                      Group Radar
                    </h3>
-                   <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-6 leading-relaxed">Share your live location with members of this trip.</p>
+                   <p className="text-xs font-medium text-zinc-400 mb-6 leading-relaxed">Share your live location with members of this trip.</p>
                    
                    <button 
                      onClick={() => setIsBroadcasting(!isBroadcasting)} 
-                     className={`w-full py-3.5 px-4 rounded-full font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center active:scale-95 ${isBroadcasting ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20' : 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:opacity-90 shadow-lg'}`}
+                     className={`w-full py-3.5 px-4 rounded-full font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center active:scale-95 ${isBroadcasting ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20 hover:bg-rose-500/20' : 'bg-white text-zinc-950 hover:opacity-90 shadow-lg'}`}
                    >
                      {isBroadcasting ? 'Stop Broadcast' : 'Go Live Now'}
                    </button>
                 </div>
 
-                <div className="absolute bottom-6 right-6 z-[1000] bg-zinc-900/80 backdrop-blur-md px-5 py-2.5 rounded-full border border-zinc-800 text-white text-[10px] font-bold uppercase tracking-widest flex items-center shadow-lg">
+                <div className="absolute bottom-6 right-6 z-[1000] bg-zinc-900/80 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/5 text-white text-[10px] font-bold uppercase tracking-widest flex items-center shadow-lg">
                    <Users className="h-4 w-4 mr-2 text-emerald-500" />
                    {liveMembers.length} {liveMembers.length === 1 ? 'member' : 'members'} live
                 </div>
@@ -810,41 +779,41 @@ export default function ItinerariesPage() {
       </div>
 
       {showAiModal && (
-        <div className="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
-          <div className="bg-white dark:bg-zinc-950 rounded-[2rem] p-8 md:p-12 w-full max-w-xl shadow-2xl relative animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-zinc-800">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-2xl flex items-center justify-center p-4 z-[60]">
+          <div className="bg-zinc-950 rounded-[2.5rem] p-8 md:p-12 w-full max-w-xl shadow-2xl relative animate-in zoom-in-95 duration-200 border border-white/5">
             
-            <button onClick={() => !isAiLoading && setShowAiModal(false)} className="absolute top-6 right-6 text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2.5 rounded-full transition-colors">
+            <button onClick={() => !isAiLoading && setShowAiModal(false)} className="absolute top-6 right-6 text-zinc-400 hover:text-white bg-zinc-900 hover:bg-zinc-800 p-2.5 rounded-full transition-colors">
               <X className="h-4 w-4" />
             </button>
             
             <div className="flex items-center gap-4 mb-8">
-              <div className="h-12 w-12 rounded-full bg-zinc-900 dark:bg-white flex items-center justify-center shadow-sm">
-                <Sparkles className="h-5 w-5 text-white dark:text-zinc-900" />
+              <div className="h-12 w-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)] flex items-center justify-center">
+                <Sparkles className="h-5 w-5 text-emerald-400" />
               </div>
               <div>
-                <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">AI Trip Architect</h2>
-                <p className="text-zinc-500 dark:text-zinc-400 text-[10px] font-bold uppercase tracking-widest mt-1">Powered by Gemini</p>
+                <h2 className="text-2xl font-black text-white tracking-tight">AI Trip Architect</h2>
+                <p className="text-zinc-400 text-[10px] font-bold uppercase tracking-widest mt-1">Powered by AERO Intelligence</p>
               </div>
             </div>
 
             {isAiLoading ? (
-              <div className="py-16 flex flex-col items-center justify-center text-center bg-zinc-50 dark:bg-zinc-900/30 rounded-3xl border border-zinc-200 dark:border-zinc-800">
+              <div className="py-16 flex flex-col items-center justify-center text-center bg-black/40 rounded-3xl border border-white/5">
                 <div className="relative">
                   <div className="absolute inset-0 bg-emerald-500 blur-xl opacity-20 rounded-full animate-pulse"></div>
                   <Loader2 className="relative h-10 w-10 text-emerald-500 animate-spin mb-6" />
                 </div>
-                <h3 className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight">Designing your dream trip...</h3>
-                <p className="text-zinc-500 dark:text-zinc-400 mt-2 font-medium text-sm">Cross-referencing locations, opening hours, and travel times.</p>
+                <h3 className="text-xl font-bold text-white tracking-tight">Designing your dream trip...</h3>
+                <p className="text-zinc-400 mt-2 font-medium text-sm">Cross-referencing locations, opening hours, and travel times.</p>
               </div>
             ) : (
               <div className="space-y-6">
                 <div>
-                  <label className="block text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-3">Describe your ideal journey</label>
+                  <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-3">Describe your ideal journey</label>
                   <textarea 
                     value={aiPrompt}
                     onChange={(e) => setAiPrompt(e.target.value)}
                     placeholder="e.g. Build a 3-day romantic anniversary weekend in Paris. Include a visit to the Louvre, dinner at a Michelin star restaurant, and a sunset boat cruise..."
-                    className="w-full h-40 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 text-zinc-900 dark:text-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none resize-none font-medium text-sm transition-all leading-relaxed placeholder-zinc-400"
+                    className="w-full h-40 bg-zinc-900/50 border border-white/5 rounded-2xl p-5 text-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none resize-none font-medium text-sm transition-all leading-relaxed placeholder-zinc-500"
                   />
                 </div>
                 <button 

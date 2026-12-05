@@ -7,6 +7,8 @@ import { auth, db } from "../../lib/firebase";
 import { useCurrency } from "../../lib/useCurrency"; 
 import { Building2, Plus, BedDouble, Trash2, IndianRupee, Loader2, AlertTriangle, LogOut, Image as ImageIcon, CheckCircle2, TrendingUp, ShieldCheck, MapPin, AlignLeft, Tags, Inbox, Check, XCircle, Clock, Users, ArrowRightCircle, Settings, Wallet, Smartphone, Pencil, ChevronDown, CalendarDays, History, BellRing, UserCheck, ClipboardList, MessageSquare, Send } from "lucide-react";
 import { signOut } from "firebase/auth";
+import ExteriorPhotosPanel from "../../components/partner/ExteriorPhotosPanel";
+import toast from "react-hot-toast";
 
 interface Room {
   id: string;
@@ -75,6 +77,10 @@ export default function PartnerDashboard() {
   const [hotelEmail, setHotelEmail] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
+  const [exteriorImages, setExteriorImages] = useState<string[]>([""]);
+  const [isSavingExterior, setIsSavingExterior] = useState(false);
+  const [exteriorSavedNotice, setExteriorSavedNotice] = useState("");
+
   // ✨ UPI VERIFICATION ENGINE STATES
   const [upiId, setUpiId] = useState(""); 
   const [upiInput, setUpiInput] = useState("");
@@ -106,6 +112,14 @@ export default function PartnerDashboard() {
             setUserProfile(profile);
             if (profile.hotelPhone) setHotelPhone(profile.hotelPhone);
             if (profile.hotelEmail) setHotelEmail(profile.hotelEmail);
+
+            const loadedExterior: string[] = Array.isArray(profile.exteriorImageUrls)
+              ? profile.exteriorImageUrls.filter((u: unknown): u is string => typeof u === "string" && u.trim() !== "")
+              : [];
+            if (loadedExterior.length === 0 && typeof profile.exteriorImageUrl === "string" && profile.exteriorImageUrl.trim()) {
+              loadedExterior.push(profile.exteriorImageUrl.trim());
+            }
+            setExteriorImages(loadedExterior.length > 0 ? loadedExterior : [""]);
             
             // Auto-verify if they already have a saved UPI ID in the DB
             if (profile.upiId) {
@@ -327,6 +341,37 @@ export default function PartnerDashboard() {
       });
     } catch (error) {
       console.error(error);
+    }
+  };
+
+  const handleSaveExteriorPhotos = async () => {
+    if (!userProfile) return;
+    const validExterior = exteriorImages.map((u) => u.trim()).filter(Boolean);
+    setIsSavingExterior(true);
+    setExteriorSavedNotice("");
+
+    try {
+      await updateDoc(doc(db, "users", userProfile.uid), {
+        exteriorImageUrl: validExterior[0] || "",
+        exteriorImageUrls: validExterior,
+      });
+      setUserProfile({
+        ...userProfile,
+        exteriorImageUrl: validExterior[0] || "",
+        exteriorImageUrls: validExterior,
+      });
+      setExteriorImages(validExterior.length > 0 ? validExterior : [""]);
+      setExteriorSavedNotice(
+        validExterior.length > 0
+          ? `Saved ${validExterior.length} exterior photo${validExterior.length > 1 ? "s" : ""} — now live on your property page & hotel search.`
+          : "Cleared exterior photos."
+      );
+      toast.success("Exterior gallery updated!");
+    } catch (error) {
+      console.error("Failed to save exterior photos:", error);
+      toast.error("Failed to update exterior photos.");
+    } finally {
+      setIsSavingExterior(false);
     }
   };
 
@@ -593,6 +638,14 @@ export default function PartnerDashboard() {
                 </div>
               </div>
 
+              <ExteriorPhotosPanel
+                images={exteriorImages}
+                onChange={setExteriorImages}
+                onSave={handleSaveExteriorPhotos}
+                isSaving={isSavingExterior}
+                savedNotice={exteriorSavedNotice}
+              />
+
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-100">
                 
                 <div className="xl:col-span-4">
@@ -748,7 +801,7 @@ export default function PartnerDashboard() {
                             <div className="flex flex-col sm:flex-row sm:items-center gap-6 mb-6 sm:mb-0">
                               <div className="h-40 sm:h-24 w-full sm:w-32 bg-zinc-900 rounded-[1.5rem] shrink-0 overflow-hidden relative border border-zinc-800">
                                 <img 
-                                  src={(room.imageUrls && room.imageUrls.length > 0) ? room.imageUrls[0] : (room.imageUrl || "https://images.unsplash.com/photo-1542314831-c6a4d1409a54?w=800&q=80")} 
+                                  src={(room.imageUrls && room.imageUrls.length > 0) ? room.imageUrls[0] : (room.imageUrl || "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&q=80")} 
                                   alt={room.name} 
                                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out" 
                                 />
@@ -1324,7 +1377,14 @@ export default function PartnerDashboard() {
               </div>
             </div>
           ) : activeTab === "settings" ? (
-            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-3xl mx-auto mt-4">
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-4xl mx-auto mt-4 space-y-8">
+              <ExteriorPhotosPanel
+                images={exteriorImages}
+                onChange={setExteriorImages}
+                onSave={handleSaveExteriorPhotos}
+                isSaving={isSavingExterior}
+                savedNotice={exteriorSavedNotice}
+              />
               <div className="bg-zinc-900/40 backdrop-blur-xl p-8 md:p-12 rounded-[2.5rem] shadow-2xl border border-zinc-800">
                 <div className="flex items-center mb-10 border-b border-zinc-800 pb-8">
                   <div className="h-16 w-16 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mr-6">
