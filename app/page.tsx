@@ -16,7 +16,7 @@ import {
   sendPasswordResetEmail
 } from "firebase/auth";
 import { auth, db } from "./lib/firebase";
-import { Map, Calendar, Plus, PlaneTakeoff, Globe, Clock, User as UserIcon, Users, LogOut, Menu, X, ArrowRight, Archive, Lock, AlertCircle, ShieldCheck, Zap, Loader2, CheckCircle2, Info, AlertTriangle } from "lucide-react";
+import { Map, Calendar, Plus, PlaneTakeoff, Globe, Clock, User as UserIcon, Users, LogOut, Menu, X, ArrowRight, ArrowLeft, Archive, Lock, Mail, Eye, EyeOff, Sparkles, Building2, AlertCircle, ShieldCheck, Zap, Loader2, CheckCircle2, Info, AlertTriangle } from "lucide-react";
 import TripWrappedModal from "./components/TripWrappedModal";
 import LandingPage from "./components/LandingPage";
 
@@ -76,6 +76,7 @@ export default function Home() {
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
 
   // ✨ PHASE 1: OTP STATE
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -506,208 +507,530 @@ export default function Home() {
       );
     }
 
-    // 2. SPLIT-SCREEN EDITORIAL LOGIN FORM
+    // 2. SPLIT-SCREEN EDITORIAL AUTH FLOW (LOGIN / REGISTER / FORGOT PASSWORD)
+    const passwordScore =
+      authPassword.length === 0
+        ? 0
+        : (authPassword.length >= 6 ? 1 : 0) +
+          (authPassword.length >= 8 ? 1 : 0) +
+          (/[0-9!@#$%^&*]/.test(authPassword) && /[a-zA-Z]/.test(authPassword) ? 1 : 0);
+
     return (
-      <div className="flex min-h-screen bg-zinc-950 font-sans selection:bg-emerald-500/30">
+      <div className="min-h-screen w-full flex bg-[#FDFDFD] dark:bg-[#05070A] font-sans text-zinc-900 dark:text-white selection:bg-emerald-500/30 transition-colors">
         
-        {/* Left Side: Cinematic Image (Hidden on mobile) */}
-        <div className="hidden lg:flex lg:w-1/2 relative bg-zinc-900 items-center justify-center overflow-hidden">
+        {/* Left Side: Atmospheric Brand Showcase (Desktop) */}
+        <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 relative bg-[#05070A] flex-col justify-between p-12 xl:p-16 overflow-hidden border-r border-white/10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img 
-            src="https://images.unsplash.com/photo-1506012787146-f92b2d7d6d96?w=1200&q=80" 
-            alt="Travel Landscape" 
-            className="absolute inset-0 w-full h-full object-cover opacity-60"
+          <img
+            src="https://images.unsplash.com/photo-1506012787146-f92b2d7d6d96?w=1200&q=80"
+            alt="Travel Landscape"
+            className="absolute inset-0 w-full h-full object-cover opacity-45 scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-zinc-950/20 to-zinc-950"></div>
-          
-          <div className="relative z-10 p-16 max-w-xl text-left mr-auto">
-            <div className="bg-white/10 backdrop-blur-md p-3 rounded-2xl inline-block mb-8 border border-white/10">
-              <PlaneTakeoff className="h-8 w-8 text-white" />
-            </div>
-            <h2 className="text-5xl font-black text-white tracking-tighter leading-tight mb-6">
-              The world is waiting. <br/><span className="text-emerald-400">Plan it right.</span>
-            </h2>
-            <p className="text-zinc-300 text-lg font-medium leading-relaxed">
-              Join thousands of modern explorers who have upgraded their travel workflow with AERO.
-            </p>
-          </div>
-        </div>
+          <div className="absolute inset-0 bg-gradient-to-br from-[#05070A]/90 via-[#05070A]/65 to-emerald-950/50" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#05070A] via-transparent to-[#05070A]/60" />
+          <div className="absolute inset-0 bg-[radial-gradient(#ffffff18_1px,transparent_1px)] [background-size:28px_28px] opacity-30 pointer-events-none" />
+          <div className="absolute top-1/4 right-[-10%] w-[440px] h-[440px] bg-emerald-500/20 rounded-full blur-[130px] pointer-events-none" />
 
-        {/* Right Side: Clean Form */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-6 md:p-12 relative bg-zinc-950">
-          
-          <button onClick={() => setShowLanding(true)} className="absolute top-8 right-8 text-zinc-500 hover:text-white font-medium flex items-center px-4 py-2 rounded-full hover:bg-zinc-900 transition-all text-sm border border-transparent hover:border-zinc-800">
-            <X className="h-4 w-4 mr-2" /> Cancel
-          </button>
-
-          <div className="w-full max-w-md">
-            <h2 className="text-3xl font-black text-white mb-2 tracking-tight">
-              {isLoginMode ? "Welcome back." : "Create account."}
-            </h2>
-            <p className="text-zinc-400 font-medium mb-10 text-sm">
-              {isLoginMode ? "Enter your details to sign in to your workspace." : "Start organizing your next adventure today."}
-            </p>
-
-            {authError && (
-              <div className="mb-6 p-4 bg-red-500/10 border border-red-500/30 text-red-400 text-sm font-medium rounded-xl flex items-center">
-                <AlertCircle className="h-5 w-5 mr-3 shrink-0" /> {authError}
+          {/* Top Brand */}
+          <div className="relative z-10 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowLanding(true)}
+              className="inline-flex items-center gap-3 group cursor-pointer"
+            >
+              <div className="h-11 w-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shadow-[0_0_24px_rgba(16,185,129,0.2)] group-hover:scale-105 transition-transform">
+                <PlaneTakeoff className="h-5 w-5 text-emerald-400" />
               </div>
-            )}
-
-            <form onSubmit={handleEmailAuth} className="space-y-5">
-              {!isLoginMode && (
-                <div>
-                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Full Name</label>
-                  <input
-                    type="text"
-                    value={authName}
-                    onChange={(e) => setAuthName(e.target.value)}
-                    required={!isLoginMode}
-                    placeholder="Jane Doe"
-                    className="w-full px-4 py-3.5 bg-zinc-900 text-white border border-zinc-800 rounded-xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium transition-all placeholder-zinc-600"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Email Address</label>
-                <input
-                  type="email"
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  required
-                  placeholder="name@example.com"
-                  className="w-full px-4 py-3.5 bg-zinc-900 text-white border border-zinc-800 rounded-xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium transition-all placeholder-zinc-600"
-                />
+              <div className="text-left">
+                <span className="text-xl font-black tracking-[0.22em] text-white uppercase block leading-none">
+                  AERO
+                </span>
+                <span className="text-[10px] font-bold tracking-[0.2em] text-emerald-400 uppercase mt-1 block">
+                  Group Travel OS
+                </span>
               </div>
-
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Password</label>
-                  {isLoginMode && (
-                    <button type="button" onClick={() => setIsForgotModalOpen(true)} className="text-xs font-medium text-emerald-400 hover:text-emerald-300 transition-colors">Forgot password?</button>
-                  )}
-                </div>
-                <input
-                  type="password"
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  required
-                  placeholder="••••••••"
-                  className="w-full px-4 py-3.5 bg-zinc-900 text-white border border-zinc-800 rounded-xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium transition-all placeholder-zinc-600"
-                />
-              </div>
-
-              <button type="submit" disabled={authLoading} className="w-full bg-emerald-500 text-zinc-950 font-bold py-4 rounded-xl hover:bg-emerald-400 transition-all disabled:opacity-50 mt-6 active:scale-[0.98]">
-                {authLoading ? <Loader2 className="h-5 w-5 animate-spin mx-auto" /> : (isLoginMode ? "Sign In Securely" : "Create Secure Account")}
-              </button>
-            </form>
-
-            <div className="flex items-center my-8">
-              <hr className="flex-1 border-zinc-800" />
-              <span className="px-4 text-[10px] font-bold text-zinc-600 uppercase tracking-widest">Or</span>
-              <hr className="flex-1 border-zinc-800" />
-            </div>
-
-            <button onClick={handleGoogleSignIn} disabled={authLoading} type="button" className="w-full flex items-center justify-center bg-transparent border border-zinc-800 text-white font-medium py-4 rounded-xl hover:bg-zinc-900 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
-              {authLoading ? (
-                <Loader2 className="h-5 w-5 animate-spin mx-auto" />
-              ) : (
-                <>
-                  <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
-                  Continue with Google
-                </>
-              )}
             </button>
 
-            <p className="mt-8 text-sm font-medium text-zinc-500 text-center">
-              {isLoginMode ? "Don't have an account? " : "Already have an account? "}
-              <button onClick={() => { setIsLoginMode(!isLoginMode); setAuthError(""); }} className="text-white font-bold hover:underline">
-                {isLoginMode ? "Sign up" : "Log in"}
-              </button>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-300">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> E2E Encrypted
+            </span>
+          </div>
+
+          {/* Middle Headline + Feature Highlight Cards */}
+          <div className="relative z-10 my-auto py-12 max-w-xl">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold uppercase tracking-widest mb-6">
+              <Sparkles className="h-3 w-3" /> Synchronized Expeditions
+            </div>
+            <h2 className="text-5xl xl:text-6xl font-black text-white tracking-tighter leading-[1.03] mb-6">
+              The world is waiting. <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400">
+                Plan it together.
+              </span>
+            </h2>
+            <p className="text-zinc-300 text-base xl:text-lg font-medium leading-relaxed mb-10 max-w-md">
+              Build AI-assisted day timelines, vote on stays as a crew, split bills automatically, and book direct with 0% hotel markup.
             </p>
+
+            <div className="grid grid-cols-2 gap-3.5 max-w-lg">
+              <div className="rounded-2xl bg-white/[0.05] backdrop-blur-xl border border-white/10 p-4">
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <div className="h-7 w-7 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                    <Globe className="h-3.5 w-3.5" />
+                  </div>
+                  <span className="text-xs font-black text-white tracking-tight">Live Group Sync</span>
+                </div>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  Real-time itineraries, radar, and crew voting in one workspace.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white/[0.05] backdrop-blur-xl border border-white/10 p-4">
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <div className="h-7 w-7 rounded-xl bg-sky-500/20 flex items-center justify-center text-sky-400">
+                    <Building2 className="h-3.5 w-3.5" />
+                  </div>
+                  <span className="text-xs font-black text-white tracking-tight">0% Markup Stays</span>
+                </div>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  Direct partner pricing with instant itinerary card attach.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer Link to Partner Portal */}
+          <div className="relative z-10 flex items-center justify-between pt-6 border-t border-white/10 text-xs text-zinc-400">
+            <span>Are you a hotel or resort owner?</span>
+            <button
+              type="button"
+              onClick={() => router.push("/partner/join")}
+              className="inline-flex items-center gap-1.5 font-bold text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer"
+            >
+              Partner Portal <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
 
-        {/* FORGOT PASSWORD MODAL */}
-        {isForgotModalOpen && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">
-            <div className="bg-zinc-950 rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-zinc-800 relative animate-in zoom-in-95 duration-200">
-              <button onClick={() => { setIsForgotModalOpen(false); setResetMessage(""); }} className="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors">
-                <X className="h-5 w-5" />
-              </button>
-              
-              <div className="h-14 w-14 bg-zinc-900 rounded-full flex items-center justify-center text-zinc-300 mb-6 border border-zinc-800 mx-auto">
-                <Lock className="h-6 w-6" />
+        {/* Right Side: Interactive Auth Card / Password Recovery View */}
+        <div className="w-full lg:w-7/12 xl:w-1/2 flex flex-col justify-between p-6 sm:p-10 md:p-14 relative overflow-y-auto bg-[#FDFDFD] dark:bg-[#05070A]">
+          <div className="pointer-events-none absolute top-[-10%] right-[-10%] w-[420px] h-[420px] bg-emerald-500/[0.06] dark:bg-emerald-500/[0.09] rounded-full blur-[120px]" />
+
+          {/* Top Bar */}
+          <div className="flex items-center justify-between relative z-10 mb-8">
+            <button
+              type="button"
+              onClick={() => setShowLanding(true)}
+              className="lg:hidden inline-flex items-center gap-2 cursor-pointer"
+            >
+              <div className="h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                <PlaneTakeoff className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </div>
-              
-              <h3 className="text-xl font-bold text-white text-center tracking-tight mb-2">Reset Password</h3>
-              <p className="text-sm font-medium text-zinc-400 text-center mb-8">
-                Enter your email address and we'll send you a link to reset your password.
-              </p>
+              <span className="text-base font-black tracking-widest uppercase text-zinc-900 dark:text-white">
+                AERO
+              </span>
+            </button>
 
-              {resetMessage && (
-                <div className={`mb-6 p-4 text-sm font-medium rounded-xl flex items-start text-left border ${resetMessage.startsWith("Error:") ? "bg-red-500/10 text-red-400 border-red-500/30" : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"}`}>
-                  {resetMessage.startsWith("Error:") ? <AlertCircle className="h-5 w-5 mr-2 shrink-0 mt-0.5" /> : <CheckCircle2 className="h-5 w-5 mr-2 shrink-0 mt-0.5" />}
-                  {resetMessage.replace("Error: ", "")}
-                </div>
-              )}
-
-              <form onSubmit={handlePasswordReset}>
-                <div className="relative mb-6">
-                  <input 
-                    type="email" 
-                    value={resetEmail} 
-                    onChange={(e) => setResetEmail(e.target.value)} 
-                    placeholder="name@example.com" 
-                    required
-                    className="w-full px-4 py-3.5 bg-zinc-900 text-white border border-zinc-800 rounded-xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium transition-all placeholder-zinc-600"
-                  />
-                </div>
-                <button type="submit" disabled={isResetting || !resetEmail} className="w-full bg-white text-zinc-950 font-bold py-3.5 rounded-xl hover:bg-zinc-200 transition-all disabled:opacity-50 flex justify-center items-center active:scale-[0.98]">
-                  {isResetting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Send Reset Link"}
-                </button>
-              </form>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsForgotModalOpen(false);
+                setResetMessage("");
+                setShowLanding(true);
+              }}
+              className="ml-auto inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-4 py-2 rounded-full bg-zinc-100 dark:bg-white/[0.04] hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 transition-all cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
+            </button>
           </div>
-        )}
 
-        {/* ✨ THE NEW OTP VERIFICATION MODAL */}
-        {showOtpModal && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">
-            <div className="bg-zinc-950 rounded-[2rem] p-8 max-w-sm w-full shadow-2xl border border-zinc-800 relative animate-in zoom-in-95 duration-200">
-              <button onClick={() => { setShowOtpModal(false); setOtpInput(""); }} className="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors">
-                <X className="h-5 w-5" />
-              </button>
-              
-              <div className="h-14 w-14 bg-emerald-500/10 rounded-full flex items-center justify-center text-emerald-500 mb-6 border border-emerald-500/20 mx-auto shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-                <ShieldCheck className="h-6 w-6" />
+          {/* Center Card Container */}
+          <div className="w-full max-w-[440px] mx-auto my-auto relative z-10">
+            {isForgotModalOpen ? (
+              /* ==========================================
+                 DEDICATED ACCOUNT RECOVERY VIEW
+              ========================================== */
+              <div className="bg-white dark:bg-[#0A0E14] rounded-[2rem] border border-zinc-200 dark:border-white/10 p-7 sm:p-9 shadow-xl dark:shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-300">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsForgotModalOpen(false);
+                    setResetMessage("");
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white mb-6 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
+                </button>
+
+                <div className="h-14 w-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-5 shadow-[0_0_24px_rgba(16,185,129,0.15)]">
+                  <Lock className="h-6 w-6" />
+                </div>
+
+                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 block mb-1.5">
+                  Account Recovery
+                </span>
+                <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight mb-2">
+                  Reset your password
+                </h2>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed mb-7">
+                  Enter the email linked to your AERO workspace and we&apos;ll send a secure recovery link.
+                </p>
+
+                {resetMessage && (
+                  <div
+                    className={`mb-6 p-4 text-xs sm:text-sm font-semibold rounded-2xl flex items-start gap-2.5 border ${
+                      resetMessage.startsWith("Error:")
+                        ? "bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-500/30"
+                        : "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30"
+                    }`}
+                  >
+                    {resetMessage.startsWith("Error:") ? (
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                    )}
+                    <span>{resetMessage.replace("Error: ", "")}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handlePasswordReset} className="space-y-5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">
+                      Registered Email Address
+                    </label>
+                    <div className="relative group">
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-focus-within:text-emerald-500 transition-colors" />
+                      <input
+                        type="email"
+                        value={resetEmail}
+                        onChange={(e) => setResetEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        required
+                        className="w-full pl-11 pr-4 py-3.5 bg-zinc-50 dark:bg-[#05070A] text-zinc-900 dark:text-white border border-zinc-200 dark:border-white/10 rounded-2xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-semibold text-sm transition-all placeholder-zinc-400 dark:placeholder-zinc-600"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isResetting || !resetEmail}
+                    className="w-full bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 font-black py-4 rounded-2xl transition-all disabled:opacity-50 flex justify-center items-center gap-2 text-xs uppercase tracking-widest shadow-[0_0_24px_rgba(16,185,129,0.2)] active:scale-[0.98] cursor-pointer"
+                  >
+                    {isResetting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        Send Reset Link <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="mt-6 pt-5 border-t border-zinc-100 dark:border-white/10 flex items-center gap-2 text-[11px] text-zinc-500">
+                  <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <span>Check spam/promotions if you don&apos;t see the email within 60 seconds.</span>
+                </div>
               </div>
-              
-              <h3 className="text-xl font-bold text-white text-center tracking-tight mb-2">Verify Identity</h3>
-              <p className="text-sm font-medium text-zinc-400 text-center mb-6">
-                We sent a 6-digit code to <br/><span className="text-white font-bold">{authEmail}</span>.
+            ) : (
+              /* ==========================================
+                 LOGIN / CREATE ACCOUNT CARD
+              ========================================== */
+              <div className="bg-white dark:bg-[#0A0E14] rounded-[2rem] border border-zinc-200 dark:border-white/10 p-7 sm:p-9 shadow-xl dark:shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-300">
+                {/* Segmented Login / Register Switcher */}
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-zinc-100 dark:bg-[#05070A] border border-zinc-200 dark:border-white/10 mb-7">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginMode(true);
+                      setAuthError("");
+                    }}
+                    className={`py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                      isLoginMode
+                        ? "bg-white dark:bg-white/10 text-zinc-900 dark:text-white shadow-sm"
+                        : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginMode(false);
+                      setAuthError("");
+                    }}
+                    className={`py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                      !isLoginMode
+                        ? "bg-white dark:bg-white/10 text-zinc-900 dark:text-white shadow-sm"
+                        : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                </div>
+
+                <h2 className="text-3xl font-black text-zinc-900 dark:text-white mb-1.5 tracking-tight">
+                  {isLoginMode ? "Welcome back" : "Start exploring"}
+                </h2>
+                <p className="text-zinc-500 dark:text-zinc-400 font-medium mb-7 text-sm">
+                  {isLoginMode
+                    ? "Sign in to access your trips, budgets, and crew chat."
+                    : "Create your traveler workspace in under a minute."}
+                </p>
+
+                {authError && (
+                  <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-semibold rounded-2xl flex items-start gap-2.5">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{authError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleEmailAuth} className="space-y-4">
+                  {!isLoginMode && (
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">
+                        Full Name
+                      </label>
+                      <div className="relative group">
+                        <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-focus-within:text-emerald-500 transition-colors" />
+                        <input
+                          type="text"
+                          value={authName}
+                          onChange={(e) => setAuthName(e.target.value)}
+                          required={!isLoginMode}
+                          placeholder="Jane Doe"
+                          className="w-full pl-11 pr-4 py-3.5 bg-zinc-50 dark:bg-[#05070A] text-zinc-900 dark:text-white border border-zinc-200 dark:border-white/10 rounded-2xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-semibold text-sm transition-all placeholder-zinc-400 dark:placeholder-zinc-600"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">
+                      Email Address
+                    </label>
+                    <div className="relative group">
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-focus-within:text-emerald-500 transition-colors" />
+                      <input
+                        type="email"
+                        value={authEmail}
+                        onChange={(e) => setAuthEmail(e.target.value)}
+                        required
+                        placeholder="name@example.com"
+                        className="w-full pl-11 pr-4 py-3.5 bg-zinc-50 dark:bg-[#05070A] text-zinc-900 dark:text-white border border-zinc-200 dark:border-white/10 rounded-2xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-semibold text-sm transition-all placeholder-zinc-400 dark:placeholder-zinc-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest ml-1">
+                        Password
+                      </label>
+                      {isLoginMode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (authEmail && !resetEmail) setResetEmail(authEmail);
+                            setResetMessage("");
+                            setIsForgotModalOpen(true);
+                          }}
+                          className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 dark:hover:text-emerald-300 transition-colors cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative group">
+                      <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-focus-within:text-emerald-500 transition-colors" />
+                      <input
+                        type={showAuthPassword ? "text" : "password"}
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        required
+                        placeholder="••••••••"
+                        className="w-full pl-11 pr-11 py-3.5 bg-zinc-50 dark:bg-[#05070A] text-zinc-900 dark:text-white border border-zinc-200 dark:border-white/10 rounded-2xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-semibold text-sm transition-all placeholder-zinc-400 dark:placeholder-zinc-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAuthPassword(!showAuthPassword)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-white transition-colors cursor-pointer"
+                        aria-label={showAuthPassword ? "Hide password" : "Show password"}
+                      >
+                        {showAuthPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+
+                    {!isLoginMode && (
+                      <div className="mt-2.5 px-1">
+                        <div className="grid grid-cols-3 gap-1.5 mb-1">
+                          {[1, 2, 3].map((step) => (
+                            <div
+                              key={step}
+                              className={`h-1 rounded-full transition-colors ${
+                                passwordScore >= step
+                                  ? passwordScore === 3
+                                    ? "bg-emerald-500"
+                                    : passwordScore === 2
+                                    ? "bg-sky-500"
+                                    : "bg-amber-500"
+                                  : "bg-zinc-200 dark:bg-white/10"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-zinc-500">
+                          {authPassword.length === 0
+                            ? "Use at least 6 characters"
+                            : authPassword.length < 6
+                            ? `${6 - authPassword.length} more characters required`
+                            : passwordScore === 3
+                            ? "Strong password"
+                            : "Good — add numbers or symbols for extra security"}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={authLoading}
+                    className="w-full bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 font-black py-4 rounded-2xl transition-all disabled:opacity-50 mt-2 active:scale-[0.98] shadow-[0_0_24px_rgba(16,185,129,0.2)] flex items-center justify-center gap-2 text-xs uppercase tracking-widest group cursor-pointer"
+                  >
+                    {authLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        {isLoginMode ? "Continue with Email" : "Create Secure Account"}
+                        <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="flex items-center my-6">
+                  <div className="flex-1 h-px bg-zinc-200 dark:bg-white/10" />
+                  <span className="px-3 text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">
+                    Or continue with
+                  </span>
+                  <div className="flex-1 h-px bg-zinc-200 dark:bg-white/10" />
+                </div>
+
+                <button
+                  onClick={handleGoogleSignIn}
+                  disabled={authLoading}
+                  type="button"
+                  className="w-full flex items-center justify-center gap-3 bg-zinc-50 dark:bg-white/[0.04] border border-zinc-200 dark:border-white/10 text-zinc-900 dark:text-white font-bold text-sm py-3.5 rounded-2xl hover:bg-zinc-100 dark:hover:bg-white/10 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {authLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
+                      Google Workspace
+                    </>
+                  )}
+                </button>
+
+                <div className="mt-6 pt-5 border-t border-zinc-100 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-zinc-500">
+                  <span>
+                    {isLoginMode ? "New to AERO? " : "Already registered? "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsLoginMode(!isLoginMode);
+                        setAuthError("");
+                      }}
+                      className="text-zinc-900 dark:text-white font-bold hover:text-emerald-500 transition-colors cursor-pointer"
+                    >
+                      {isLoginMode ? "Create account" : "Sign in"}
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/partner/join")}
+                    className="lg:hidden font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    Hotel Partner? →
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <p className="text-center text-[11px] font-medium text-zinc-400 dark:text-zinc-600 mt-8 relative z-10">
+            Protected by 2-Step Email OTP &amp; Firebase Auth
+          </p>
+        </div>
+
+        {/* ✨ OTP VERIFICATION MODAL */}
+        {showOtpModal && (
+          <div className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">
+            <div className="bg-white dark:bg-[#0A0E14] rounded-[2rem] p-7 sm:p-9 max-w-sm w-full shadow-2xl border border-zinc-200 dark:border-white/15 relative animate-in zoom-in-95 duration-200">
+              <button
+                onClick={() => {
+                  setShowOtpModal(false);
+                  setOtpInput("");
+                }}
+                className="absolute top-6 right-6 text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-white/5 p-2 rounded-full transition-colors cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="h-14 w-14 bg-emerald-50 dark:bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-5 border border-emerald-200 dark:border-emerald-500/30 mx-auto shadow-[0_0_24px_rgba(16,185,129,0.2)]">
+                <ShieldCheck className="h-7 w-7" />
+              </div>
+
+              <h3 className="text-2xl font-black text-zinc-900 dark:text-white text-center tracking-tight mb-2">
+                Verify Identity
+              </h3>
+              <p className="text-xs sm:text-sm font-medium text-zinc-500 dark:text-zinc-400 text-center mb-6 leading-relaxed">
+                Enter the 6-digit security code sent to <br />
+                <span className="text-zinc-900 dark:text-white font-bold">{authEmail}</span>
               </p>
 
               {otpError && (
-                <div className="mb-6 p-4 text-xs font-bold uppercase tracking-widest text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl flex items-start text-left">
-                  <AlertCircle className="h-4 w-4 mr-2 shrink-0" /> {otpError}
+                <div className="mb-5 p-3.5 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 rounded-2xl flex items-start gap-2 text-left">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{otpError}</span>
                 </div>
               )}
 
               <form onSubmit={handleVerifyOtp}>
                 <div className="relative mb-6">
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
                     maxLength={6}
-                    value={otpInput} 
-                    onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))} 
-                    placeholder="Enter 6-digit code" 
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ""))}
+                    aria-label="Enter 6-digit verification code"
                     required
-                    className="w-full px-4 py-4 bg-zinc-900 text-white border border-zinc-800 rounded-xl focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-black tracking-[0.3em] text-center text-xl transition-all placeholder-zinc-700"
+                    className="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
+                  <div className="grid grid-cols-6 gap-2">
+                    {[0, 1, 2, 3, 4, 5].map((idx) => {
+                      const digit = otpInput[idx] || "";
+                      const isActive = otpInput.length === idx || (otpInput.length === 6 && idx === 5);
+                      return (
+                        <div
+                          key={idx}
+                          className={`h-13 rounded-2xl border flex items-center justify-center text-xl font-black font-mono transition-all ${
+                            digit
+                              ? "border-emerald-500/60 bg-emerald-500/10 text-zinc-900 dark:text-white shadow-[0_0_15px_rgba(16,185,129,0.12)]"
+                              : "border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#05070A] text-zinc-400 dark:text-zinc-600"
+                          } ${isActive ? "peer-focus:border-emerald-500 peer-focus:ring-2 peer-focus:ring-emerald-500/30" : ""}`}
+                        >
+                          {digit || "•"}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-                <button type="submit" disabled={otpLoading || otpInput.length !== 6} className="w-full bg-emerald-500 text-zinc-950 font-bold py-4 rounded-xl hover:bg-emerald-400 transition-all disabled:opacity-50 flex justify-center items-center active:scale-[0.98] uppercase tracking-widest text-[10px]">
+
+                <button
+                  type="submit"
+                  disabled={otpLoading || otpInput.length !== 6}
+                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 font-black py-4 rounded-2xl transition-all disabled:opacity-50 flex justify-center items-center active:scale-[0.98] uppercase tracking-widest text-xs shadow-[0_0_24px_rgba(16,185,129,0.2)] cursor-pointer"
+                >
                   {otpLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Verify & Continue"}
                 </button>
               </form>
@@ -730,7 +1053,7 @@ export default function Home() {
   // AUTHENTICATED FLOW (DASHBOARD)
   // ==========================================
   return (
-    <div className="flex h-screen bg-zinc-950 font-sans text-white overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
+    <div className="flex h-screen bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-white overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-900 dark:selection:text-emerald-200 transition-colors">
 
       {/* MOBILE MENU BLUR */}
       <Sidebar isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
@@ -739,19 +1062,19 @@ export default function Home() {
         <div className="absolute top-0 left-1/4 w-[800px] h-[300px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none z-0"></div>
 
         {/* MOBILE TOP BAR */}
-        <div className="md:hidden h-20 bg-zinc-950/80 backdrop-blur-2xl border-b border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0">
+        <div className="md:hidden h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-emerald-500/10 rounded-full flex items-center justify-center mr-2 border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-              <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
+              <PlaneTakeoff className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <span className="text-xl font-black tracking-widest uppercase text-white">AERO</span>
+            <span className="text-xl font-black tracking-widest uppercase text-zinc-900 dark:text-white">AERO</span>
           </div>
           <div className="flex items-center gap-3">
             {/* ✨ TRIP WRAPPED BUTTON */}
             {completedWrapTrip && (
               <button 
                 onClick={() => setIsWrapOpen(true)}
-                className="flex items-center justify-center bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 p-2 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105"
+                className="flex items-center justify-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 p-2 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105"
               >
                 <Zap className="h-4 w-4" />
               </button>
@@ -764,31 +1087,31 @@ export default function Home() {
                 e.currentTarget.onerror = null; 
                 e.currentTarget.src = fallbackAvatar;
               }}
-              className="h-8 w-8 rounded-full border border-zinc-800 object-cover shadow-sm" 
+              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-sm" 
             />
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-400 hover:text-white transition-colors"><Menu className="h-6 w-6" /></button>
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"><Menu className="h-6 w-6" /></button>
           </div>
         </div>
 
         {/* DESKTOP HEADER (PRO GLASS) */}
         <header className="hidden md:flex h-24 items-center justify-end px-12 z-20 shrink-0 sticky top-0 transition-all">
-          <div className="flex items-center gap-4 bg-zinc-900/50 backdrop-blur-3xl border border-white/5 px-2.5 py-2.5 rounded-[2rem] shadow-2xl">
+          <div className="flex items-center gap-4 bg-white/80 dark:bg-zinc-900/50 backdrop-blur-3xl border border-zinc-200 dark:border-white/5 px-2.5 py-2.5 rounded-[2rem] shadow-lg dark:shadow-2xl">
             {completedWrapTrip && (
               <button 
                 onClick={() => setIsWrapOpen(true)}
-                className="flex items-center justify-center bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 p-2.5 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105 hover:bg-emerald-500/30 ml-2"
+                className="flex items-center justify-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 p-2.5 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105 hover:bg-emerald-500/30 ml-2"
                 title="View Trip Wrapped"
               >
                 <Zap className="h-4 w-4" />
               </button>
             )}
-            <button onClick={() => setIsJoinModalOpen(true)} className="flex items-center text-zinc-400 px-5 py-2 rounded-full font-bold hover:text-white hover:bg-white/5 transition-all text-sm tracking-wide">
+            <button onClick={() => setIsJoinModalOpen(true)} className="flex items-center text-zinc-600 dark:text-zinc-400 px-5 py-2 rounded-full font-bold hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 transition-all text-sm tracking-wide">
               <Users className="h-4 w-4 mr-2" /> Join
             </button>
-            <button onClick={() => setIsModalOpen(true)} className="flex items-center bg-white text-zinc-950 px-6 py-2 rounded-full font-black hover:bg-zinc-200 transition-all shadow-[0_0_20px_rgba(255,255,255,0.15)] text-sm tracking-wide active:scale-95">
+            <button onClick={() => setIsModalOpen(true)} className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-6 py-2 rounded-full font-black hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-md dark:shadow-[0_0_20px_rgba(255,255,255,0.15)] text-sm tracking-wide active:scale-95">
               <Plus className="h-4 w-4 mr-2" /> Plan Route
             </button>
-            <div className="h-6 w-px bg-white/10 mx-2"></div>
+            <div className="h-6 w-px bg-zinc-200 dark:bg-white/10 mx-2"></div>
             <img 
               src={user.photoURL || fallbackAvatar} 
               alt="Profile" 
@@ -797,9 +1120,9 @@ export default function Home() {
                 e.currentTarget.onerror = null; 
                 e.currentTarget.src = fallbackAvatar;
               }}
-              className="h-9 w-9 rounded-full border border-white/10 object-cover shadow-inner ml-1" 
+              className="h-9 w-9 rounded-full border border-zinc-200 dark:border-white/10 object-cover shadow-inner ml-1" 
             />
-            <button onClick={() => signOut(auth)} className="text-zinc-500 hover:text-rose-400 transition-colors p-2 rounded-full hover:bg-rose-500/10 mr-1" title="Disconnect">
+            <button onClick={() => signOut(auth)} className="text-zinc-500 hover:text-rose-500 dark:hover:text-rose-400 transition-colors p-2 rounded-full hover:bg-rose-500/10 mr-1" title="Disconnect">
               <LogOut className="h-4 w-4" />
             </button>
           </div>
@@ -810,11 +1133,11 @@ export default function Home() {
 
             {/* EDITORIAL WELCOME AREA */}
             <div className="mb-14 mt-4 md:mt-0 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/5 text-zinc-400 text-[10px] font-bold mb-6 uppercase tracking-widest shadow-lg">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 text-zinc-600 dark:text-zinc-400 text-[10px] font-bold mb-6 uppercase tracking-widest shadow-sm dark:shadow-lg">
                 <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></div> Secure Workspace connected
               </div>
-              <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter leading-[1.05]">
-                Welcome back,<br/><span className="text-zinc-500">{user.displayName?.split(" ")[0] || "Traveler"}.</span>
+              <h1 className="text-5xl md:text-7xl font-black text-zinc-900 dark:text-white tracking-tighter leading-[1.05]">
+                Welcome back,<br/><span className="text-zinc-400 dark:text-zinc-500">{user.displayName?.split(" ")[0] || "Traveler"}.</span>
               </h1>
             </div>
 
@@ -822,64 +1145,64 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6 mb-16 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100 relative z-20">
               
               {/* Box 1: Large Counter */}
-              <div className="md:col-span-2 bg-gradient-to-br from-zinc-900 to-zinc-950 p-8 rounded-[2rem] border border-white/5 relative overflow-hidden group">
+              <div className="md:col-span-2 bg-gradient-to-br from-white to-zinc-50 dark:from-zinc-900 dark:to-zinc-950 p-8 rounded-[2rem] border border-zinc-200 dark:border-white/5 shadow-sm dark:shadow-none relative overflow-hidden group">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-[80px] group-hover:bg-emerald-500/15 transition-all duration-700"></div>
                 <div className="relative z-10 flex flex-col justify-between h-full min-h-[160px]">
                   <div className="flex justify-between items-start">
-                    <div className="h-12 w-12 bg-white/5 backdrop-blur-md rounded-2xl flex items-center justify-center text-emerald-400 border border-white/10 shadow-lg group-hover:scale-110 transition-transform duration-500"><Globe className="h-6 w-6" /></div>
+                    <div className="h-12 w-12 bg-emerald-50 dark:bg-white/5 backdrop-blur-md rounded-2xl flex items-center justify-center text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 dark:border-white/10 shadow-sm dark:shadow-lg group-hover:scale-110 transition-transform duration-500"><Globe className="h-6 w-6" /></div>
                   </div>
                   <div className="mt-8">
-                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1 drop-shadow-md">Active Excursions</p>
-                    <p className="text-6xl font-black text-white tracking-tighter drop-shadow-lg">{trips.length}</p>
+                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Active Excursions</p>
+                    <p className="text-6xl font-black text-zinc-900 dark:text-white tracking-tighter">{trips.length}</p>
                   </div>
                 </div>
               </div>
 
               {/* Box 2: Join Trip Action */}
-              <div className="bg-zinc-900/40 backdrop-blur-sm p-8 rounded-[2rem] border border-white/5 relative overflow-hidden group cursor-pointer hover:border-sky-500/30 hover:bg-zinc-900/80 transition-all duration-500 shadow-xl" onClick={() => setIsJoinModalOpen(true)}>
+              <div className="bg-white dark:bg-zinc-900/40 backdrop-blur-sm p-8 rounded-[2rem] border border-zinc-200 dark:border-white/5 relative overflow-hidden group cursor-pointer hover:border-sky-500/30 hover:bg-sky-50/40 dark:hover:bg-zinc-900/80 transition-all duration-500 shadow-sm dark:shadow-xl" onClick={() => setIsJoinModalOpen(true)}>
                 <div className="absolute bottom-0 right-0 w-32 h-32 bg-sky-500/10 rounded-full blur-[60px] group-hover:bg-sky-500/20 transition-all duration-700"></div>
                 <div className="relative z-10 flex flex-col justify-between h-full min-h-[160px]">
-                  <div className="h-12 w-12 bg-white/5 rounded-2xl flex items-center justify-center text-sky-400 border border-white/10 group-hover:scale-110 transition-transform duration-500"><Users className="h-6 w-6" /></div>
+                  <div className="h-12 w-12 bg-sky-50 dark:bg-white/5 rounded-2xl flex items-center justify-center text-sky-600 dark:text-sky-400 border border-sky-500/20 dark:border-white/10 group-hover:scale-110 transition-transform duration-500"><Users className="h-6 w-6" /></div>
                   <div className="mt-8">
                     <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Invite Code</p>
-                    <p className="text-xl font-bold text-white tracking-tight">Join existing</p>
+                    <p className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight">Join existing</p>
                   </div>
                 </div>
               </div>
 
               {/* Box 3: Plan New Action */}
-              <div className="bg-white p-8 rounded-[2rem] relative overflow-hidden group cursor-pointer hover:scale-[1.02] transition-transform duration-500 shadow-[0_0_40px_rgba(255,255,255,0.05)] hover:shadow-[0_0_40px_rgba(16,185,129,0.2)]" onClick={() => setIsModalOpen(true)}>
+              <div className="bg-zinc-950 dark:bg-white p-8 rounded-[2rem] relative overflow-hidden group cursor-pointer hover:scale-[1.02] transition-transform duration-500 shadow-xl dark:shadow-[0_0_40px_rgba(255,255,255,0.05)] hover:shadow-[0_0_40px_rgba(16,185,129,0.2)]" onClick={() => setIsModalOpen(true)}>
                 <div className="relative z-10 flex flex-col justify-between h-full min-h-[160px]">
-                  <div className="h-12 w-12 bg-zinc-100 rounded-2xl flex items-center justify-center text-zinc-900 shadow-sm border border-zinc-200 group-hover:bg-emerald-500 group-hover:text-white group-hover:border-emerald-400 transition-all duration-500"><Plus className="h-6 w-6" /></div>
+                  <div className="h-12 w-12 bg-zinc-800 dark:bg-zinc-100 rounded-2xl flex items-center justify-center text-white dark:text-zinc-900 shadow-sm border border-zinc-700 dark:border-zinc-200 group-hover:bg-emerald-500 group-hover:text-white group-hover:border-emerald-400 transition-all duration-500"><Plus className="h-6 w-6" /></div>
                   <div className="mt-8">
-                    <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Draft Itinerary</p>
-                    <p className="text-xl font-black text-zinc-950 tracking-tight">Plan new route</p>
+                    <p className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest mb-1">Draft Itinerary</p>
+                    <p className="text-xl font-black text-white dark:text-zinc-950 tracking-tight">Plan new route</p>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* TRIPS SECTION HEADER */}
-            <div className="flex justify-between items-end mb-8 border-b border-white/5 pb-4">
-              <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">Your Destinations</h2>
+            <div className="flex justify-between items-end mb-8 border-b border-zinc-200 dark:border-white/5 pb-4">
+              <h2 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">Your Destinations</h2>
             </div>
 
             {/* TRIPS GRID (PRO GLASSMORPHISM DESIGN) */}
             {isLoading ? (
               <div className="flex justify-center py-32"><div className="animate-spin h-10 w-10 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full"></div></div>
             ) : trips.length === 0 ? (
-              <div className="text-center py-32 bg-zinc-900/20 backdrop-blur-sm rounded-[2rem] border border-dashed border-white/10 animate-in zoom-in-95 duration-500">
-                <div className="h-20 w-20 bg-zinc-900/80 border border-white/5 rounded-full flex items-center justify-center mx-auto mb-6 shadow-2xl">
-                  <Map className="h-8 w-8 text-zinc-500" />
+              <div className="text-center py-32 bg-zinc-50 dark:bg-zinc-900/20 backdrop-blur-sm rounded-[2rem] border border-dashed border-zinc-300 dark:border-white/10 animate-in zoom-in-95 duration-500">
+                <div className="h-20 w-20 bg-white dark:bg-zinc-900/80 border border-zinc-200 dark:border-white/5 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm dark:shadow-2xl">
+                  <Map className="h-8 w-8 text-zinc-400 dark:text-zinc-500" />
                 </div>
-                <h3 className="text-2xl font-black text-white tracking-tight">No excursions found</h3>
-                <p className="text-zinc-400 font-medium mt-2 mb-8 max-w-sm mx-auto">Your workspace is empty. Create a new trip or enter a friend's invite code to begin.</p>
-                <button onClick={() => setIsModalOpen(true)} className="bg-white text-zinc-950 px-10 py-4 rounded-full font-black shadow-[0_0_30px_rgba(255,255,255,0.1)] hover:bg-zinc-200 hover:scale-105 transition-all active:scale-95 text-sm uppercase tracking-widest">Deploy Trip</button>
+                <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">No excursions found</h3>
+                <p className="text-zinc-500 dark:text-zinc-400 font-medium mt-2 mb-8 max-w-sm mx-auto">Your workspace is empty. Create a new trip or enter a friend's invite code to begin.</p>
+                <button onClick={() => setIsModalOpen(true)} className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-10 py-4 rounded-full font-black shadow-lg dark:shadow-[0_0_30px_rgba(255,255,255,0.1)] hover:bg-zinc-800 dark:hover:bg-zinc-200 hover:scale-105 transition-all active:scale-95 text-sm uppercase tracking-widest">Deploy Trip</button>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 md:gap-8 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
                 {trips.map((trip) => (
-                  <div key={trip.id} onClick={() => router.push(`/trips/${trip.id}`)} className="group relative h-[400px] rounded-[2rem] overflow-hidden shadow-2xl hover:shadow-[0_0_40px_rgba(16,185,129,0.15)] hover:-translate-y-2 transition-all duration-500 cursor-pointer bg-zinc-900 border border-white/5 hover:border-emerald-500/30">
+                  <div key={trip.id} onClick={() => router.push(`/trips/${trip.id}`)} className="group relative h-[400px] rounded-[2rem] overflow-hidden shadow-xl dark:shadow-2xl hover:shadow-[0_0_40px_rgba(16,185,129,0.15)] hover:-translate-y-2 transition-all duration-500 cursor-pointer bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 hover:border-emerald-500/30">
                     
                     {/* Full Cover Image */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -953,33 +1276,33 @@ export default function Home() {
 
       {/* CREATE TRIP MODAL (MINIMAL) */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
-          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-10 w-full max-w-lg shadow-2xl relative animate-in zoom-in-95 duration-200 border border-white/10">
-            <button onClick={() => !isSubmitting && setIsModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
+        <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
+          <div className="bg-white dark:bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-10 w-full max-w-lg shadow-2xl relative animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-white/10">
+            <button onClick={() => !isSubmitting && setIsModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
 
             <div className="mb-8">
-              <h2 className="text-3xl font-black text-white tracking-tight">Deploy Route</h2>
-              <p className="text-sm font-medium text-zinc-400 mt-2">Initialize your next dynamic excursion.</p>
+              <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight">Deploy Route</h2>
+              <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 mt-2">Initialize your next dynamic excursion.</p>
             </div>
 
             <form onSubmit={handleCreateTrip} className="flex flex-col gap-6">
               <div>
                 <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Destination / Designation</label>
-                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Summer in Tokyo" className="w-full bg-zinc-900 border border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-white transition-all placeholder-zinc-600 text-lg shadow-inner" required />
+                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Summer in Tokyo" className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder-zinc-400 dark:placeholder-zinc-600 text-lg shadow-inner" required />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Launch Date</label>
-                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-zinc-900 border border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-white transition-all cursor-pointer [color-scheme:dark] shadow-inner" required />
+                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all cursor-pointer dark:[color-scheme:dark] shadow-inner" required />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Return Date</label>
-                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-zinc-900 border border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-white transition-all cursor-pointer [color-scheme:dark] shadow-inner" required />
+                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all cursor-pointer dark:[color-scheme:dark] shadow-inner" required />
                 </div>
               </div>
               <div className="flex justify-end gap-3 mt-4 pt-6">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3.5 text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-xl font-bold transition-colors w-full sm:w-auto text-sm uppercase tracking-widest">Abort</button>
-                <button type="submit" disabled={isSubmitting} className="px-8 py-3.5 text-zinc-950 bg-white hover:bg-emerald-400 rounded-xl font-bold shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:shadow-[0_0_30px_rgba(16,185,129,0.3)] transition-all w-full sm:w-auto disabled:opacity-50 flex justify-center items-center active:scale-95 text-sm uppercase tracking-widest">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl font-bold transition-colors w-full sm:w-auto text-sm uppercase tracking-widest">Abort</button>
+                <button type="submit" disabled={isSubmitting} className="px-8 py-3.5 text-white dark:text-zinc-950 bg-zinc-900 dark:bg-white hover:bg-emerald-500 dark:hover:bg-emerald-400 rounded-xl font-bold shadow-lg dark:shadow-[0_0_20px_rgba(255,255,255,0.2)] hover:shadow-[0_0_30px_rgba(16,185,129,0.3)] transition-all w-full sm:w-auto disabled:opacity-50 flex justify-center items-center active:scale-95 text-sm uppercase tracking-widest">
                   {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Deploy"}
                 </button>
               </div>
@@ -990,16 +1313,16 @@ export default function Home() {
 
       {/* EXTEND TRIP MODAL */}
       {isExtendModalOpen && selectedTripToExtend && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
-          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-10 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-white/10">
-            <button onClick={() => !isExtending && setIsExtendModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
+        <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
+          <div className="bg-white dark:bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-10 w-full max-w-sm shadow-2xl relative animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-white/10">
+            <button onClick={() => !isExtending && setIsExtendModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
 
             <div className="mb-6">
-              <div className="h-12 w-12 bg-sky-500/10 text-sky-400 rounded-full flex items-center justify-center mb-4 border border-sky-500/20 shadow-[0_0_15px_rgba(14,165,233,0.2)]">
+              <div className="h-12 w-12 bg-sky-500/10 text-sky-600 dark:text-sky-400 rounded-full flex items-center justify-center mb-4 border border-sky-500/20 shadow-[0_0_15px_rgba(14,165,233,0.2)]">
                 <Calendar className="h-6 w-6" />
               </div>
-              <h2 className="text-2xl font-black text-white tracking-tight">Extend Trip</h2>
-              <p className="text-sm font-medium text-zinc-400 mt-1">Select a new return date for <span className="font-bold text-sky-400">{selectedTripToExtend.title}</span>.</p>
+              <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">Extend Trip</h2>
+              <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 mt-1">Select a new return date for <span className="font-bold text-sky-600 dark:text-sky-400">{selectedTripToExtend.title}</span>.</p>
             </div>
 
             <form onSubmit={handleExtendTripSubmit} className="flex flex-col gap-6">
@@ -1010,11 +1333,11 @@ export default function Home() {
                   value={newEndDate} 
                   min={selectedTripToExtend.endDate} 
                   onChange={(e) => setNewEndDate(e.target.value)} 
-                  className="w-full bg-zinc-900 border border-white/5 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl p-4 outline-none font-bold text-white transition-all cursor-pointer [color-scheme:dark] shadow-inner" 
+                  className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all cursor-pointer dark:[color-scheme:dark] shadow-inner" 
                   required 
                 />
               </div>
-              <button type="submit" disabled={isExtending} className="w-full bg-sky-500 text-zinc-950 py-4 rounded-xl font-bold transition-all text-sm uppercase tracking-widest disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-sky-400 shadow-[0_0_15px_rgba(14,165,233,0.3)] border border-sky-400/50">
+              <button type="submit" disabled={isExtending} className="w-full bg-sky-500 text-white dark:text-zinc-950 py-4 rounded-xl font-bold transition-all text-sm uppercase tracking-widest disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-sky-400 shadow-[0_0_15px_rgba(14,165,233,0.3)] border border-sky-400/50">
                 {isExtending ? <Loader2 className="h-5 w-5 animate-spin" /> : "Confirm Update"}
               </button>
             </form>
@@ -1024,14 +1347,14 @@ export default function Home() {
 
       {/* JOIN TRIP MODAL (MINIMAL) */}
       {isJoinModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
-          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-12 w-full max-w-sm shadow-2xl relative text-center animate-in zoom-in-95 duration-200 border border-white/10">
-            <button onClick={() => !isSubmitting && setIsJoinModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
+        <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
+          <div className="bg-white dark:bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-12 w-full max-w-sm shadow-2xl relative text-center animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-white/10">
+            <button onClick={() => !isSubmitting && setIsJoinModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
             
-            <div className="h-16 w-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center text-sky-400 mx-auto mb-6 shadow-lg shadow-sky-500/10"><Users className="h-6 w-6" /></div>
+            <div className="h-16 w-16 bg-sky-50 dark:bg-white/5 border border-sky-200 dark:border-white/10 rounded-2xl flex items-center justify-center text-sky-600 dark:text-sky-400 mx-auto mb-6 shadow-lg shadow-sky-500/10"><Users className="h-6 w-6" /></div>
             
-            <h2 className="text-2xl font-black text-white mb-2 tracking-tight">Sync Workspace</h2>
-            <p className="text-zinc-400 font-medium mb-8 text-sm">Enter the access code to join.</p>
+            <h2 className="text-2xl font-black text-zinc-900 dark:text-white mb-2 tracking-tight">Sync Workspace</h2>
+            <p className="text-zinc-500 dark:text-zinc-400 font-medium mb-8 text-sm">Enter the access code to join.</p>
             
             <form onSubmit={handleJoinTrip} className="flex flex-col gap-6">
               <div>
@@ -1041,11 +1364,11 @@ export default function Home() {
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                   placeholder="X7B9K2"
                   maxLength={6}
-                  className="w-full bg-zinc-900 border border-white/5 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl p-5 text-center text-3xl font-black tracking-[0.4em] uppercase outline-none transition-all placeholder-zinc-700 text-white shadow-inner"
+                  className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl p-5 text-center text-3xl font-black tracking-[0.4em] uppercase outline-none transition-all placeholder-zinc-300 dark:placeholder-zinc-700 text-zinc-900 dark:text-white shadow-inner"
                   required
                 />
               </div>
-              <button type="submit" disabled={isSubmitting} className="w-full bg-sky-500 text-zinc-950 py-4 rounded-xl font-bold transition-all text-sm uppercase tracking-widest disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-sky-400 shadow-[0_0_20px_rgba(14,165,233,0.3)] border border-sky-400/50">
+              <button type="submit" disabled={isSubmitting} className="w-full bg-sky-500 text-white dark:text-zinc-950 py-4 rounded-xl font-bold transition-all text-sm uppercase tracking-widest disabled:opacity-50 flex justify-center items-center active:scale-95 hover:bg-sky-400 shadow-[0_0_20px_rgba(14,165,233,0.3)] border border-sky-400/50">
                 {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : "Authenticate"}
               </button>
             </form>
@@ -1055,40 +1378,40 @@ export default function Home() {
 
       {/* ✨ CUSTOM ALERT DIALOG MODAL */}
       {dialog.isOpen && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-10 max-w-md w-full shadow-2xl border border-white/10 animate-in zoom-in-95 duration-200 relative">
-            <button onClick={closeDialog} className="absolute top-6 right-6 text-zinc-500 hover:text-white transition-colors active:scale-95 bg-zinc-900 p-2 rounded-full">
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-zinc-950/90 backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-10 max-w-md w-full shadow-2xl border border-zinc-200 dark:border-white/10 animate-in zoom-in-95 duration-200 relative">
+            <button onClick={closeDialog} className="absolute top-6 right-6 text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors active:scale-95 bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full">
               <X className="h-4 w-4" />
             </button>
             
             <div className="flex items-center gap-4 mb-6">
               <div className={`h-14 w-14 rounded-2xl flex items-center justify-center shrink-0 border shadow-lg ${
-                dialog.type === 'danger' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
-                dialog.type === 'warning' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
-                'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                dialog.type === 'danger' ? 'bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-500/20' :
+                dialog.type === 'warning' ? 'bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/20' :
+                'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
               }`}>
                 {dialog.type === 'danger' ? <AlertTriangle className="h-6 w-6" /> : 
                  dialog.type === 'warning' ? <AlertTriangle className="h-6 w-6" /> : 
                  <Info className="h-6 w-6" />}
               </div>
-              <h3 className="text-2xl font-black text-white tracking-tight">{dialog.title}</h3>
+              <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">{dialog.title}</h3>
             </div>
             
-            <p className="text-zinc-400 font-medium mb-10 leading-relaxed text-sm">
+            <p className="text-zinc-600 dark:text-zinc-400 font-medium mb-10 leading-relaxed text-sm">
               {dialog.message}
             </p>
             
             <div className="flex flex-col sm:flex-row gap-3 justify-end">
               {dialog.cancelText && (
-                <button onClick={closeDialog} className="px-8 py-4 rounded-full font-bold text-[10px] uppercase tracking-widest text-zinc-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/5 transition-colors w-full sm:w-auto text-center active:scale-95">
+                <button onClick={closeDialog} className="px-8 py-4 rounded-full font-bold text-[10px] uppercase tracking-widest text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/5 transition-colors w-full sm:w-auto text-center active:scale-95">
                   {dialog.cancelText}
                 </button>
               )}
               <button 
                 onClick={dialog.onConfirm || closeDialog} 
                 className={`px-8 py-4 rounded-full font-bold text-[10px] uppercase tracking-widest transition-all w-full sm:w-auto text-center active:scale-95 border ${
-                  dialog.type === 'danger' ? 'bg-rose-500 hover:bg-rose-400 text-zinc-950 shadow-[0_0_15px_rgba(244,63,94,0.3)] border-rose-400/50' : 
-                  'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.3)] border-emerald-400/50'
+                  dialog.type === 'danger' ? 'bg-rose-500 hover:bg-rose-400 text-white dark:text-zinc-950 shadow-[0_0_15px_rgba(244,63,94,0.3)] border-rose-400/50' : 
+                  'bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.3)] border-emerald-400/50'
                 }`}
               >
                 {dialog.confirmText}

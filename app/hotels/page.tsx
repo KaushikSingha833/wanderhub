@@ -449,7 +449,7 @@ export default function HotelsPage() {
 
   if (isAuthLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-zinc-950">
+      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
       </div>
     );

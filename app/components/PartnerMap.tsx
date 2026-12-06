@@ -4,31 +4,43 @@ import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-function LocationMarker({ lat, lng, setLat, setLng }: { lat: string, lng: string, setLat: any, setLng: any }) {
+function LocationMarker({ lat, lng, setLat, setLng }: { lat: string, lng: string, setLat: (v: string) => void, setLng: (v: string) => void }) {
   const map = useMapEvents({
-    click(e: any) {
+    click(e: L.LeafletMouseEvent) {
       setLat(e.latlng.lat.toFixed(6));
       setLng(e.latlng.lng.toFixed(6));
-      map.flyTo(e.latlng, 16);
+      map.flyTo(e.latlng, Math.max(map.getZoom(), 15), { duration: 1 });
     },
   });
 
   useEffect(() => {
-    // Fix Leaflet's missing icon issue safely on the client
-    delete (L.Icon.Default.prototype as any)._getIconUrl;
+    // Fix Leaflet's missing icon issue once on mount
+    delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
     L.Icon.Default.mergeOptions({
       iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
       iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
       shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
     });
+  }, []);
 
+  useEffect(() => {
     if (lat && lng && !isNaN(Number(lat)) && !isNaN(Number(lng))) {
-      map.flyTo([Number(lat), Number(lng)], map.getZoom() > 10 ? map.getZoom() : 16);
+      map.flyTo([Number(lat), Number(lng)], map.getZoom() > 12 ? map.getZoom() : 15, { duration: 1.1 });
     }
   }, [lat, lng, map]);
 
   return lat && lng && !isNaN(Number(lat)) && !isNaN(Number(lng)) ? (
-    <Marker position={[Number(lat), Number(lng)]}></Marker>
+    <Marker
+      position={[Number(lat), Number(lng)]}
+      draggable
+      eventHandlers={{
+        dragend(e) {
+          const pos = (e.target as L.Marker).getLatLng();
+          setLat(pos.lat.toFixed(6));
+          setLng(pos.lng.toFixed(6));
+        },
+      }}
+    />
   ) : null;
 }
 

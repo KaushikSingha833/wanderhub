@@ -743,8 +743,8 @@ function PartnerHotelContent() {
 
   if (isAuthLoading || isLoading) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-[#05070A] gap-4">
-        <div className="h-12 w-12 rounded-full border-2 border-emerald-500/20 border-t-emerald-400 animate-spin" />
+      <div className="h-screen flex flex-col items-center justify-center bg-[#FDFDFD] dark:bg-[#05070A] gap-4">
+        <div className="h-12 w-12 rounded-full border-2 border-emerald-500/20 border-t-emerald-500 dark:border-t-emerald-400 animate-spin" />
         <p className="text-xs font-mono uppercase tracking-widest text-zinc-500">
           Loading Property Dossier
         </p>
@@ -757,24 +757,24 @@ function PartnerHotelContent() {
   )}&background=10b981&color=fff&length=1`;
 
   return (
-    <div className="flex h-screen bg-[#05070A] font-sans text-white overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
+    <div className="flex h-screen bg-[#FDFDFD] dark:bg-[#05070A] font-sans text-zinc-900 dark:text-white overflow-hidden selection:bg-emerald-500/30 selection:text-emerald-900 dark:selection:text-emerald-200 transition-colors">
       <Sidebar isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
         <div className="pointer-events-none absolute top-[-12%] right-[-8%] w-[560px] h-[560px] bg-emerald-500/10 rounded-full blur-[150px]" />
 
         {/* MOBILE TOP BAR */}
-        <div className="md:hidden h-20 bg-[#080B10]/90 backdrop-blur-2xl border-b border-white/10 flex items-center justify-between px-5 shrink-0 z-30 sticky top-0">
+        <div className="md:hidden h-20 bg-white/90 dark:bg-[#080B10]/90 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/10 flex items-center justify-between px-5 shrink-0 z-30 sticky top-0">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 bg-emerald-500/15 border border-emerald-500/30 rounded-full flex items-center justify-center">
-              <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
+              <PlaneTakeoff className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <span className="text-lg font-black tracking-widest uppercase text-white">AERO</span>
+            <span className="text-lg font-black tracking-widest uppercase text-zinc-900 dark:text-white">AERO</span>
           </div>
           <div className="flex items-center gap-3">
             <Link
               href="/hotels"
-              className="p-2 text-zinc-400 hover:text-white hover:bg-white/5 rounded-full transition-colors"
+              className="p-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 rounded-full transition-colors"
             >
               <Search className="h-5 w-5" />
             </Link>
@@ -786,12 +786,12 @@ function PartnerHotelContent() {
                 e.currentTarget.onerror = null;
                 e.currentTarget.src = avatarFallback;
               }}
-              className="h-8 w-8 rounded-full border border-white/15 object-cover"
+              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-white/15 object-cover"
             />
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="p-1.5 text-zinc-400 hover:text-white rounded-full transition-colors"
+              className="p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"
             >
               <Menu className="h-6 w-6" />
             </button>
@@ -799,20 +799,20 @@ function PartnerHotelContent() {
         </div>
 
         {/* DESKTOP TOP BAR */}
-        <header className="hidden md:flex h-20 bg-[#070A0F]/80 backdrop-blur-2xl border-b border-white/10 items-center justify-between px-10 z-20 shrink-0 sticky top-0">
+        <header className="hidden md:flex h-20 bg-white/85 dark:bg-[#070A0F]/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/10 items-center justify-between px-10 z-20 shrink-0 sticky top-0">
           <div className="flex items-center gap-4">
             <Link
               href="/hotels"
-              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-zinc-300 hover:text-white transition-all"
+              className="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-all"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-emerald-400" />
+              <ArrowLeft className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               Back to Stays
             </Link>
-            <div className="h-5 w-px bg-white/10" />
-            <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono">
-              <span className="text-emerald-400 font-bold">PARTNER</span>
+            <div className="h-5 w-px bg-zinc-200 dark:bg-white/10" />
+            <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 font-mono">
+              <span className="text-emerald-600 dark:text-emerald-400 font-bold">PARTNER</span>
               <span>/</span>
-              <span className="text-white font-semibold truncate max-w-[260px]">
+              <span className="text-zinc-900 dark:text-white font-semibold truncate max-w-[260px]">
                 {decodedHotelName}
               </span>
             </div>
@@ -820,13 +820,13 @@ function PartnerHotelContent() {
 
           <div className="flex items-center gap-3">
             {lowestRate !== null && (
-              <div className="hidden lg:flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-4 py-1.5 text-xs">
-                <span className="text-zinc-300">From</span>
-                <span className="font-black text-emerald-400 font-mono">
+              <div className="hidden lg:flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-1.5 text-xs">
+                <span className="text-zinc-600 dark:text-zinc-300">From</span>
+                <span className="font-black text-emerald-700 dark:text-emerald-400 font-mono">
                   {symbol}
                   {convert(lowestRate).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                 </span>
-                <span className="text-zinc-400">/ night</span>
+                <span className="text-zinc-500 dark:text-zinc-400">/ night</span>
               </div>
             )}
             <img
@@ -837,7 +837,7 @@ function PartnerHotelContent() {
                 e.currentTarget.onerror = null;
                 e.currentTarget.src = avatarFallback;
               }}
-              className="h-9 w-9 rounded-full border border-white/15 object-cover"
+              className="h-9 w-9 rounded-full border border-zinc-200 dark:border-white/15 object-cover"
             />
             <button
               type="button"
@@ -861,23 +861,23 @@ function PartnerHotelContent() {
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold uppercase tracking-widest">
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold uppercase tracking-widest">
                       <Sparkles className="h-3 w-3" /> Verified Partner · 0% Fee
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/15 text-white text-xs font-bold">
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] border border-zinc-200 dark:border-white/15 text-zinc-900 dark:text-white text-xs font-bold">
                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                       {averageRating}
-                      <span className="text-zinc-400 font-medium">
+                      <span className="text-zinc-500 dark:text-zinc-400 font-medium">
                         ({reviews.length} {reviews.length === 1 ? "review" : "reviews"})
                       </span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 text-xs font-semibold capitalize">
-                      <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-zinc-100 dark:bg-white/[0.04] border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 text-xs font-semibold capitalize">
+                      <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       {hotelCity}
                     </span>
                   </div>
 
-                  <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tighter leading-[1.02]">
+                  <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-zinc-900 dark:text-white tracking-tighter leading-[1.02]">
                     {decodedHotelName}
                   </h1>
                 </div>
@@ -888,9 +888,9 @@ function PartnerHotelContent() {
                       href={`https://www.google.com/maps/search/?api=1&query=${hotelCoords.lat},${hotelCoords.lng}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] hover:bg-white/10 px-5 py-3 text-xs font-bold uppercase tracking-widest text-white transition-all"
+                      className="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-white/15 bg-white dark:bg-white/[0.05] hover:bg-zinc-100 dark:hover:bg-white/10 px-5 py-3 text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white transition-all"
                     >
-                      <MapIcon className="h-4 w-4 text-emerald-400" /> View on Map
+                      <MapIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> View on Map
                     </a>
                   )}
                   <button
@@ -898,7 +898,7 @@ function PartnerHotelContent() {
                     onClick={() =>
                       openGallery(exteriorGallery, `${decodedHotelName} · Exterior`, 0)
                     }
-                    className="inline-flex items-center gap-2 rounded-full bg-white text-zinc-950 hover:bg-emerald-400 px-5 py-3 text-xs font-bold uppercase tracking-widest transition-all shadow-lg cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-emerald-500 dark:hover:bg-emerald-400 px-5 py-3 text-xs font-bold uppercase tracking-widest transition-all shadow-lg cursor-pointer"
                   >
                     <ImageIcon className="h-4 w-4" /> Explore Exterior ({exteriorGallery.length})
                   </button>
@@ -907,7 +907,7 @@ function PartnerHotelContent() {
 
               {/* Photo Mosaic */}
               <div
-                className={`grid gap-3 md:gap-4 rounded-[2rem] overflow-hidden border border-white/10 bg-[#090D14] p-2 ${
+                className={`grid gap-3 md:gap-4 rounded-[2rem] overflow-hidden border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#090D14] p-2 shadow-sm dark:shadow-none ${
                   secondaryPhotos.length > 0 ? "grid-cols-1 md:grid-cols-12" : "grid-cols-1"
                 }`}
               >
@@ -983,21 +983,21 @@ function PartnerHotelContent() {
                 PROPERTY CONCIERGE & HIGHLIGHTS BAR
             ========================================== */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-8 rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 md:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="lg:col-span-8 rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-6 md:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6 shadow-sm dark:shadow-none">
                 <div className="flex items-center gap-4 min-w-0">
-                  <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0 shadow-[0_0_24px_rgba(16,185,129,0.15)]">
+                  <div className="h-14 w-14 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 shadow-sm dark:shadow-[0_0_24px_rgba(16,185,129,0.15)]">
                     <Building2 className="h-7 w-7" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-lg md:text-xl font-black text-white tracking-tight">
+                      <h2 className="text-lg md:text-xl font-black text-zinc-900 dark:text-white tracking-tight">
                         Property Concierge
                       </h2>
-                      <span className="rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                      <span className="rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         Verified Host
                       </span>
                     </div>
-                    <p className="text-sm text-zinc-400 mt-1 truncate">
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1 truncate">
                       {hotelContact?.email || "Direct messaging and support available"}
                     </p>
                   </div>
@@ -1007,17 +1007,17 @@ function PartnerHotelContent() {
                   {hotelContact?.phone && (
                     <a
                       href={`tel:${hotelContact.phone}`}
-                      className="px-4 py-3 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/10 text-xs font-bold uppercase tracking-widest text-white transition-colors inline-flex items-center gap-2"
+                      className="px-4 py-3 rounded-full border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/10 text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white transition-colors inline-flex items-center gap-2"
                     >
-                      <Phone className="h-3.5 w-3.5 text-emerald-400" /> Call
+                      <Phone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Call
                     </a>
                   )}
                   {hotelContact?.email && (
                     <a
                       href={`mailto:${hotelContact.email}`}
-                      className="px-4 py-3 rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/10 text-xs font-bold uppercase tracking-widest text-white transition-colors inline-flex items-center gap-2"
+                      className="px-4 py-3 rounded-full border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/10 text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white transition-colors inline-flex items-center gap-2"
                     >
-                      <Mail className="h-3.5 w-3.5 text-sky-400" /> Email
+                      <Mail className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" /> Email
                     </a>
                   )}
                   <button
@@ -1033,27 +1033,27 @@ function PartnerHotelContent() {
                       }
                       setIsChatOpen(true);
                     }}
-                    className="px-5 py-3 rounded-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 text-xs font-extrabold uppercase tracking-widest transition-all shadow-[0_0_24px_rgba(16,185,129,0.25)] inline-flex items-center gap-2 cursor-pointer active:scale-95"
+                    className="px-5 py-3 rounded-full bg-emerald-500 dark:bg-emerald-400 hover:bg-emerald-600 dark:hover:bg-emerald-300 text-white dark:text-zinc-950 text-xs font-extrabold uppercase tracking-widest transition-all shadow-[0_0_24px_rgba(16,185,129,0.25)] inline-flex items-center gap-2 cursor-pointer active:scale-95"
                   >
                     <MessageSquare className="h-3.5 w-3.5" /> Live Chat
                   </button>
                 </div>
               </div>
 
-              <div className="lg:col-span-4 rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-2xl bg-white/[0.03] border border-white/5 p-3 flex flex-col items-center justify-center">
-                  <ShieldCheck className="h-4 w-4 text-emerald-400 mb-1.5" />
-                  <p className="text-xs font-bold text-white">0% Fee</p>
+              <div className="lg:col-span-4 rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-6 grid grid-cols-3 gap-3 text-center shadow-sm dark:shadow-none">
+                <div className="rounded-2xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/5 p-3 flex flex-col items-center justify-center">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 mb-1.5" />
+                  <p className="text-xs font-bold text-zinc-900 dark:text-white">0% Fee</p>
                   <p className="text-[10px] text-zinc-500">No OTA Markup</p>
                 </div>
-                <div className="rounded-2xl bg-white/[0.03] border border-white/5 p-3 flex flex-col items-center justify-center">
-                  <Clock className="h-4 w-4 text-sky-400 mb-1.5" />
-                  <p className="text-xs font-bold text-white">Instant</p>
+                <div className="rounded-2xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/5 p-3 flex flex-col items-center justify-center">
+                  <Clock className="h-4 w-4 text-sky-600 dark:text-sky-400 mb-1.5" />
+                  <p className="text-xs font-bold text-zinc-900 dark:text-white">Instant</p>
                   <p className="text-[10px] text-zinc-500">Live Room Lock</p>
                 </div>
-                <div className="rounded-2xl bg-white/[0.03] border border-white/5 p-3 flex flex-col items-center justify-center">
-                  <Calendar className="h-4 w-4 text-amber-400 mb-1.5" />
-                  <p className="text-xs font-bold text-white">Auto-Sync</p>
+                <div className="rounded-2xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-200 dark:border-white/5 p-3 flex flex-col items-center justify-center">
+                  <Calendar className="h-4 w-4 text-amber-600 dark:text-amber-400 mb-1.5" />
+                  <p className="text-xs font-bold text-zinc-900 dark:text-white">Auto-Sync</p>
                   <p className="text-[10px] text-zinc-500">Adds to Trip</p>
                 </div>
               </div>
@@ -1063,13 +1063,13 @@ function PartnerHotelContent() {
                 INLINE AVAILABILITY CONTROLS + ROOMS
             ========================================== */}
             <section className="space-y-6">
-              <div className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-5 md:p-6 space-y-5">
+              <div className="rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-5 md:p-6 space-y-5 shadow-sm dark:shadow-none">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
-                    <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight">
+                    <h2 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
                       Available Rooms
                     </h2>
-                    <p className="text-xs font-medium text-zinc-400 mt-1">
+                    <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-1">
                       {displayedRooms.length} {displayedRooms.length === 1 ? "room" : "rooms"} available
                       {checkIn && checkOut ? ` · ${nights} night${nights > 1 ? "s" : ""}` : ""} ·{" "}
                       {guests} {Number(guests) === 1 ? "guest" : "guests"}
@@ -1078,7 +1078,7 @@ function PartnerHotelContent() {
 
                   <div className="flex items-center gap-3">
                     {isCheckingAvailability && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 text-[11px] font-bold text-emerald-400">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 px-3 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                         <Loader2 className="h-3 w-3 animate-spin" /> Checking live inventory
                       </span>
                     )}
@@ -1087,11 +1087,11 @@ function PartnerHotelContent() {
                       <select
                         value={sortBy}
                         onChange={(e) => setSortBy(e.target.value)}
-                        className="pl-9 pr-8 py-2.5 bg-black/60 border border-white/10 hover:border-white/25 rounded-full text-xs font-bold text-white outline-none focus:border-emerald-500 cursor-pointer appearance-none transition-all"
+                        className="pl-9 pr-8 py-2.5 bg-zinc-50 dark:bg-black/60 border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/25 rounded-full text-xs font-bold text-zinc-900 dark:text-white outline-none focus:border-emerald-500 cursor-pointer appearance-none transition-all"
                       >
-                        <option value="recommended">Recommended</option>
-                        <option value="price_asc">Price: Low to High</option>
-                        <option value="price_desc">Price: High to Low</option>
+                        <option value="recommended" className="bg-white dark:bg-zinc-950">Recommended</option>
+                        <option value="price_asc" className="bg-white dark:bg-zinc-950">Price: Low to High</option>
+                        <option value="price_desc" className="bg-white dark:bg-zinc-950">Price: High to Low</option>
                       </select>
                       <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400 pointer-events-none" />
                     </div>
@@ -1099,8 +1099,8 @@ function PartnerHotelContent() {
                 </div>
 
                 {/* Inline Stay Dates & Guest Bar */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-white/10">
-                  <div className="rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-zinc-200 dark:border-white/10">
+                  <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-black/45 px-3.5 py-2.5">
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">
                       Check-In Date
                     </label>
@@ -1108,10 +1108,10 @@ function PartnerHotelContent() {
                       type="date"
                       value={checkIn}
                       onChange={(e) => setCheckIn(e.target.value)}
-                      className="w-full bg-transparent text-sm font-semibold text-white outline-none cursor-pointer [color-scheme:dark]"
+                      className="w-full bg-transparent text-sm font-semibold text-zinc-900 dark:text-white outline-none cursor-pointer dark:[color-scheme:dark]"
                     />
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5">
+                  <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-black/45 px-3.5 py-2.5">
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">
                       Check-Out Date
                     </label>
@@ -1119,30 +1119,30 @@ function PartnerHotelContent() {
                       type="date"
                       value={checkOut}
                       onChange={(e) => setCheckOut(e.target.value)}
-                      className="w-full bg-transparent text-sm font-semibold text-white outline-none cursor-pointer [color-scheme:dark]"
+                      className="w-full bg-transparent text-sm font-semibold text-zinc-900 dark:text-white outline-none cursor-pointer dark:[color-scheme:dark]"
                     />
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-black/45 px-3.5 py-2.5 relative">
+                  <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-black/45 px-3.5 py-2.5 relative">
                     <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">
                       Guests
                     </label>
                     <select
                       value={guests}
                       onChange={(e) => setGuests(e.target.value)}
-                      className="w-full bg-transparent text-sm font-semibold text-white outline-none cursor-pointer appearance-none pr-6"
+                      className="w-full bg-transparent text-sm font-semibold text-zinc-900 dark:text-white outline-none cursor-pointer appearance-none pr-6"
                     >
-                      <option value="1" className="bg-zinc-950">1 Guest</option>
-                      <option value="2" className="bg-zinc-950">2 Guests</option>
-                      <option value="3" className="bg-zinc-950">3 Guests</option>
-                      <option value="4" className="bg-zinc-950">4 Guests</option>
-                      <option value="6" className="bg-zinc-950">6 Guests</option>
+                      <option value="1" className="bg-white dark:bg-zinc-950">1 Guest</option>
+                      <option value="2" className="bg-white dark:bg-zinc-950">2 Guests</option>
+                      <option value="3" className="bg-white dark:bg-zinc-950">3 Guests</option>
+                      <option value="4" className="bg-white dark:bg-zinc-950">4 Guests</option>
+                      <option value="6" className="bg-white dark:bg-zinc-950">6 Guests</option>
                     </select>
                     <ChevronDown className="absolute right-3.5 bottom-3 h-4 w-4 text-zinc-400 pointer-events-none" />
                   </div>
                 </div>
 
                 {hasInvalidDateRange && (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-300 flex items-center gap-2">
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     Check-out date should be after check-in date for accurate pricing and availability.
                   </div>
@@ -1150,14 +1150,14 @@ function PartnerHotelContent() {
               </div>
 
               {displayedRooms.length === 0 ? (
-                <div className="rounded-[2rem] p-14 text-center border border-dashed border-white/15 bg-[#090D14]">
-                  <div className="h-14 w-14 bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-white/10">
+                <div className="rounded-[2rem] p-14 text-center border border-dashed border-zinc-300 dark:border-white/15 bg-zinc-50 dark:bg-[#090D14]">
+                  <div className="h-14 w-14 bg-white dark:bg-white/5 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-zinc-200 dark:border-white/10 shadow-sm dark:shadow-none">
                     <BedDouble className="h-7 w-7 text-zinc-400" />
                   </div>
-                  <p className="text-white font-bold text-xl mb-2 tracking-tight">
+                  <p className="text-zinc-900 dark:text-white font-bold text-xl mb-2 tracking-tight">
                     No matching rooms for {guests} guests on these dates.
                   </p>
-                  <p className="text-zinc-400 text-sm max-w-md mx-auto mb-6">
+                  <p className="text-zinc-500 dark:text-zinc-400 text-sm max-w-md mx-auto mb-6">
                     Rooms may be reserved for those dates or sized for fewer guests. Adjust the dates or guest selector above to view more inventory.
                   </p>
                   <button
@@ -1167,7 +1167,7 @@ function PartnerHotelContent() {
                       setCheckOut("");
                       setGuests("1");
                     }}
-                    className="rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition-colors cursor-pointer"
+                    className="rounded-full bg-zinc-900 dark:bg-white/10 hover:bg-zinc-800 dark:hover:bg-white/20 border border-zinc-900 dark:border-white/15 px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-white transition-colors cursor-pointer"
                   >
                     Clear Filters
                   </button>
@@ -1189,9 +1189,9 @@ function PartnerHotelContent() {
                     return (
                       <SpotlightCard
                         key={room.id}
-                        className="rounded-[2rem] border border-white/10 bg-[#0A0E14] overflow-hidden flex flex-col group hover:border-emerald-500/35 transition-all duration-300"
+                        className="rounded-[2rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] overflow-hidden flex flex-col group hover:border-emerald-500/35 transition-all duration-300 shadow-lg dark:shadow-none"
                       >
-                        <div className="h-56 relative overflow-hidden bg-zinc-900">
+                        <div className="h-56 relative overflow-hidden bg-zinc-100 dark:bg-zinc-900">
                           <img
                             src={roomPhotos[0] || FALLBACK_ROOM_IMAGE}
                             alt={room.name}
@@ -1201,7 +1201,7 @@ function PartnerHotelContent() {
                             }}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0E14] via-black/20 to-transparent" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-white via-black/15 dark:from-[#0A0E14] dark:via-black/20 to-transparent" />
 
                           <div className="absolute top-3.5 left-3.5 bg-zinc-950/75 backdrop-blur-md px-3 py-1.5 rounded-full text-[11px] font-semibold text-white flex items-center gap-1.5 border border-white/15">
                             <Users className="h-3.5 w-3.5 text-emerald-400" />
@@ -1222,7 +1222,7 @@ function PartnerHotelContent() {
 
                         <div className="p-6 flex-1 flex flex-col justify-between gap-5">
                           <div>
-                            <h3 className="font-black text-2xl text-white tracking-tight mb-4">
+                            <h3 className="font-black text-2xl text-zinc-900 dark:text-white tracking-tight mb-4">
                               {room.name}
                             </h3>
 
@@ -1230,7 +1230,7 @@ function PartnerHotelContent() {
                               {roomAmenities.map((amenity) => (
                                 <span
                                   key={amenity}
-                                  className="bg-white/[0.04] border border-white/10 text-zinc-300 text-[11px] font-medium px-3 py-1.5 rounded-full inline-flex items-center gap-1.5"
+                                  className="bg-zinc-100 dark:bg-white/[0.04] border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium px-3 py-1.5 rounded-full inline-flex items-center gap-1.5"
                                 >
                                   {getAmenityIcon(amenity)}
                                   {amenity}
@@ -1239,23 +1239,23 @@ function PartnerHotelContent() {
                             </div>
                           </div>
 
-                          <div className="pt-5 border-t border-white/10 space-y-4">
+                          <div className="pt-5 border-t border-zinc-200 dark:border-white/10 space-y-4">
                             <div className="flex items-end justify-between gap-3">
                               <div>
                                 <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
                                   Direct Partner Rate
                                 </p>
-                                <p className="text-2xl font-black text-white tracking-tight font-mono mt-0.5">
+                                <p className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight font-mono mt-0.5">
                                   {symbol}
                                   {convertedNightly.toLocaleString(undefined, {
                                     maximumFractionDigits: 0,
                                   })}
-                                  <span className="text-xs font-sans font-medium text-zinc-400 ml-1">
+                                  <span className="text-xs font-sans font-medium text-zinc-500 dark:text-zinc-400 ml-1">
                                     / night
                                   </span>
                                 </p>
                                 {checkIn && checkOut && !hasInvalidDateRange && (
-                                  <p className="text-[11px] font-mono text-emerald-400 mt-0.5">
+                                  <p className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
                                     {symbol}
                                     {stayEstimate.toLocaleString(undefined, {
                                       maximumFractionDigits: 0,
@@ -1276,7 +1276,7 @@ function PartnerHotelContent() {
                                   setSelectedRoom(room);
                                   setPaymentStep("FORM");
                                 }}
-                                className="bg-white text-zinc-950 hover:bg-emerald-400 px-6 py-3 rounded-full text-xs font-extrabold uppercase tracking-widest transition-all shadow-lg active:scale-95 cursor-pointer shrink-0"
+                                className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-emerald-500 dark:hover:bg-emerald-400 px-6 py-3 rounded-full text-xs font-extrabold uppercase tracking-widest transition-all shadow-lg active:scale-95 cursor-pointer shrink-0"
                               >
                                 Reserve
                               </button>
@@ -1286,9 +1286,9 @@ function PartnerHotelContent() {
                               <button
                                 type="button"
                                 onClick={() => openGallery(roomPhotos, room.name, 0)}
-                                className="w-full py-2.5 rounded-full border border-white/10 hover:border-white/20 hover:bg-white/5 text-xs font-semibold text-zinc-300 hover:text-white transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                                className="w-full py-2.5 rounded-full border border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/20 hover:bg-zinc-50 dark:hover:bg-white/5 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                               >
-                                <ImageIcon className="h-3.5 w-3.5 text-emerald-400" /> View Room Gallery
+                                <ImageIcon className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> View Room Gallery
                               </button>
                             )}
                           </div>
@@ -1303,15 +1303,15 @@ function PartnerHotelContent() {
             {/* ==========================================
                 GUEST REVIEWS & RATING BREAKDOWN
             ========================================== */}
-            <section className="border-t border-white/10 pt-12 space-y-8">
+            <section className="border-t border-zinc-200 dark:border-white/10 pt-12 space-y-8">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-2">
+                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400 mb-2">
                     Verified Feedback
                   </p>
-                  <h2 className="text-3xl font-black text-white tracking-tight flex items-center gap-3">
+                  <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight flex items-center gap-3">
                     Guest Reviews
-                    <span className="bg-white/5 border border-white/10 text-zinc-300 text-xs font-mono font-bold px-3 py-1 rounded-full">
+                    <span className="bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 text-xs font-mono font-bold px-3 py-1 rounded-full">
                       {reviews.length}
                     </span>
                   </h2>
@@ -1321,11 +1321,11 @@ function PartnerHotelContent() {
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
                 {/* Left Column: Rating Distribution + Review Composer */}
                 <div className="xl:col-span-4 space-y-6 xl:sticky xl:top-28">
-                  <div className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 space-y-4">
+                  <div className="rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-6 space-y-4 shadow-sm dark:shadow-none">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-4xl font-black text-white font-mono">{averageRating}</p>
-                        <p className="text-xs text-zinc-400 mt-1">
+                        <p className="text-4xl font-black text-zinc-900 dark:text-white font-mono">{averageRating}</p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                           Based on {reviews.length} verified{" "}
                           {reviews.length === 1 ? "stay" : "stays"}
                         </p>
@@ -1335,11 +1335,11 @@ function PartnerHotelContent() {
                       </div>
                     </div>
 
-                    <div className="space-y-2 pt-2 border-t border-white/10">
+                    <div className="space-y-2 pt-2 border-t border-zinc-200 dark:border-white/10">
                       {ratingBreakdown.map((row) => (
                         <div key={row.star} className="flex items-center gap-3 text-xs">
-                          <span className="w-6 font-mono text-zinc-400">{row.star}★</span>
-                          <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                          <span className="w-6 font-mono text-zinc-500 dark:text-zinc-400">{row.star}★</span>
+                          <div className="flex-1 h-1.5 rounded-full bg-zinc-200 dark:bg-white/10 overflow-hidden">
                             <div
                               className="h-full rounded-full bg-amber-400"
                               style={{ width: `${row.pct}%` }}
@@ -1351,23 +1351,23 @@ function PartnerHotelContent() {
                     </div>
                   </div>
 
-                  <div className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 md:p-7">
-                    <h3 className="text-lg font-bold text-white tracking-tight mb-1">
+                  <div className="rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-6 md:p-7 shadow-sm dark:shadow-none">
+                    <h3 className="text-lg font-bold text-zinc-900 dark:text-white tracking-tight mb-1">
                       Write a Review
                     </h3>
-                    <p className="text-zinc-400 text-xs mb-6">
+                    <p className="text-zinc-500 dark:text-zinc-400 text-xs mb-6">
                       Share your stay experience at {decodedHotelName}.
                     </p>
 
                     {!user ? (
-                      <div className="bg-black/50 p-5 rounded-2xl text-center border border-white/10">
-                        <p className="text-xs font-semibold text-zinc-400 mb-4">
+                      <div className="bg-zinc-50 dark:bg-black/50 p-5 rounded-2xl text-center border border-zinc-200 dark:border-white/10">
+                        <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400 mb-4">
                           Sign in to publish a verified review.
                         </p>
                         <button
                           type="button"
                           onClick={() => router.push("/")}
-                          className="w-full bg-white text-zinc-950 font-bold py-3 rounded-full text-xs uppercase tracking-widest cursor-pointer"
+                          className="w-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 font-bold py-3 rounded-full text-xs uppercase tracking-widest cursor-pointer"
                         >
                           Sign In
                         </button>
@@ -1390,7 +1390,7 @@ function PartnerHotelContent() {
                                   className={`h-7 w-7 ${
                                     star <= newRating
                                       ? "fill-amber-400 text-amber-400"
-                                      : "fill-zinc-900 text-zinc-700"
+                                      : "fill-zinc-100 dark:fill-zinc-900 text-zinc-300 dark:text-zinc-700"
                                   }`}
                                 />
                               </button>
@@ -1408,14 +1408,14 @@ function PartnerHotelContent() {
                             placeholder="How were the rooms, hospitality, and location?"
                             required
                             rows={4}
-                            className="w-full bg-black/50 border border-white/10 rounded-2xl p-4 outline-none text-sm text-white resize-none focus:border-emerald-500 transition-all placeholder:text-zinc-600"
+                            className="w-full bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-2xl p-4 outline-none text-sm text-zinc-900 dark:text-white resize-none focus:border-emerald-500 transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-600"
                           />
                         </div>
 
                         <button
                           type="submit"
                           disabled={isSubmittingReview || !newComment.trim()}
-                          className="w-full bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-extrabold text-xs uppercase tracking-widest py-3.5 rounded-full transition-all disabled:opacity-50 flex justify-center items-center cursor-pointer active:scale-95"
+                          className="w-full bg-emerald-500 dark:bg-emerald-400 hover:bg-emerald-600 dark:hover:bg-emerald-300 text-white dark:text-zinc-950 font-extrabold text-xs uppercase tracking-widest py-3.5 rounded-full transition-all disabled:opacity-50 flex justify-center items-center cursor-pointer active:scale-95"
                         >
                           {isSubmittingReview ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1431,12 +1431,12 @@ function PartnerHotelContent() {
                 {/* Right Column: Review Feed */}
                 <div className="xl:col-span-8">
                   {reviews.length === 0 ? (
-                    <div className="text-center py-20 rounded-[2rem] border border-dashed border-white/15 bg-[#090D14]">
-                      <Star className="h-10 w-10 text-zinc-600 mx-auto mb-3" />
-                      <h4 className="text-xl font-bold text-white tracking-tight mb-1">
+                    <div className="text-center py-20 rounded-[2rem] border border-dashed border-zinc-300 dark:border-white/15 bg-zinc-50 dark:bg-[#090D14]">
+                      <Star className="h-10 w-10 text-zinc-400 dark:text-zinc-600 mx-auto mb-3" />
+                      <h4 className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight mb-1">
                         No reviews yet
                       </h4>
-                      <p className="text-zinc-400 text-sm">
+                      <p className="text-zinc-500 dark:text-zinc-400 text-sm">
                         Be the first traveler to share feedback for {decodedHotelName}.
                       </p>
                     </div>
@@ -1451,15 +1451,15 @@ function PartnerHotelContent() {
                         return (
                           <div
                             key={review.id}
-                            className="rounded-[1.75rem] border border-white/10 bg-[#0A0E14] p-6 md:p-7 hover:border-white/20 transition-colors"
+                            className="rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-6 md:p-7 hover:border-zinc-300 dark:hover:border-white/20 transition-colors shadow-sm dark:shadow-none"
                           >
                             <div className="flex justify-between items-start gap-4 mb-4">
                               <div className="flex items-center gap-3.5">
-                                <div className="h-11 w-11 rounded-full bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-300 font-bold text-base">
+                                <div className="h-11 w-11 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-base">
                                   {review.userName.charAt(0).toUpperCase()}
                                 </div>
                                 <div>
-                                  <p className="font-bold text-white tracking-tight">
+                                  <p className="font-bold text-zinc-900 dark:text-white tracking-tight">
                                     {review.userName}
                                   </p>
                                   <p className="text-[11px] font-mono text-zinc-500">
@@ -1473,31 +1473,31 @@ function PartnerHotelContent() {
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-0.5 bg-black/50 px-3 py-1.5 rounded-full border border-white/10">
+                              <div className="flex items-center gap-0.5 bg-zinc-50 dark:bg-black/50 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-white/10">
                                 {[...Array(5)].map((_, i) => (
                                   <Star
                                     key={i}
                                     className={`h-3.5 w-3.5 ${
                                       i < review.rating
                                         ? "fill-amber-400 text-amber-400"
-                                        : "fill-transparent text-zinc-700"
+                                        : "fill-transparent text-zinc-300 dark:text-zinc-700"
                                     }`}
                                   />
                                 ))}
                               </div>
                             </div>
 
-                            <p className="text-zinc-300 leading-relaxed text-sm md:text-base md:pl-14">
+                            <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed text-sm md:text-base md:pl-14">
                               {review.comment}
                             </p>
 
-                            <div className="md:pl-14 mt-5 flex flex-wrap items-center gap-5 pt-4 border-t border-white/10">
+                            <div className="md:pl-14 mt-5 flex flex-wrap items-center gap-5 pt-4 border-t border-zinc-100 dark:border-white/10">
                               <div className="flex items-center gap-4">
                                 <button
                                   type="button"
                                   onClick={() => handleVote(review.id, "upvote")}
                                   className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                                    hasUpvoted ? "text-emerald-400" : "text-zinc-400 hover:text-white"
+                                    hasUpvoted ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
                                   }`}
                                 >
                                   <ThumbsUp className={`h-3.5 w-3.5 ${hasUpvoted ? "fill-current" : ""}`} />
@@ -1507,7 +1507,7 @@ function PartnerHotelContent() {
                                   type="button"
                                   onClick={() => handleVote(review.id, "downvote")}
                                   className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                                    hasDownvoted ? "text-rose-400" : "text-zinc-400 hover:text-white"
+                                    hasDownvoted ? "text-rose-600 dark:text-rose-400" : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
                                   }`}
                                 >
                                   <ThumbsDown className={`h-3.5 w-3.5 ${hasDownvoted ? "fill-current" : ""}`} />
@@ -1522,8 +1522,8 @@ function PartnerHotelContent() {
                                 }
                                 className={`flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                                   replyingTo === review.id
-                                    ? "text-emerald-400"
-                                    : "text-zinc-400 hover:text-white"
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
                                 }`}
                               >
                                 <MessageSquare className="h-3.5 w-3.5" /> Reply
@@ -1540,13 +1540,13 @@ function PartnerHotelContent() {
                                   value={replyText}
                                   onChange={(e) => setReplyText(e.target.value)}
                                   placeholder="Write a reply..."
-                                  className="flex-1 bg-black/60 border border-white/15 rounded-full px-4 py-2.5 text-sm outline-none focus:border-emerald-500 text-white placeholder:text-zinc-500"
+                                  className="flex-1 bg-zinc-50 dark:bg-black/60 border border-zinc-200 dark:border-white/15 rounded-full px-4 py-2.5 text-sm outline-none focus:border-emerald-500 text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                                   required
                                 />
                                 <button
                                   type="submit"
                                   disabled={isSubmittingReply}
-                                  className="bg-white text-zinc-950 hover:bg-emerald-400 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50 cursor-pointer"
+                                  className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-emerald-500 dark:hover:bg-emerald-400 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest transition-colors disabled:opacity-50 cursor-pointer"
                                 >
                                   {isSubmittingReply ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -1562,14 +1562,14 @@ function PartnerHotelContent() {
                                 {review.replies.map((reply) => (
                                   <div
                                     key={reply.id}
-                                    className="bg-black/45 p-4 rounded-2xl border border-white/10"
+                                    className="bg-zinc-50 dark:bg-black/45 p-4 rounded-2xl border border-zinc-200 dark:border-white/10"
                                   >
                                     <div className="flex items-center justify-between mb-1.5">
                                       <div className="flex items-center gap-2.5">
-                                        <div className="h-7 w-7 bg-white/10 rounded-full flex items-center justify-center text-white font-bold text-[10px]">
+                                        <div className="h-7 w-7 bg-zinc-200 dark:bg-white/10 rounded-full flex items-center justify-center text-zinc-900 dark:text-white font-bold text-[10px]">
                                           {reply.userName.charAt(0).toUpperCase()}
                                         </div>
-                                        <p className="font-bold text-xs text-white">
+                                        <p className="font-bold text-xs text-zinc-900 dark:text-white">
                                           {reply.userName}
                                         </p>
                                       </div>
@@ -1580,7 +1580,7 @@ function PartnerHotelContent() {
                                         })}
                                       </span>
                                     </div>
-                                    <p className="text-sm text-zinc-300 pl-9 leading-relaxed">
+                                    <p className="text-sm text-zinc-700 dark:text-zinc-300 pl-9 leading-relaxed">
                                       {reply.text}
                                     </p>
                                   </div>
@@ -1696,25 +1696,25 @@ function PartnerHotelContent() {
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
-              className="bg-[#0A0E14] rounded-[2rem] p-7 md:p-9 w-full max-w-[520px] shadow-2xl relative border border-white/15 max-h-[92vh] overflow-y-auto custom-scrollbar"
+              className="bg-white dark:bg-[#0A0E14] rounded-[2rem] p-7 md:p-9 w-full max-w-[520px] shadow-2xl relative border border-zinc-200 dark:border-white/15 max-h-[92vh] overflow-y-auto custom-scrollbar"
             >
               {bookingSuccess ? (
                 <div className="text-center py-10">
-                  <div className="h-16 w-16 bg-emerald-500/15 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-5 border border-emerald-500/30">
+                  <div className="h-16 w-16 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-5 border border-emerald-200 dark:border-emerald-500/30">
                     <CheckCircle2 className="h-8 w-8" />
                   </div>
-                  <h2 className="text-2xl font-black text-white tracking-tight mb-2">
+                  <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight mb-2">
                     Reservation Confirmed
                   </h2>
-                  <p className="text-zinc-400 text-sm">
+                  <p className="text-zinc-500 dark:text-zinc-400 text-sm">
                     Payment verified. Syncing your check-in card to your trip itinerary...
                   </p>
                 </div>
               ) : paymentStep === "PROCESSING" ? (
                 <div className="text-center py-10">
-                  <Loader2 className="h-10 w-10 text-emerald-400 animate-spin mx-auto mb-5" />
-                  <h2 className="text-xl font-black text-white mb-2">Finalizing Booking...</h2>
-                  <p className="text-zinc-400 text-sm">
+                  <Loader2 className="h-10 w-10 text-emerald-500 dark:text-emerald-400 animate-spin mx-auto mb-5" />
+                  <h2 className="text-xl font-black text-zinc-900 dark:text-white mb-2">Finalizing Booking...</h2>
+                  <p className="text-zinc-500 dark:text-zinc-400 text-sm">
                     Locking your room dates and updating your itinerary timeline.
                   </p>
                 </div>
@@ -1723,33 +1723,33 @@ function PartnerHotelContent() {
                   <button
                     type="button"
                     onClick={() => setSelectedRoom(null)}
-                    className="absolute top-6 right-6 text-zinc-400 hover:text-white hover:bg-white/10 p-2 rounded-full transition-colors cursor-pointer"
+                    className="absolute top-6 right-6 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/10 p-2 rounded-full transition-colors cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
 
-                  <h2 className="text-2xl font-black text-white tracking-tight">
+                  <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">
                     Reserve Room
                   </h2>
-                  <p className="text-[11px] font-bold text-emerald-400 uppercase tracking-widest mt-1 mb-6 flex items-center gap-1.5">
+                  <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mt-1 mb-6 flex items-center gap-1.5">
                     <Shield className="h-3.5 w-3.5" /> Secured by Razorpay · 0% Commission
                   </p>
 
                   {isRoomCurrentlyOccupied && (
-                    <div className="bg-rose-500/10 border border-rose-500/25 text-rose-400 text-xs font-semibold px-4 py-3 rounded-xl mb-5 flex items-center gap-2">
+                    <div className="bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-400 text-xs font-semibold px-4 py-3 rounded-xl mb-5 flex items-center gap-2">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       This room is already booked for those exact times.
                     </div>
                   )}
 
                   {hasInvalidDateRange && (
-                    <div className="bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-semibold px-4 py-3 rounded-xl mb-5 flex items-center gap-2">
+                    <div className="bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-semibold px-4 py-3 rounded-xl mb-5 flex items-center gap-2">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       Check-out date &amp; time must be after check-in.
                     </div>
                   )}
 
-                  <div className="bg-black/45 p-4 rounded-2xl border border-white/10 mb-6 flex items-center gap-4">
+                  <div className="bg-zinc-50 dark:bg-black/45 p-4 rounded-2xl border border-zinc-200 dark:border-white/10 mb-6 flex items-center gap-4">
                     <img
                       src={selectedRoom.imageUrls?.[0] || selectedRoom.imageUrl || FALLBACK_ROOM_IMAGE}
                       alt={selectedRoom.name}
@@ -1760,8 +1760,8 @@ function PartnerHotelContent() {
                       className="h-16 w-16 rounded-xl object-cover shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="font-bold text-white truncate">{selectedRoom.name}</p>
-                      <p className="text-xs font-mono text-emerald-400 mt-1">
+                      <p className="font-bold text-zinc-900 dark:text-white truncate">{selectedRoom.name}</p>
+                      <p className="text-xs font-mono text-emerald-600 dark:text-emerald-400 mt-1">
                         {symbol}
                         {convert(selectedRoom.price).toLocaleString(undefined, {
                           maximumFractionDigits: 0,
@@ -1781,7 +1781,7 @@ function PartnerHotelContent() {
                           type="date"
                           value={checkIn}
                           onChange={(e) => setCheckIn(e.target.value)}
-                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          className="w-full bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-zinc-900 dark:text-white focus:border-emerald-500 dark:[color-scheme:dark]"
                           required
                         />
                       </div>
@@ -1793,7 +1793,7 @@ function PartnerHotelContent() {
                           type="time"
                           value={arrivalTime}
                           onChange={(e) => setArrivalTime(e.target.value)}
-                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          className="w-full bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-zinc-900 dark:text-white focus:border-emerald-500 dark:[color-scheme:dark]"
                           required
                         />
                       </div>
@@ -1808,7 +1808,7 @@ function PartnerHotelContent() {
                           type="date"
                           value={checkOut}
                           onChange={(e) => setCheckOut(e.target.value)}
-                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          className="w-full bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-zinc-900 dark:text-white focus:border-emerald-500 dark:[color-scheme:dark]"
                           required
                         />
                       </div>
@@ -1820,7 +1820,7 @@ function PartnerHotelContent() {
                           type="time"
                           value={departureTime}
                           onChange={(e) => setDepartureTime(e.target.value)}
-                          className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 [color-scheme:dark]"
+                          className="w-full bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-zinc-900 dark:text-white focus:border-emerald-500 dark:[color-scheme:dark]"
                           required
                         />
                       </div>
@@ -1834,12 +1834,12 @@ function PartnerHotelContent() {
                         <select
                           value={guests}
                           onChange={(e) => setGuests(e.target.value)}
-                          className="w-full bg-black/50 border border-white/10 rounded-xl pl-3.5 pr-8 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 appearance-none"
+                          className="w-full bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl pl-3.5 pr-8 py-2.5 outline-none text-sm font-semibold text-zinc-900 dark:text-white focus:border-emerald-500 appearance-none"
                         >
-                          <option value="1" className="bg-zinc-950">1 Guest</option>
-                          <option value="2" className="bg-zinc-950">2 Guests</option>
-                          <option value="3" className="bg-zinc-950">3 Guests</option>
-                          <option value="4" className="bg-zinc-950">4 Guests</option>
+                          <option value="1" className="bg-white dark:bg-zinc-950">1 Guest</option>
+                          <option value="2" className="bg-white dark:bg-zinc-950">2 Guests</option>
+                          <option value="3" className="bg-white dark:bg-zinc-950">3 Guests</option>
+                          <option value="4" className="bg-white dark:bg-zinc-950">4 Guests</option>
                         </select>
                         <ChevronDown className="absolute right-3 bottom-3 h-4 w-4 text-zinc-400 pointer-events-none" />
                       </div>
@@ -1850,24 +1850,24 @@ function PartnerHotelContent() {
                         <select
                           value={selectedTripId}
                           onChange={(e) => setSelectedTripId(e.target.value)}
-                          className="w-full bg-emerald-500/10 border border-emerald-500/25 rounded-xl pl-3.5 pr-8 py-2.5 outline-none text-sm font-semibold text-white focus:border-emerald-500 appearance-none"
+                          className="w-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 rounded-xl pl-3.5 pr-8 py-2.5 outline-none text-sm font-semibold text-zinc-900 dark:text-white focus:border-emerald-500 appearance-none"
                         >
                           {trips.length === 0 ? (
-                            <option value="" className="bg-zinc-950">No Active Trips</option>
+                            <option value="" className="bg-white dark:bg-zinc-950">No Active Trips</option>
                           ) : (
                             trips.map((t) => (
-                              <option key={t.id} value={t.id} className="bg-zinc-950">
+                              <option key={t.id} value={t.id} className="bg-white dark:bg-zinc-950">
                                 {t.title}
                               </option>
                             ))
                           )}
                         </select>
-                        <ChevronDown className="absolute right-3 bottom-3 h-4 w-4 text-emerald-400 pointer-events-none" />
+                        <ChevronDown className="absolute right-3 bottom-3 h-4 w-4 text-emerald-600 dark:text-emerald-400 pointer-events-none" />
                       </div>
                     </div>
 
-                    <div className="bg-black/60 rounded-2xl p-4 border border-white/10 space-y-2 text-xs">
-                      <div className="flex justify-between text-zinc-400">
+                    <div className="bg-zinc-50 dark:bg-black/60 rounded-2xl p-4 border border-zinc-200 dark:border-white/10 space-y-2 text-xs">
+                      <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
                         <span>
                           {symbol}
                           {convert(selectedRoom.price).toLocaleString(undefined, {
@@ -1875,22 +1875,22 @@ function PartnerHotelContent() {
                           })}{" "}
                           × {nights} night{nights > 1 ? "s" : ""}
                         </span>
-                        <span className="font-mono text-white">
+                        <span className="font-mono text-zinc-900 dark:text-white">
                           {symbol}
                           {(convert(selectedRoom.price) * nights).toLocaleString(undefined, {
                             maximumFractionDigits: 0,
                           })}
                         </span>
                       </div>
-                      <div className="flex justify-between text-zinc-400">
+                      <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
                         <span>AERO Partner Platform Fee</span>
-                        <span className="font-mono text-emerald-400">Free (0%)</span>
+                        <span className="font-mono text-emerald-600 dark:text-emerald-400">Free (0%)</span>
                       </div>
-                      <div className="flex justify-between items-center pt-2 border-t border-white/10">
-                        <span className="font-bold uppercase tracking-wider text-white">
+                      <div className="flex justify-between items-center pt-2 border-t border-zinc-200 dark:border-white/10">
+                        <span className="font-bold uppercase tracking-wider text-zinc-900 dark:text-white">
                           Total Payable
                         </span>
-                        <span className="text-2xl font-black text-white font-mono">
+                        <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">
                           {symbol}
                           {(convert(selectedRoom.price) * nights).toLocaleString(undefined, {
                             maximumFractionDigits: 0,
@@ -1909,8 +1909,8 @@ function PartnerHotelContent() {
                       }
                       className={`w-full py-4 rounded-full font-extrabold text-xs uppercase tracking-widest transition-all flex justify-center items-center gap-2 cursor-pointer ${
                         isRoomCurrentlyOccupied || hasInvalidDateRange
-                          ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
-                          : "bg-emerald-400 text-zinc-950 hover:bg-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.25)] disabled:opacity-50"
+                          ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 cursor-not-allowed"
+                          : "bg-emerald-500 dark:bg-emerald-400 text-white dark:text-zinc-950 hover:bg-emerald-600 dark:hover:bg-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.25)] disabled:opacity-50"
                       }`}
                     >
                       {isBookingLoading || isCheckingAvailability ? (
@@ -1947,19 +1947,19 @@ function PartnerHotelContent() {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="relative w-full max-w-md bg-[#080B10] h-full border-l border-white/10 flex flex-col shadow-2xl"
+              className="relative w-full max-w-md bg-white dark:bg-[#080B10] h-full border-l border-zinc-200 dark:border-white/10 flex flex-col shadow-2xl"
             >
-              <div className="h-20 border-b border-white/10 flex items-center justify-between px-6 bg-[#0A0E14] shrink-0">
+              <div className="h-20 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between px-6 bg-zinc-50 dark:bg-[#0A0E14] shrink-0">
                 <div className="flex items-center gap-3.5">
-                  <div className="h-11 w-11 bg-emerald-500/15 text-emerald-400 rounded-2xl flex items-center justify-center border border-emerald-500/25">
+                  <div className="h-11 w-11 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center border border-emerald-200 dark:border-emerald-500/25">
                     <Building2 className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-white text-base tracking-tight truncate max-w-[210px]">
+                    <h3 className="font-bold text-zinc-900 dark:text-white text-base tracking-tight truncate max-w-[210px]">
                       {decodedHotelName}
                     </h3>
-                    <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mt-0.5 flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mt-0.5 flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
                       Direct Host Concierge
                     </p>
                   </div>
@@ -1967,7 +1967,7 @@ function PartnerHotelContent() {
                 <button
                   type="button"
                   onClick={() => setIsChatOpen(false)}
-                  className="h-9 w-9 bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white rounded-full flex items-center justify-center transition-colors border border-white/10 cursor-pointer"
+                  className="h-9 w-9 bg-white dark:bg-white/5 hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full flex items-center justify-center transition-colors border border-zinc-200 dark:border-white/10 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1976,11 +1976,11 @@ function PartnerHotelContent() {
               <div className="flex-1 overflow-y-auto p-6 custom-scrollbar flex flex-col gap-3.5">
                 {chatMessages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-zinc-500 text-center px-6">
-                    <div className="h-14 w-14 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center mb-4">
+                    <div className="h-14 w-14 bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl flex items-center justify-center mb-4">
                       <MessageSquare className="h-6 w-6 text-zinc-400" />
                     </div>
-                    <p className="text-sm font-bold text-white mb-1">Start a conversation</p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-sm font-bold text-zinc-900 dark:text-white mb-1">Start a conversation</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
                       Ask the property about early check-in, parking, or group amenities.
                     </p>
                   </div>
@@ -1992,15 +1992,15 @@ function PartnerHotelContent() {
                         <div
                           className={`px-4 py-3 rounded-2xl max-w-[85%] ${
                             isMe
-                              ? "bg-emerald-400 text-zinc-950 rounded-br-sm"
-                              : "bg-white/10 text-white rounded-bl-sm border border-white/10"
+                              ? "bg-emerald-500 dark:bg-emerald-400 text-white dark:text-zinc-950 rounded-br-sm"
+                              : "bg-zinc-100 dark:bg-white/10 text-zinc-900 dark:text-white rounded-bl-sm border border-zinc-200 dark:border-white/10"
                           }`}
                         >
                           <p className="text-sm font-medium leading-relaxed">{msg.text}</p>
                           {msg.timestamp && (
                             <p
                               className={`text-[10px] font-mono mt-1.5 text-right ${
-                                isMe ? "text-zinc-900/70" : "text-zinc-400"
+                                isMe ? "text-white/80 dark:text-zinc-900/70" : "text-zinc-500 dark:text-zinc-400"
                               }`}
                             >
                               {new Date(msg.timestamp.toDate()).toLocaleTimeString([], {
@@ -2018,18 +2018,18 @@ function PartnerHotelContent() {
 
               <form
                 onSubmit={handleSendHotelMessage}
-                className="p-4 border-t border-white/10 bg-[#0A0E14] flex gap-2.5 shrink-0"
+                className="p-4 border-t border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#0A0E14] flex gap-2.5 shrink-0"
               >
                 <input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Message property host..."
-                  className="flex-1 bg-black/60 border border-white/15 rounded-full px-5 py-3 text-sm text-white outline-none focus:border-emerald-500 placeholder:text-zinc-500"
+                  className="flex-1 bg-white dark:bg-black/60 border border-zinc-200 dark:border-white/15 rounded-full px-5 py-3 text-sm text-zinc-900 dark:text-white outline-none focus:border-emerald-500 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                 />
                 <button
                   type="submit"
                   disabled={!chatInput.trim()}
-                  className="h-11 w-11 bg-emerald-400 hover:bg-emerald-300 text-zinc-950 rounded-full flex items-center justify-center transition-all shrink-0 disabled:opacity-40 cursor-pointer"
+                  className="h-11 w-11 bg-emerald-500 dark:bg-emerald-400 hover:bg-emerald-600 dark:hover:bg-emerald-300 text-white dark:text-zinc-950 rounded-full flex items-center justify-center transition-all shrink-0 disabled:opacity-40 cursor-pointer"
                 >
                   <Send className="h-4 w-4" />
                 </button>
@@ -2046,8 +2046,8 @@ export default function PartnerHotelPage() {
   return (
     <Suspense
       fallback={
-        <div className="h-screen flex items-center justify-center bg-[#05070A]">
-          <Loader2 className="h-10 w-10 animate-spin text-emerald-400" />
+        <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-[#05070A]">
+          <Loader2 className="h-10 w-10 animate-spin text-emerald-500 dark:text-emerald-400" />
         </div>
       }
     >

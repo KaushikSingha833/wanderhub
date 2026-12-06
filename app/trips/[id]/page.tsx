@@ -294,16 +294,16 @@ export default function TripDetails() {
 
   const getIcon = (type: string) => {
     switch(type) {
-      case 'flight': return <Plane className="h-5 w-5 text-zinc-400 group-hover:text-emerald-400 transition-colors" />;
-      case 'hotel': return <Hotel className="h-5 w-5 text-zinc-400 group-hover:text-emerald-400 transition-colors" />;
-      case 'food': return <Utensils className="h-5 w-5 text-zinc-400 group-hover:text-emerald-400 transition-colors" />;
-      default: return <MapIcon className="h-5 w-5 text-zinc-400 group-hover:text-emerald-400 transition-colors" />;
+      case 'flight': return <Plane className="h-5 w-5 text-zinc-600 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />;
+      case 'hotel': return <Hotel className="h-5 w-5 text-zinc-600 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />;
+      case 'food': return <Utensils className="h-5 w-5 text-zinc-600 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />;
+      default: return <MapIcon className="h-5 w-5 text-zinc-600 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />;
     }
   };
 
   if (isAuthLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-black">
+      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-black">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
       </div>
     );
@@ -311,7 +311,7 @@ export default function TripDetails() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-black transition-colors">
+      <div className="min-h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-black transition-colors">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
       </div>
     );
@@ -319,10 +319,10 @@ export default function TripDetails() {
 
   if (!trip) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-black transition-colors">
+      <div className="min-h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-black transition-colors">
         <div className="text-center">
-          <MapIcon className="h-16 w-16 mx-auto text-zinc-700 mb-4"/>
-          <h2 className="text-2xl font-bold text-zinc-300 tracking-tight">Trip not found</h2>
+          <MapIcon className="h-16 w-16 mx-auto text-zinc-400 dark:text-zinc-700 mb-4"/>
+          <h2 className="text-2xl font-bold text-zinc-900 dark:text-zinc-300 tracking-tight">Trip not found</h2>
           <button onClick={() => router.push('/')} className="mt-4 text-emerald-500 font-bold hover:underline">Return Home</button>
         </div>
       </div>
@@ -341,7 +341,7 @@ export default function TripDetails() {
   });
 
   return (
-    <div className="min-h-screen bg-black font-sans text-zinc-100 pb-24 selection:bg-emerald-500/30 transition-colors duration-300">
+    <div className="min-h-screen bg-[#FDFDFD] dark:bg-black font-sans text-zinc-900 dark:text-zinc-100 pb-24 selection:bg-emerald-500/30 transition-colors duration-300">
       
       <div className="relative h-[40vh] md:h-[50vh] w-full bg-black overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -380,19 +380,19 @@ export default function TripDetails() {
         
         <div className="xl:col-span-2">
           
-          <div className="flex gap-8 mb-8 border-b border-white/5 w-full overflow-x-auto custom-scrollbar pb-1">
+          <div className="flex gap-8 mb-8 border-b border-zinc-200 dark:border-white/5 w-full overflow-x-auto custom-scrollbar pb-1">
             <button 
               onClick={() => setActiveTab("itinerary")} 
-              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "itinerary" ? "border-emerald-500 text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "itinerary" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
             >
               <Calendar className="h-4 w-4 mr-2" /> Itinerary
             </button>
             <button 
               onClick={() => setActiveTab("voting")} 
-              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "voting" ? "border-emerald-500 text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "voting" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
             >
               <Flame className="h-4 w-4 mr-2" /> Voting Room
-              {unvotedPolls.length > 0 && <span className="ml-2 bg-emerald-500 text-zinc-950 text-[10px] shadow-[0_0_10px_rgba(16,185,129,0.3)] font-black px-2 py-0.5 rounded-full">{unvotedPolls.length}</span>}
+              {unvotedPolls.length > 0 && <span className="ml-2 bg-emerald-500 text-white dark:text-zinc-950 text-[10px] shadow-[0_0_10px_rgba(16,185,129,0.3)] font-black px-2 py-0.5 rounded-full">{unvotedPolls.length}</span>}
             </button>
           </div>
 
@@ -400,36 +400,36 @@ export default function TripDetails() {
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between mb-8 transition-colors">
                 <div>
-                  <h2 className="text-3xl font-black text-white tracking-tight">Timeline</h2>
-                  <p className="text-zinc-400 text-sm font-medium mt-1">Your detailed day-by-day plan.</p>
+                  <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight">Timeline</h2>
+                  <p className="text-zinc-500 dark:text-zinc-400 text-sm font-medium mt-1">Your detailed day-by-day plan.</p>
                 </div>
-                <button onClick={openAddModal} className="flex items-center bg-white text-zinc-950 px-6 py-3 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(255,255,255,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.3)] hover:bg-emerald-400 active:scale-95">
+                <button onClick={openAddModal} className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-6 py-3 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all shadow-lg dark:shadow-[0_0_15px_rgba(255,255,255,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.3)] hover:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-95">
                   <Plus className="h-4 w-4 mr-2" /> Add Event
                 </button>
               </div>
 
               {activities.length === 0 ? (
-                <SpotlightCard className="bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-white/5 shadow-2xl p-12 text-center flex flex-col items-center justify-center min-h-[300px] transition-colors group">
-                  <div className="h-20 w-20 bg-white/5 rounded-full flex items-center justify-center border border-white/10 mb-6 shadow-xl shadow-white/5">
-                    <MapIcon className="h-10 w-10 text-zinc-500 group-hover:text-white transition-colors" />
+                <SpotlightCard className="bg-white dark:bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-zinc-200 dark:border-white/5 shadow-xl dark:shadow-2xl p-12 text-center flex flex-col items-center justify-center min-h-[300px] transition-colors group">
+                  <div className="h-20 w-20 bg-zinc-100 dark:bg-white/5 rounded-full flex items-center justify-center border border-zinc-200 dark:border-white/10 mb-6 shadow-sm dark:shadow-xl dark:shadow-white/5">
+                    <MapIcon className="h-10 w-10 text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors" />
                   </div>
-                  <h2 className="text-2xl font-black text-white mb-2 tracking-tight">Blank Canvas</h2>
-                  <p className="text-zinc-400 font-medium max-w-sm mx-auto text-sm">Your itinerary is currently empty. Start adding flights, hotels, or dinner reservations.</p>
+                  <h2 className="text-2xl font-black text-zinc-900 dark:text-white mb-2 tracking-tight">Blank Canvas</h2>
+                  <p className="text-zinc-500 dark:text-zinc-400 font-medium max-w-sm mx-auto text-sm">Your itinerary is currently empty. Start adding flights, hotels, or dinner reservations.</p>
                 </SpotlightCard>
               ) : (
                 <div className="relative transition-colors">
-                  <div className="absolute left-6 md:left-8 top-8 bottom-8 w-[2px] bg-gradient-to-b from-emerald-500/50 via-zinc-800 to-transparent"></div>
+                  <div className="absolute left-6 md:left-8 top-8 bottom-8 w-[2px] bg-gradient-to-b from-emerald-500/50 via-zinc-200 dark:via-zinc-800 to-transparent"></div>
                   
                   <div className="space-y-8">
                     {activities.map((act) => (
                       <div key={act.id} className="relative flex items-start gap-6 group">
-                        <div className="relative z-10 flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-full border border-white/10 bg-zinc-950 shadow-[0_0_15px_rgba(0,0,0,0.5)] group-hover:border-emerald-500/50 group-hover:shadow-[0_0_20px_rgba(16,185,129,0.2)] group-hover:scale-110 transition-all duration-300 shrink-0">
+                        <div className="relative z-10 flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950 shadow-md dark:shadow-[0_0_15px_rgba(0,0,0,0.5)] group-hover:border-emerald-500/50 group-hover:shadow-[0_0_20px_rgba(16,185,129,0.2)] group-hover:scale-110 transition-all duration-300 shrink-0">
                           {getIcon(act.type)}
                         </div>
-                        <SpotlightCard className="flex-1 relative bg-zinc-950/80 backdrop-blur-2xl p-6 md:p-8 rounded-[2rem] border border-white/5 shadow-2xl transition-all duration-300 group-hover:-translate-y-1 group-hover:border-white/10">
+                        <SpotlightCard className="flex-1 relative bg-white dark:bg-zinc-950/80 backdrop-blur-2xl p-6 md:p-8 rounded-[2rem] border border-zinc-200 dark:border-white/5 shadow-lg dark:shadow-2xl transition-all duration-300 group-hover:-translate-y-1 group-hover:border-zinc-300 dark:group-hover:border-white/10">
                           
-                          <div className="absolute top-6 right-6 flex opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity bg-zinc-900 rounded-full border border-white/5 p-1 shadow-xl">
-                            <button onClick={() => openEditModal(act)} className="p-2 text-zinc-500 hover:text-white transition-colors" title="Edit Activity">
+                          <div className="absolute top-6 right-6 flex opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity bg-zinc-100 dark:bg-zinc-900 rounded-full border border-zinc-200 dark:border-white/5 p-1 shadow-lg dark:shadow-xl">
+                            <button onClick={() => openEditModal(act)} className="p-2 text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors" title="Edit Activity">
                               <Edit2 className="h-4 w-4" />
                             </button>
                             <button onClick={() => handleDeleteActivity(act.id)} className="p-2 text-zinc-500 hover:text-rose-500 transition-colors" title="Delete Activity">
@@ -439,25 +439,25 @@ export default function TripDetails() {
 
                           <div className="flex flex-wrap justify-between items-start gap-4 mb-4 pr-16">
                             <div className="flex items-center gap-3">
-                              <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-400 border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 rounded-full">{act.type}</span>
-                              <span className="text-[10px] font-bold text-zinc-400 flex items-center uppercase tracking-widest"><Calendar className="h-3 w-3 mr-1.5" /> {act.date}</span>
+                              <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 rounded-full">{act.type}</span>
+                              <span className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 flex items-center uppercase tracking-widest"><Calendar className="h-3 w-3 mr-1.5" /> {act.date}</span>
                             </div>
-                            <div className="flex items-center text-white font-black text-lg md:text-xl tracking-tight">
+                            <div className="flex items-center text-zinc-900 dark:text-white font-black text-lg md:text-xl tracking-tight">
                               {act.time}
                             </div>
                           </div>
                           
-                          <h3 className="font-black text-2xl text-white mb-4 tracking-tight">{act.title}</h3>
+                          <h3 className="font-black text-2xl text-zinc-900 dark:text-white mb-4 tracking-tight">{act.title}</h3>
                           
                           {(act.location || act.trackingNumber || act.notes) && (
-                            <div className="bg-white/5 backdrop-blur-md rounded-2xl p-5 space-y-3 border border-white/5 shadow-inner">
+                            <div className="bg-zinc-50 dark:bg-white/5 backdrop-blur-md rounded-2xl p-5 space-y-3 border border-zinc-200 dark:border-white/5 shadow-inner">
                               {act.trackingNumber && (
-                                <div className="flex items-center text-sm font-bold text-zinc-300">
+                                <div className="flex items-center text-sm font-bold text-zinc-700 dark:text-zinc-300">
                                   <Hash className="h-4 w-4 mr-2 text-emerald-500 shrink-0" /> {act.trackingNumber}
                                 </div>
                               )}
                               {act.location && (
-                                <div className="flex items-start text-sm font-medium text-zinc-400">
+                                <div className="flex items-start text-sm font-medium text-zinc-600 dark:text-zinc-400">
                                   <MapPin className="h-4 w-4 mr-2 text-emerald-500 shrink-0 mt-0.5" /> {act.location}
                                 </div>
                               )}
@@ -514,13 +514,13 @@ export default function TripDetails() {
                               if (info.offset.x > 100) handleVote(poll.id, "yes");
                               else if (info.offset.x < -100) handleVote(poll.id, "no");
                             }}
-                            className={`absolute inset-0 bg-zinc-950 rounded-[2rem] sm:rounded-[2.5rem] shadow-[0_0_30px_rgba(0,0,0,0.5)] border border-white/10 overflow-hidden flex flex-col cursor-grab active:cursor-grabbing ${isFront ? 'z-50' : 'z-40 pointer-events-none'}`}
+                            className={`absolute inset-0 bg-white dark:bg-zinc-950 rounded-[2rem] sm:rounded-[2.5rem] shadow-2xl dark:shadow-[0_0_30px_rgba(0,0,0,0.5)] border border-zinc-200 dark:border-white/10 overflow-hidden flex flex-col cursor-grab active:cursor-grabbing ${isFront ? 'z-50' : 'z-40 pointer-events-none'}`}
                             style={{ originY: 1 }}
                           >
-                            <div className="relative h-1/2 sm:h-3/5 w-full bg-zinc-900 shrink-0">
+                            <div className="relative h-1/2 sm:h-3/5 w-full bg-zinc-200 dark:bg-zinc-900 shrink-0">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img src={poll.imageUrl} alt={poll.name} className="w-full h-full object-cover pointer-events-none opacity-80" />
-                              <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/20 to-transparent"></div>
+                              <div className="absolute inset-0 bg-gradient-to-t from-white via-white/10 dark:from-zinc-950 dark:via-zinc-950/20 to-transparent"></div>
                               
                               <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-bold text-white flex items-center shadow-lg border border-white/10">
                                 <Star className="h-3.5 w-3.5 mr-1 fill-white text-white" /> {poll.rating}
@@ -528,17 +528,17 @@ export default function TripDetails() {
                             </div>
                             
                             <div className="p-5 sm:p-8 flex flex-col flex-1 pointer-events-none select-none">
-                              <h3 className="text-2xl font-black text-white line-clamp-2 sm:line-clamp-1 mb-2 tracking-tight leading-tight">{poll.name}</h3>
-                              <p className="text-xs sm:text-sm font-medium text-zinc-400 flex items-center truncate mb-auto"><MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-1.5 shrink-0 text-zinc-500" /> {poll.location}</p>
+                              <h3 className="text-2xl font-black text-zinc-900 dark:text-white line-clamp-2 sm:line-clamp-1 mb-2 tracking-tight leading-tight">{poll.name}</h3>
+                              <p className="text-xs sm:text-sm font-medium text-zinc-600 dark:text-zinc-400 flex items-center truncate mb-auto"><MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 mr-1.5 shrink-0 text-zinc-500" /> {poll.location}</p>
                               
-                              <div className="flex items-end justify-between mt-4 border-t border-white/5 pt-4">
+                              <div className="flex items-end justify-between mt-4 border-t border-zinc-200 dark:border-white/5 pt-4">
                                 <div>
                                   <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-0.5">Price</p>
-                                  <p className="text-xl sm:text-2xl font-black text-white">₹{poll.pricePerNight}<span className="text-xs sm:text-sm font-medium text-zinc-500">/nt</span></p>
+                                  <p className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white">₹{poll.pricePerNight}<span className="text-xs sm:text-sm font-medium text-zinc-500">/nt</span></p>
                                 </div>
                                 <div className="text-right">
                                   <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-0.5">Suggested by</p>
-                                  <p className="text-xs sm:text-sm font-bold text-white">{poll.suggestedByName.split(' ')[0]}</p>
+                                  <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white">{poll.suggestedByName.split(' ')[0]}</p>
                                 </div>
                               </div>
                             </div>
@@ -551,13 +551,13 @@ export default function TripDetails() {
                   <div className="flex items-center justify-center gap-6 mt-10 z-50">
                     <button 
                       onClick={() => handleVote(unvotedPolls[0].id, "no")}
-                      className="h-16 w-16 bg-zinc-950 rounded-full flex items-center justify-center text-rose-500 shadow-xl border border-rose-500/20 hover:scale-110 hover:bg-rose-500/10 hover:shadow-[0_0_20px_rgba(244,63,94,0.3)] transition-all active:scale-95"
+                      className="h-16 w-16 bg-white dark:bg-zinc-950 rounded-full flex items-center justify-center text-rose-500 shadow-xl border border-rose-500/20 hover:scale-110 hover:bg-rose-500/10 hover:shadow-[0_0_20px_rgba(244,63,94,0.3)] transition-all active:scale-95"
                     >
                       <XIcon className="h-8 w-8" strokeWidth={2.5} />
                     </button>
                     <button 
                       onClick={() => handleVote(unvotedPolls[0].id, "yes")}
-                      className="h-16 w-16 bg-zinc-950 rounded-full flex items-center justify-center text-emerald-500 shadow-xl border border-emerald-500/20 hover:scale-110 hover:bg-emerald-500/10 hover:shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-all active:scale-95"
+                      className="h-16 w-16 bg-white dark:bg-zinc-950 rounded-full flex items-center justify-center text-emerald-500 shadow-xl border border-emerald-500/20 hover:scale-110 hover:bg-emerald-500/10 hover:shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-all active:scale-95"
                     >
                       <Heart className="h-8 w-8 fill-emerald-500" strokeWidth={2.5} />
                     </button>
@@ -565,19 +565,19 @@ export default function TripDetails() {
                 </div>
               ) : (
                 
-                <SpotlightCard className="flex-1 bg-zinc-950/80 backdrop-blur-2xl rounded-[2rem] sm:rounded-[2.5rem] border border-white/5 shadow-2xl p-6 sm:p-10 animate-in zoom-in-95 duration-500 group">
+                <SpotlightCard className="flex-1 bg-white dark:bg-zinc-950/80 backdrop-blur-2xl rounded-[2rem] sm:rounded-[2.5rem] border border-zinc-200 dark:border-white/5 shadow-xl dark:shadow-2xl p-6 sm:p-10 animate-in zoom-in-95 duration-500 group">
                   <div className="text-center mb-10">
-                    <div className="h-20 w-20 bg-white/5 rounded-full flex items-center justify-center border border-white/10 mx-auto mb-6 shadow-xl shadow-white/5">
-                      <Trophy className="h-10 w-10 text-emerald-400" />
+                    <div className="h-20 w-20 bg-emerald-50 dark:bg-white/5 rounded-full flex items-center justify-center border border-emerald-200 dark:border-white/10 mx-auto mb-6 shadow-sm dark:shadow-xl dark:shadow-white/5">
+                      <Trophy className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
                     </div>
-                    <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-2">Group Consensus</h3>
-                    <p className="text-sm text-zinc-400 font-medium">You've voted on all suggestions. Here are the standings.</p>
+                    <h3 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white tracking-tight mb-2">Group Consensus</h3>
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400 font-medium">You've voted on all suggestions. Here are the standings.</p>
                   </div>
 
                   {leaderboard.length === 0 ? (
-                     <div className="text-center p-8 border border-dashed border-white/10 rounded-[2rem] bg-black">
+                     <div className="text-center p-8 border border-dashed border-zinc-300 dark:border-white/10 rounded-[2rem] bg-zinc-50 dark:bg-black">
                        <p className="text-sm sm:text-base text-zinc-500 font-medium">No hotels have been suggested yet.</p>
-                       <button onClick={() => router.push('/hotels')} className="mt-4 px-6 py-3 bg-white text-zinc-950 rounded-full text-xs font-bold uppercase tracking-widest hover:opacity-90 transition-opacity active:scale-95">Go to Hotel Search</button>
+                       <button onClick={() => router.push('/hotels')} className="mt-4 px-6 py-3 bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 rounded-full text-xs font-bold uppercase tracking-widest hover:opacity-90 transition-opacity active:scale-95">Go to Hotel Search</button>
                      </div>
                   ) : (
                     <div className="space-y-4">
@@ -587,43 +587,43 @@ export default function TripDetails() {
                         const isWinner = index === 0 && yesVotes > 0;
 
                         return (
-                          <SpotlightCard key={hotel.id} className={`relative flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5 rounded-[1.5rem] border ${isWinner ? 'bg-emerald-950/30 border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.1)]' : 'bg-black border-white/5'} transition-colors overflow-hidden group`}>
+                          <SpotlightCard key={hotel.id} className={`relative flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5 rounded-[1.5rem] border ${isWinner ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.1)]' : 'bg-zinc-50 dark:bg-black border-zinc-200 dark:border-white/5'} transition-colors overflow-hidden group`}>
                             
                             {isWinner && (
-                              <div className="absolute -top-2 -left-2 bg-emerald-500 text-zinc-950 h-8 w-8 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(16,185,129,0.5)] transform -rotate-12 border-2 border-zinc-950 z-20">
+                              <div className="absolute -top-2 -left-2 bg-emerald-500 text-white dark:text-zinc-950 h-8 w-8 rounded-full flex items-center justify-center shadow-[0_0_15px_rgba(16,185,129,0.5)] transform -rotate-12 border-2 border-white dark:border-zinc-950 z-20">
                                 <Crown className="h-4 w-4" />
                               </div>
                             )}
 
                             <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto flex-1 z-10 relative">
-                              <div className="font-black text-lg sm:text-2xl text-zinc-700 w-5 sm:w-6 text-center shrink-0">#{index + 1}</div>
+                              <div className="font-black text-lg sm:text-2xl text-zinc-400 dark:text-zinc-700 w-5 sm:w-6 text-center shrink-0">#{index + 1}</div>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={hotel.imageUrl} alt="" className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl object-cover shrink-0 border border-white/10" />
+                              <img src={hotel.imageUrl} alt="" className="h-12 w-12 sm:h-16 sm:w-16 rounded-xl object-cover shrink-0 border border-zinc-200 dark:border-white/10" />
                               <div className="flex-1 min-w-0">
-                                <h4 className="font-bold text-white text-sm sm:text-lg truncate tracking-tight">{hotel.name}</h4>
-                                <p className="text-[10px] sm:text-xs font-bold text-zinc-400 mt-0.5">₹{hotel.pricePerNight} <span className="font-medium text-zinc-500">/ night</span></p>
+                                <h4 className="font-bold text-zinc-900 dark:text-white text-sm sm:text-lg truncate tracking-tight">{hotel.name}</h4>
+                                <p className="text-[10px] sm:text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-0.5">₹{hotel.pricePerNight} <span className="font-medium text-zinc-500">/ night</span></p>
                               </div>
                             </div>
 
-                            <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 w-full sm:w-auto mt-1 sm:mt-0 pt-3 sm:pt-0 border-t sm:border-t-0 sm:border-l border-white/5 sm:pl-6 shrink-0 z-10 relative">
+                            <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 w-full sm:w-auto mt-1 sm:mt-0 pt-3 sm:pt-0 border-t sm:border-t-0 sm:border-l border-zinc-200 dark:border-white/5 sm:pl-6 shrink-0 z-10 relative">
                               <div className="flex items-center gap-4 sm:gap-6">
                                 <div className="text-center">
                                   <p className="text-[9px] font-bold uppercase tracking-widest text-zinc-500">Yes</p>
-                                  <p className="text-sm sm:text-lg font-black text-emerald-400">{yesVotes}</p>
+                                  <p className="text-sm sm:text-lg font-black text-emerald-600 dark:text-emerald-400">{yesVotes}</p>
                                 </div>
                                 <div className="text-center">
                                   <p className="text-[9px] font-bold uppercase tracking-widest text-zinc-500">No</p>
-                                  <p className="text-sm sm:text-lg font-black text-rose-400">{noVotes}</p>
+                                  <p className="text-sm sm:text-lg font-black text-rose-600 dark:text-rose-400">{noVotes}</p>
                                 </div>
                               </div>
 
                               <div className="shrink-0">
                                 {isWinner ? (
-                                  <a href={hotel.bookingUrl} target="_blank" rel="noopener noreferrer" className="bg-white text-zinc-950 px-5 sm:px-6 py-2 sm:py-3 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-widest transition-all hover:bg-emerald-400 flex items-center whitespace-nowrap active:scale-95 shadow-[0_0_15px_rgba(255,255,255,0.2)]">
+                                  <a href={hotel.bookingUrl} target="_blank" rel="noopener noreferrer" className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-5 sm:px-6 py-2 sm:py-3 rounded-full font-bold text-[10px] sm:text-xs uppercase tracking-widest transition-all hover:bg-emerald-500 dark:hover:bg-emerald-400 flex items-center whitespace-nowrap active:scale-95 shadow-md dark:shadow-[0_0_15px_rgba(255,255,255,0.2)]">
                                     Book <ExternalLink className="hidden sm:block h-3 w-3 ml-2" />
                                   </a>
                                 ) : (
-                                  <a href={hotel.bookingUrl} target="_blank" rel="noopener noreferrer" className="text-zinc-500 hover:text-white p-2 sm:p-3 rounded-full hover:bg-zinc-800 transition-colors flex items-center justify-center border border-white/5 sm:border-transparent">
+                                  <a href={hotel.bookingUrl} target="_blank" rel="noopener noreferrer" className="text-zinc-500 hover:text-zinc-900 dark:hover:text-white p-2 sm:p-3 rounded-full hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors flex items-center justify-center border border-zinc-200 dark:border-white/5 sm:border-transparent">
                                     <ExternalLink className="h-4 w-4 sm:h-5 sm:w-5" />
                                   </a>
                                 )}
@@ -643,8 +643,8 @@ export default function TripDetails() {
 
         <div className="xl:col-span-1 space-y-8">
           
-          <SpotlightCard className="bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-white/5 shadow-2xl p-8 transition-colors group">
-            <h3 className="text-lg font-black text-white mb-6 flex items-center uppercase tracking-widest"><Users className="h-5 w-5 mr-3 text-zinc-500"/> Travel Crew</h3>
+          <SpotlightCard className="bg-white dark:bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-zinc-200 dark:border-white/5 shadow-xl dark:shadow-2xl p-8 transition-colors group">
+            <h3 className="text-lg font-black text-zinc-900 dark:text-white mb-6 flex items-center uppercase tracking-widest"><Users className="h-5 w-5 mr-3 text-zinc-500"/> Travel Crew</h3>
             <div className="space-y-3 mb-8">
               {trip.members?.map((memberUid) => {
                 const isThisMemberAdmin = memberUid === trip.adminId;
@@ -652,20 +652,20 @@ export default function TripDetails() {
                 const memberName = trip.memberNames?.[memberUid] || "Unknown Traveler";
 
                 return (
-                  <div key={memberUid} className="flex items-center justify-between p-3 bg-white/5 rounded-2xl border border-white/5 transition-colors group/member hover:border-white/10">
+                  <div key={memberUid} className="flex items-center justify-between p-3 bg-zinc-50 dark:bg-white/5 rounded-2xl border border-zinc-200 dark:border-white/5 transition-colors group/member hover:border-zinc-300 dark:hover:border-white/10">
                     <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 rounded-full bg-zinc-900 border border-white/10 text-white font-bold flex items-center justify-center text-sm shadow-[0_0_10px_rgba(0,0,0,0.5)]">
+                      <div className="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-sm dark:shadow-[0_0_10px_rgba(0,0,0,0.5)]">
                         {memberName.charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <p className="font-bold text-sm text-white flex items-center tracking-tight">
-                          {memberName} {isMe && <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-400 ml-2 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">You</span>}
+                        <p className="font-bold text-sm text-zinc-900 dark:text-white flex items-center tracking-tight">
+                          {memberName} {isMe && <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-400 ml-2 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">You</span>}
                         </p>
                         {isThisMemberAdmin && <p className="text-[10px] font-bold tracking-widest text-emerald-500 uppercase flex items-center mt-1"><Crown className="h-3 w-3 mr-1"/> Admin</p>}
                       </div>
                     </div>
                     {isAdmin && !isMe && (
-                      <button onClick={() => handleRemoveMember(memberUid, memberName)} className="text-zinc-500 hover:text-rose-500 transition-colors p-2 bg-zinc-900 rounded-full opacity-100 lg:opacity-0 group-hover/member:opacity-100 shadow-sm border border-white/5 hover:border-rose-500/50" title="Remove Member">
+                      <button onClick={() => handleRemoveMember(memberUid, memberName)} className="text-zinc-500 hover:text-rose-500 transition-colors p-2 bg-white dark:bg-zinc-900 rounded-full opacity-100 lg:opacity-0 group-hover/member:opacity-100 shadow-sm border border-zinc-200 dark:border-white/5 hover:border-rose-500/50" title="Remove Member">
                         <UserMinus className="h-4 w-4" />
                       </button>
                     )}
@@ -674,14 +674,14 @@ export default function TripDetails() {
               })}
             </div>
             {!isAdmin && (
-              <button onClick={() => handleRemoveMember(user?.uid || "", "Yourself")} className="w-full flex items-center justify-center bg-transparent text-rose-500 hover:bg-rose-500 hover:text-zinc-950 px-5 py-3 rounded-full font-bold text-sm uppercase tracking-widest transition-all border border-rose-500/30">
+              <button onClick={() => handleRemoveMember(user?.uid || "", "Yourself")} className="w-full flex items-center justify-center bg-transparent text-rose-500 hover:bg-rose-500 hover:text-white dark:hover:text-zinc-950 px-5 py-3 rounded-full font-bold text-sm uppercase tracking-widest transition-all border border-rose-500/30">
                 <LogOut className="h-4 w-4 mr-2" /> Leave Adventure
               </button>
             )}
           </SpotlightCard>
 
-          <SpotlightCard className="bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-white/5 shadow-2xl p-8 sticky top-32 transition-colors group">
-            <h3 className="text-lg font-black text-white mb-6 flex items-center uppercase tracking-widest"><BaggageClaim className="h-5 w-5 mr-3 text-zinc-500"/> Checklist</h3>
+          <SpotlightCard className="bg-white dark:bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-zinc-200 dark:border-white/5 shadow-xl dark:shadow-2xl p-8 sticky top-32 transition-colors group">
+            <h3 className="text-lg font-black text-zinc-900 dark:text-white mb-6 flex items-center uppercase tracking-widest"><BaggageClaim className="h-5 w-5 mr-3 text-zinc-500"/> Checklist</h3>
             
             <form onSubmit={handleAddPackingItem} className="flex gap-2 mb-6 relative">
               <input 
@@ -689,9 +689,9 @@ export default function TripDetails() {
                 value={newItemName} 
                 onChange={(e) => setNewItemName(e.target.value)} 
                 placeholder="Add items..." 
-                className="flex-1 bg-zinc-900 border border-white/10 rounded-full pl-5 pr-24 py-3 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all text-sm font-medium text-white placeholder-zinc-500 shadow-inner" 
+                className="flex-1 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 rounded-full pl-5 pr-24 py-3 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all text-sm font-medium text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 shadow-inner" 
               />
-              <button type="submit" className="absolute right-1.5 top-1.5 bottom-1.5 bg-white text-zinc-950 px-5 rounded-full text-[10px] uppercase tracking-widest font-bold hover:bg-emerald-400 transition-all shadow-[0_0_10px_rgba(255,255,255,0.2)]">
+              <button type="submit" className="absolute right-1.5 top-1.5 bottom-1.5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-5 rounded-full text-[10px] uppercase tracking-widest font-bold hover:bg-emerald-500 dark:hover:bg-emerald-400 transition-all shadow-sm dark:shadow-[0_0_10px_rgba(255,255,255,0.2)]">
                 Add
               </button>
             </form>
@@ -699,21 +699,21 @@ export default function TripDetails() {
             <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
               {packingItems.length === 0 ? (
                 <div className="text-center py-8">
-                  <div className="h-10 w-10 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-3 border border-white/10"><CheckSquare className="h-4 w-4 text-zinc-600"/></div>
+                  <div className="h-10 w-10 bg-zinc-100 dark:bg-white/5 rounded-full flex items-center justify-center mx-auto mb-3 border border-zinc-200 dark:border-white/10"><CheckSquare className="h-4 w-4 text-zinc-400 dark:text-zinc-600"/></div>
                   <p className="text-sm font-medium text-zinc-500">Your bag is empty.</p>
                 </div>
               ) : (
                 packingItems.map((item) => (
-                  <div key={item.id} className="flex items-center justify-between group/item p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all border border-transparent hover:border-white/10 cursor-pointer" onClick={() => handleTogglePackingItem(item.id, item.isChecked)}>
+                  <div key={item.id} className="flex items-center justify-between group/item p-3 bg-zinc-50 dark:bg-white/5 hover:bg-zinc-100 dark:hover:bg-white/10 rounded-2xl transition-all border border-transparent hover:border-zinc-200 dark:hover:border-white/10 cursor-pointer" onClick={() => handleTogglePackingItem(item.id, item.isChecked)}>
                     <div className="flex items-center gap-4 flex-1">
                       {item.isChecked ? (
-                        <div className="h-5 w-5 rounded border-2 border-emerald-500 bg-emerald-500 text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(16,185,129,0.5)]"><CheckSquare className="h-3 w-3" /></div>
+                        <div className="h-5 w-5 rounded border-2 border-emerald-500 bg-emerald-500 text-white dark:text-zinc-950 flex items-center justify-center shrink-0 shadow-[0_0_10px_rgba(16,185,129,0.5)]"><CheckSquare className="h-3 w-3" /></div>
                       ) : (
-                        <div className="h-5 w-5 rounded border-2 border-zinc-600 flex items-center justify-center shrink-0 transition-colors group-hover/item:border-zinc-400"></div>
+                        <div className="h-5 w-5 rounded border-2 border-zinc-300 dark:border-zinc-600 flex items-center justify-center shrink-0 transition-colors group-hover/item:border-zinc-500 dark:group-hover/item:border-zinc-400"></div>
                       )}
-                      <span className={`text-sm font-bold transition-all ${item.isChecked ? 'line-through text-zinc-500' : 'text-zinc-300 group-hover/item:text-white'}`}>{item.name}</span>
+                      <span className={`text-sm font-bold transition-all ${item.isChecked ? 'line-through text-zinc-400 dark:text-zinc-500' : 'text-zinc-700 dark:text-zinc-300 group-hover/item:text-zinc-950 dark:group-hover/item:text-white'}`}>{item.name}</span>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); handleDeletePackingItem(item.id); }} className="text-zinc-600 hover:text-rose-500 opacity-100 md:opacity-0 group-hover/item:opacity-100 transition-all p-2 bg-zinc-900 rounded-full border border-white/5 hover:border-rose-500/50" title="Delete item">
+                    <button onClick={(e) => { e.stopPropagation(); handleDeletePackingItem(item.id); }} className="text-zinc-400 dark:text-zinc-600 hover:text-rose-500 opacity-100 md:opacity-0 group-hover/item:opacity-100 transition-all p-2 bg-white dark:bg-zinc-900 rounded-full border border-zinc-200 dark:border-white/5 hover:border-rose-500/50" title="Delete item">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -726,17 +726,17 @@ export default function TripDetails() {
       </div>
 
       {isActivityModalOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
-          <div className="bg-zinc-950/90 backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-10 w-full max-w-lg shadow-2xl relative transform transition-all border border-white/10">
-            <button onClick={() => !isSubmitting && closeActivityModal()} className="absolute top-6 right-6 text-zinc-500 hover:text-white bg-zinc-900 p-2.5 rounded-full transition-colors border border-white/5">
+        <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-zinc-950/90 backdrop-blur-2xl rounded-[2.5rem] p-8 md:p-10 w-full max-w-lg shadow-2xl relative transform transition-all border border-zinc-200 dark:border-white/10">
+            <button onClick={() => !isSubmitting && closeActivityModal()} className="absolute top-6 right-6 text-zinc-500 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2.5 rounded-full transition-colors border border-zinc-200 dark:border-white/5">
               <X className="h-4 w-4" />
             </button>
             
             <div className="mb-8">
-              <h2 className="text-3xl font-black text-white tracking-tight">
+              <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
                 {editingActivityId ? "Update Trajectory" : "Add to Itinerary"}
               </h2>
-              <p className="text-sm font-medium text-zinc-400 mt-2">
+              <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 mt-2">
                 {editingActivityId ? "Modify your scheduled block." : "Initialize a new schedule block."}
               </p>
             </div>
@@ -746,12 +746,12 @@ export default function TripDetails() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Title / Event Name</label>
-                  <input type="text" value={actTitle} onChange={(e) => setActTitle(e.target.value)} placeholder="Flight to Tokyo" className="w-full bg-zinc-900 border border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-white placeholder-zinc-600 shadow-inner" required />
+                  <input type="text" value={actTitle} onChange={(e) => setActTitle(e.target.value)} placeholder="Flight to Tokyo" className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-600 shadow-inner" required />
                 </div>
                 
                 <div className="col-span-2 sm:col-span-1">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Category</label>
-                  <select value={actType} onChange={(e) => setActType(e.target.value)} className="w-full bg-zinc-900 border border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-white cursor-pointer appearance-none shadow-inner">
+                  <select value={actType} onChange={(e) => setActType(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-zinc-900 dark:text-white cursor-pointer appearance-none shadow-inner">
                     <option value="flight">✈️ Flight</option>
                     <option value="hotel">🏨 Hotel</option>
                     <option value="food">🍽️ Food</option>
@@ -761,36 +761,36 @@ export default function TripDetails() {
                 
                 <div className="col-span-2 sm:col-span-1">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Reference / PNR</label>
-                  <input type="text" value={actTrackingNum} onChange={(e) => setActTrackingNum(e.target.value.toUpperCase())} placeholder="6E 214" className="w-full bg-zinc-900 border border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-white tracking-wide uppercase placeholder-zinc-600 shadow-inner" />
+                  <input type="text" value={actTrackingNum} onChange={(e) => setActTrackingNum(e.target.value.toUpperCase())} placeholder="6E 214" className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-zinc-900 dark:text-white tracking-wide uppercase placeholder-zinc-400 dark:placeholder-zinc-600 shadow-inner" />
                 </div>
 
                 <div className="col-span-2 sm:col-span-1">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Date</label>
-                  <input type="date" value={actDate} onChange={(e) => setActDate(e.target.value)} className="w-full bg-zinc-900 border border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-white cursor-pointer [color-scheme:dark] shadow-inner" required />
+                  <input type="date" value={actDate} onChange={(e) => setActDate(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-zinc-900 dark:text-white cursor-pointer dark:[color-scheme:dark] shadow-inner" required />
                 </div>
 
                 <div className="col-span-2 sm:col-span-1">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Time</label>
-                  <input type="time" value={actTime} onChange={(e) => setActTime(e.target.value)} className="w-full bg-zinc-900 border border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-white cursor-pointer [color-scheme:dark] shadow-inner" required />
+                  <input type="time" value={actTime} onChange={(e) => setActTime(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-bold text-zinc-900 dark:text-white cursor-pointer dark:[color-scheme:dark] shadow-inner" required />
                 </div>
 
                 <div className="col-span-2">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Location</label>
                   <div className="relative">
                     <MapPin className="absolute left-4 top-4 h-5 w-5 text-zinc-500" />
-                    <input type="text" value={actLocation} onChange={(e) => setActLocation(e.target.value)} placeholder="Address or Maps link" className="w-full pl-12 pr-4 py-4 bg-zinc-900 border border-white/5 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-medium text-white placeholder-zinc-600 shadow-inner" />
+                    <input type="text" value={actLocation} onChange={(e) => setActLocation(e.target.value)} placeholder="Address or Maps link" className="w-full pl-12 pr-4 py-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-medium text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-600 shadow-inner" />
                   </div>
                 </div>
 
                 <div className="col-span-2">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Notes</label>
-                  <textarea value={actNotes} onChange={(e) => setActNotes(e.target.value)} placeholder="Booking instructions, dress code, etc." rows={2} className="w-full bg-zinc-900 border border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-medium text-white resize-none placeholder-zinc-600 shadow-inner" />
+                  <textarea value={actNotes} onChange={(e) => setActNotes(e.target.value)} placeholder="Booking instructions, dress code, etc." rows={2} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-medium text-zinc-900 dark:text-white resize-none placeholder-zinc-400 dark:placeholder-zinc-600 shadow-inner" />
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 mt-4 pt-6 border-t border-white/5">
-                <button type="button" onClick={closeActivityModal} className="px-6 py-3 text-zinc-500 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all w-full sm:w-auto">Abort</button>
-                <button type="submit" disabled={isSubmitting} className="px-8 py-3 text-zinc-950 bg-white hover:bg-emerald-400 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all w-full sm:w-auto disabled:opacity-50 flex justify-center items-center active:scale-95 shadow-[0_0_15px_rgba(255,255,255,0.2)]">
+              <div className="flex justify-end gap-3 mt-4 pt-6 border-t border-zinc-200 dark:border-white/5">
+                <button type="button" onClick={closeActivityModal} className="px-6 py-3 text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 border border-transparent hover:border-zinc-200 dark:hover:border-white/10 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all w-full sm:w-auto">Abort</button>
+                <button type="submit" disabled={isSubmitting} className="px-8 py-3 text-white dark:text-zinc-950 bg-zinc-900 dark:bg-white hover:bg-emerald-500 dark:hover:bg-emerald-400 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all w-full sm:w-auto disabled:opacity-50 flex justify-center items-center active:scale-95 shadow-lg dark:shadow-[0_0_15px_rgba(255,255,255,0.2)]">
                   {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : (editingActivityId ? "Deploy Update" : "Deploy Event")}
                 </button>
               </div>

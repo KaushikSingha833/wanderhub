@@ -155,19 +155,19 @@ export default function BookingCheckoutPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-4 font-sans selection:bg-emerald-500/30">
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.15] mix-blend-overlay pointer-events-none"></div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-emerald-500/20 rounded-full blur-[100px] pointer-events-none"></div>
+      <div className="min-h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950 p-4 font-sans selection:bg-emerald-500/30 transition-colors">
+        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.04] dark:opacity-[0.15] mix-blend-overlay pointer-events-none"></div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-emerald-500/10 dark:bg-emerald-500/20 rounded-full blur-[100px] pointer-events-none"></div>
         
-        <div className="bg-white/10 backdrop-blur-xl p-10 md:p-14 rounded-[2.5rem] shadow-2xl max-w-md w-full text-center border border-white/10 relative z-10 animate-in zoom-in-95 duration-500">
+        <div className="bg-white dark:bg-white/10 backdrop-blur-xl p-10 md:p-14 rounded-[2.5rem] shadow-2xl max-w-md w-full text-center border border-zinc-200 dark:border-white/10 relative z-10 animate-in zoom-in-95 duration-500">
           <div className="h-24 w-24 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-8 shadow-[0_0_30px_rgba(16,185,129,0.4)]">
-            <CheckCircle2 className="h-12 w-12 text-zinc-950" />
+            <CheckCircle2 className="h-12 w-12 text-white dark:text-zinc-950" />
           </div>
-          <h2 className="text-3xl font-black text-white mb-4 tracking-tight">Request Sent!</h2>
-          <p className="text-zinc-400 font-medium mb-10 text-sm leading-relaxed">
-            Your booking request for <strong className="text-white">{room.hotelName}</strong> has been forwarded to management. They will verify your payment and approve your stay shortly.
+          <h2 className="text-3xl font-black text-zinc-900 dark:text-white mb-4 tracking-tight">Request Sent!</h2>
+          <p className="text-zinc-600 dark:text-zinc-400 font-medium mb-10 text-sm leading-relaxed">
+            Your booking request for <strong className="text-zinc-900 dark:text-white">{room.hotelName}</strong> has been forwarded to management. They will verify your payment and approve your stay shortly.
           </p>
-          <Link href="/my-bookings" className="inline-block w-full bg-white text-zinc-950 px-6 py-4 rounded-full font-bold text-sm uppercase tracking-widest hover:bg-zinc-200 transition-all shadow-xl active:scale-95">
+          <Link href="/my-bookings" className="inline-block w-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-6 py-4 rounded-full font-bold text-sm uppercase tracking-widest hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-xl active:scale-95">
             View My Bookings
           </Link>
         </div>
@@ -232,30 +232,30 @@ export default function BookingCheckoutPage() {
 
           {/* Fintech Payment Summary Widget */}
           <div className="lg:col-span-1 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-100">
-            <div className="bg-zinc-950 text-white rounded-[2.5rem] p-8 shadow-2xl sticky top-8 border border-zinc-800 relative overflow-hidden">
+            <div className="bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white rounded-[2.5rem] p-8 shadow-2xl sticky top-8 border border-zinc-200 dark:border-zinc-800 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-[40px]"></div>
               
               {/* DATE & GUEST INPUTS */}
-              <div className="mb-8 space-y-4 border-b border-zinc-800 pb-8 relative z-10">
+              <div className="mb-8 space-y-4 border-b border-zinc-200 dark:border-zinc-800 pb-8 relative z-10">
                 <div className="relative">
                   <label className="block text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5 ml-1">Check-in Date</label>
                   <div className="relative">
                     <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
-                    <input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} min={new Date().toISOString().split('T')[0]} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-11 pr-4 py-3.5 text-sm font-bold text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all [color-scheme:dark]" />
+                    <input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} min={new Date().toISOString().split('T')[0]} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-11 pr-4 py-3.5 text-sm font-bold text-zinc-900 dark:text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all dark:[color-scheme:dark]" />
                   </div>
                 </div>
                 <div className="relative">
                   <label className="block text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5 ml-1">Check-out Date</label>
                   <div className="relative">
                     <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
-                    <input type="date" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} min={checkIn || new Date().toISOString().split('T')[0]} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-11 pr-4 py-3.5 text-sm font-bold text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all [color-scheme:dark]" />
+                    <input type="date" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} min={checkIn || new Date().toISOString().split('T')[0]} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-11 pr-4 py-3.5 text-sm font-bold text-zinc-900 dark:text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all dark:[color-scheme:dark]" />
                   </div>
                 </div>
                 <div className="relative">
                   <label className="block text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5 ml-1">Travelers</label>
                   <div className="relative">
                     <Users className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
-                    <select value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="w-full bg-zinc-900 border border-zinc-800 rounded-xl pl-11 pr-4 py-3.5 text-sm font-bold text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all appearance-none cursor-pointer">
+                    <select value={guests} onChange={(e) => setGuests(Number(e.target.value))} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl pl-11 pr-4 py-3.5 text-sm font-bold text-zinc-900 dark:text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all appearance-none cursor-pointer">
                       {[1,2,3,4,5,6].map(n => <option key={n} value={n}>{n} Guest{n>1?'s':''}</option>)}
                     </select>
                   </div>
@@ -265,20 +265,20 @@ export default function BookingCheckoutPage() {
               <h3 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-5 ml-1 relative z-10">Price Summary</h3>
               
               <div className="space-y-3 mb-8 relative z-10 text-sm font-bold">
-                <div className="flex justify-between items-center text-zinc-300">
+                <div className="flex justify-between items-center text-zinc-700 dark:text-zinc-300">
                   <span>{nights} Night{nights > 1 ? 's' : ''} × Base</span>
                   <span className="flex items-center"><IndianRupee className="h-3.5 w-3.5" />{baseTotal.toFixed(0)}</span>
                 </div>
-                <div className="flex justify-between items-center text-zinc-400">
+                <div className="flex justify-between items-center text-zinc-500 dark:text-zinc-400">
                   <span>Taxes & Partner Fees</span>
                   <span className="flex items-center"><IndianRupee className="h-3.5 w-3.5" />{taxes.toFixed(0)}</span>
                 </div>
               </div>
 
-              <div className="border-t border-zinc-800 pt-6 mb-8 relative z-10">
+              <div className="border-t border-zinc-200 dark:border-zinc-800 pt-6 mb-8 relative z-10">
                 <div className="flex justify-between items-end">
                   <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Total Due (INR)</span>
-                  <span className="text-3xl font-black text-white tracking-tighter flex items-center">
+                  <span className="text-3xl font-black text-zinc-900 dark:text-white tracking-tighter flex items-center">
                     <IndianRupee className="h-6 w-6 text-emerald-500 mr-1" />
                     {finalTotal.toFixed(0)}
                   </span>
@@ -288,7 +288,7 @@ export default function BookingCheckoutPage() {
               <button 
                 onClick={handleInitiateCheckout}
                 disabled={isBooking || !checkIn || !checkOut}
-                className="w-full bg-emerald-500 text-zinc-950 font-bold py-4 rounded-full shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center text-xs uppercase tracking-widest active:scale-95 relative z-10"
+                className="w-full bg-emerald-500 text-white dark:text-zinc-950 font-bold py-4 rounded-full shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center text-xs uppercase tracking-widest active:scale-95 relative z-10"
               >
                 {isBooking ? <Loader2 className="h-5 w-5 animate-spin" /> : <><CreditCard className="h-4 w-4 mr-2" /> Book Now</>}
               </button>

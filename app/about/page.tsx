@@ -31,14 +31,14 @@ export default function AboutPage() {
   // 🛡️ LOADING SCREEN: Hide page until verified
   if (isAuthLoading) {
     return (
-      <div className="h-screen flex items-center justify-center bg-[#030712]">
+      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-[#030712]">
         <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen bg-[#030712] font-sans text-white overflow-hidden transition-colors duration-300 selection:bg-emerald-500/30">
+    <div className="flex h-screen bg-[#FDFDFD] dark:bg-[#030712] font-sans text-zinc-900 dark:text-white overflow-hidden transition-colors duration-300 selection:bg-emerald-500/30">
       
       {/* --- CUSTOM CSS ANIMATIONS --- */}
       <style dangerouslySetInnerHTML={{
@@ -60,8 +60,10 @@ export default function AboutPage() {
         .animate-blob { animation: blob 15s infinite; }
         .animate-float-1 { animation: float1 8s ease-in-out infinite; }
         .animate-float-2 { animation: float2 10s ease-in-out infinite; }
-        .glass-panel { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.05); }
-        .glass-panel-hover:hover { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 40px -10px rgba(16, 185, 129, 0.1); }
+        .glass-panel { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(24, 24, 27, 0.08); box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.06); }
+        .dark .glass-panel { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); box-shadow: none; }
+        .glass-panel-hover:hover { background: rgba(255, 255, 255, 0.98); border: 1px solid rgba(16, 185, 129, 0.25); box-shadow: 0 20px 40px -10px rgba(16, 185, 129, 0.12); }
+        .dark .glass-panel-hover:hover { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 40px -10px rgba(16, 185, 129, 0.1); }
       `}} />
 
       {/* MOBILE MENU BLUR */}
@@ -71,20 +73,20 @@ export default function AboutPage() {
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
         
         {/* DYNAMIC BACKGROUND BLOBS */}
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.15] mix-blend-overlay pointer-events-none z-0"></div>
-        <div className="absolute top-[-10%] right-[-10%] w-[600px] h-[600px] bg-emerald-500/20 rounded-full blur-[120px] pointer-events-none animate-blob z-0"></div>
-        <div className="absolute bottom-[-10%] left-[-10%] w-[500px] h-[500px] bg-sky-500/20 rounded-full blur-[120px] pointer-events-none animate-blob z-0" style={{ animationDelay: "2s" }}></div>
-        <div className="absolute top-[40%] left-[20%] w-[400px] h-[400px] bg-indigo-500/20 rounded-full blur-[120px] pointer-events-none animate-blob z-0" style={{ animationDelay: "4s" }}></div>
+        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.04] dark:opacity-[0.15] mix-blend-overlay pointer-events-none z-0"></div>
+        <div className="absolute top-[-10%] right-[-10%] w-[600px] h-[600px] bg-emerald-500/10 dark:bg-emerald-500/20 rounded-full blur-[120px] pointer-events-none animate-blob z-0"></div>
+        <div className="absolute bottom-[-10%] left-[-10%] w-[500px] h-[500px] bg-sky-500/10 dark:bg-sky-500/20 rounded-full blur-[120px] pointer-events-none animate-blob z-0" style={{ animationDelay: "2s" }}></div>
+        <div className="absolute top-[40%] left-[20%] w-[400px] h-[400px] bg-indigo-500/10 dark:bg-indigo-500/20 rounded-full blur-[120px] pointer-events-none animate-blob z-0" style={{ animationDelay: "4s" }}></div>
 
         {/* MOBILE TOP BAR */}
-        <div className="md:hidden h-20 glass-panel border-b border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 bg-[#030712]/50">
+        <div className="md:hidden h-20 glass-panel border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 bg-white/80 dark:bg-[#030712]/50">
           <div className="flex items-center">
-            <div className="h-8 w-8 bg-white rounded-full flex items-center justify-center mr-2 shadow-[0_0_10px_rgba(255,255,255,0.2)]">
-              <PlaneTakeoff className="h-4 w-4 text-black" />
+            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm dark:shadow-[0_0_10px_rgba(255,255,255,0.2)]">
+              <PlaneTakeoff className="h-4 w-4 text-white dark:text-black" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-white">AERO</span>
+            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
           </div>
-          <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-400 hover:text-white rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
+          <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
         </div>
 
         <main className="flex-1 overflow-y-auto custom-scrollbar relative z-10">
@@ -93,16 +95,16 @@ export default function AboutPage() {
           <div className="relative py-24 md:py-32 px-6 md:px-12 flex flex-col items-center justify-center text-center overflow-hidden">
             <div className="relative z-10 animate-in fade-in slide-in-from-bottom-8 duration-1000 max-w-5xl mx-auto flex flex-col items-center">
               
-              <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full glass-panel border border-emerald-500/30 text-emerald-400 text-[10px] font-bold uppercase tracking-widest mb-10 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+              <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full glass-panel border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-widest mb-10 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
                 <Globe className="h-3.5 w-3.5" /> The Future of Travel Coordination
               </div>
               
-              <h1 className="text-5xl md:text-7xl lg:text-[6rem] font-black text-white tracking-tighter mb-8 leading-[1.05] drop-shadow-2xl">
+              <h1 className="text-5xl md:text-7xl lg:text-[6rem] font-black text-zinc-900 dark:text-white tracking-tighter mb-8 leading-[1.05] dark:drop-shadow-2xl">
                 We don't just plan trips. <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-sky-400 to-indigo-400">We engineer experiences.</span>
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-sky-600 to-indigo-600 dark:from-emerald-400 dark:via-sky-400 dark:to-indigo-400">We engineer experiences.</span>
               </h1>
               
-              <p className="text-lg md:text-xl font-medium text-zinc-300 max-w-3xl mx-auto leading-relaxed drop-shadow-md">
+              <p className="text-lg md:text-xl font-medium text-zinc-600 dark:text-zinc-300 max-w-3xl mx-auto leading-relaxed">
                 AERO is the definitive ecosystem for group travel. We eliminate the friction of planning, budgeting, and booking, empowering you to focus entirely on the journey itself.
               </p>
 
@@ -111,18 +113,18 @@ export default function AboutPage() {
 
           {/* FLOATING STATS STRIP */}
           <div className="max-w-6xl mx-auto px-6 md:px-12 mb-24 relative z-20 animate-in fade-in duration-1000 delay-300">
-            <div className="glass-panel rounded-[2rem] p-8 grid grid-cols-1 md:grid-cols-3 gap-8 divide-y md:divide-y-0 md:divide-x divide-white/10">
+            <div className="glass-panel rounded-[2rem] p-8 grid grid-cols-1 md:grid-cols-3 gap-8 divide-y md:divide-y-0 md:divide-x divide-zinc-200 dark:divide-white/10">
               <div className="flex flex-col items-center justify-center text-center pt-4 md:pt-0">
-                <p className="text-5xl font-black text-white tracking-tighter mb-2">10k+</p>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Active Explorers</p>
+                <p className="text-5xl font-black text-zinc-900 dark:text-white tracking-tighter mb-2">10k+</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Active Explorers</p>
               </div>
               <div className="flex flex-col items-center justify-center text-center pt-8 md:pt-0">
-                <p className="text-5xl font-black text-white tracking-tighter mb-2">150+</p>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-sky-400">Countries Mapped</p>
+                <p className="text-5xl font-black text-zinc-900 dark:text-white tracking-tighter mb-2">150+</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-sky-600 dark:text-sky-400">Countries Mapped</p>
               </div>
               <div className="flex flex-col items-center justify-center text-center pt-8 md:pt-0">
-                <p className="text-5xl font-black text-white tracking-tighter mb-2">$0</p>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-400">Hidden Fees</p>
+                <p className="text-5xl font-black text-zinc-900 dark:text-white tracking-tighter mb-2">$0</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">Hidden Fees</p>
               </div>
             </div>
           </div>
@@ -135,10 +137,10 @@ export default function AboutPage() {
               {/* Sticky Text Side */}
               <div className="lg:col-span-5 lg:sticky lg:top-32">
                 <div className="h-16 w-16 glass-panel rounded-full flex items-center justify-center mb-8 shadow-[0_0_30px_rgba(255,255,255,0.1)]">
-                  <Target className="h-7 w-7 text-emerald-400" />
+                  <Target className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
                 </div>
-                <h2 className="text-4xl md:text-5xl font-black text-white mb-6 tracking-tighter leading-tight drop-shadow-lg">The group chat is not an itinerary.</h2>
-                <div className="space-y-6 text-zinc-300 font-medium leading-relaxed text-lg">
+                <h2 className="text-4xl md:text-5xl font-black text-zinc-900 dark:text-white mb-6 tracking-tighter leading-tight dark:drop-shadow-lg">The group chat is not an itinerary.</h2>
+                <div className="space-y-6 text-zinc-600 dark:text-zinc-300 font-medium leading-relaxed text-lg">
                   <p>
                     Historically, coordinating a trip with friends or colleagues meant juggling endless chaotic threads, fragmented spreadsheets, missing payment links, and scattered booking confirmations.
                   </p>
@@ -153,62 +155,62 @@ export default function AboutPage() {
                 
                 <div className="glass-panel glass-panel-hover p-8 md:p-10 rounded-[2.5rem] transition-all duration-500 animate-float-1 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-sky-500/20 rounded-full blur-[40px] group-hover:bg-sky-400/30 transition-colors duration-500"></div>
-                  <div className="h-14 w-14 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
-                    <Users className="h-6 w-6 text-sky-400" />
+                  <div className="h-14 w-14 rounded-full bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
+                    <Users className="h-6 w-6 text-sky-600 dark:text-sky-400" />
                   </div>
-                  <h4 className="font-black text-white text-xl mb-3 tracking-tight relative z-10">Democratic Planning</h4>
-                  <p className="text-sm text-zinc-400 leading-relaxed relative z-10">No more dictating. Our Tinder-style voting engine ensures the whole crew agrees on accommodations.</p>
+                  <h4 className="font-black text-zinc-900 dark:text-white text-xl mb-3 tracking-tight relative z-10">Democratic Planning</h4>
+                  <p className="text-sm leading-relaxed relative z-10 text-zinc-600 dark:text-zinc-400">No more dictating. Our Tinder-style voting engine ensures the whole crew agrees on accommodations.</p>
                 </div>
 
                 <div className="glass-panel glass-panel-hover p-8 md:p-10 rounded-[2.5rem] transition-all duration-500 animate-float-2 sm:translate-y-12 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/20 rounded-full blur-[40px] group-hover:bg-amber-400/30 transition-colors duration-500"></div>
-                  <div className="h-14 w-14 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
-                    <Zap className="h-6 w-6 text-amber-400" />
+                  <div className="h-14 w-14 rounded-full bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
+                    <Zap className="h-6 w-6 text-amber-600 dark:text-amber-400" />
                   </div>
-                  <h4 className="font-black text-white text-xl mb-3 tracking-tight relative z-10">Real-Time Sync</h4>
-                  <p className="text-sm text-zinc-400 leading-relaxed relative z-10">Flight delays? Itinerary updates push instantly to all members' devices without refreshing.</p>
+                  <h4 className="font-black text-zinc-900 dark:text-white text-xl mb-3 tracking-tight relative z-10">Real-Time Sync</h4>
+                  <p className="text-sm leading-relaxed relative z-10 text-zinc-600 dark:text-zinc-400">Flight delays? Itinerary updates push instantly to all members' devices without refreshing.</p>
                 </div>
 
                 <div className="glass-panel glass-panel-hover p-8 md:p-10 rounded-[2.5rem] transition-all duration-500 animate-float-2 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/20 rounded-full blur-[40px] group-hover:bg-emerald-400/30 transition-colors duration-500"></div>
-                  <div className="h-14 w-14 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
-                    <CreditCard className="h-6 w-6 text-emerald-400" />
+                  <div className="h-14 w-14 rounded-full bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
+                    <CreditCard className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
                   </div>
-                  <h4 className="font-black text-white text-xl mb-3 tracking-tight relative z-10">Financial Harmony</h4>
-                  <p className="text-sm text-zinc-400 leading-relaxed relative z-10">Advanced algorithms track every expense and simplify debts into the fewest possible transactions.</p>
+                  <h4 className="font-black text-zinc-900 dark:text-white text-xl mb-3 tracking-tight relative z-10">Financial Harmony</h4>
+                  <p className="text-sm leading-relaxed relative z-10 text-zinc-600 dark:text-zinc-400">Advanced algorithms track every expense and simplify debts into the fewest possible transactions.</p>
                 </div>
 
                 <div className="glass-panel glass-panel-hover p-8 md:p-10 rounded-[2.5rem] transition-all duration-500 animate-float-1 sm:translate-y-12 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/20 rounded-full blur-[40px] group-hover:bg-purple-400/30 transition-colors duration-500"></div>
-                  <div className="h-14 w-14 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
-                    <ShieldCheck className="h-6 w-6 text-purple-400" />
+                  <div className="h-14 w-14 rounded-full bg-zinc-100 dark:bg-white/5 border border-zinc-200 dark:border-white/10 flex items-center justify-center mb-6 relative z-10 group-hover:scale-110 transition-transform duration-500">
+                    <ShieldCheck className="h-6 w-6 text-purple-600 dark:text-purple-400" />
                   </div>
-                  <h4 className="font-black text-white text-xl mb-3 tracking-tight relative z-10">Verified Network</h4>
-                  <p className="text-sm text-zinc-400 leading-relaxed relative z-10">We directly integrate with certified B2B hotel partners, ensuring trust, safety, and transparent pricing.</p>
+                  <h4 className="font-black text-zinc-900 dark:text-white text-xl mb-3 tracking-tight relative z-10">Verified Network</h4>
+                  <p className="text-sm leading-relaxed relative z-10 text-zinc-600 dark:text-zinc-400">We directly integrate with certified B2B hotel partners, ensuring trust, safety, and transparent pricing.</p>
                 </div>
               </div>
             </div>
 
             {/* EDITORIAL LEADERSHIP PROFILE */}
-            <div className="glass-panel rounded-[3rem] p-10 md:p-16 shadow-2xl relative overflow-hidden border border-white/10 z-20">
+            <div className="glass-panel rounded-[3rem] p-10 md:p-16 shadow-xl dark:shadow-2xl relative overflow-hidden border border-zinc-200 dark:border-white/10 z-20">
               <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none"></div>
               
               <div className="relative z-10 flex flex-col lg:flex-row items-center gap-12 lg:gap-20">
                 <div className="relative shrink-0 group">
                   <div className="absolute inset-0 bg-gradient-to-br from-emerald-400 to-teal-600 rounded-full blur-2xl opacity-40 group-hover:opacity-70 transition-opacity duration-700"></div>
-                  <div className="h-56 w-56 bg-black/50 backdrop-blur-2xl rounded-full flex items-center justify-center shadow-2xl border border-white/10 relative z-10">
-                    <Code className="h-20 w-20 text-emerald-400" />
+                  <div className="h-56 w-56 bg-white/90 dark:bg-black/50 backdrop-blur-2xl rounded-full flex items-center justify-center shadow-xl dark:shadow-2xl border border-zinc-200 dark:border-white/10 relative z-10">
+                    <Code className="h-20 w-20 text-emerald-600 dark:text-emerald-400" />
                   </div>
                 </div>
                 
                 <div className="text-center lg:text-left">
-                  <h2 className="text-4xl md:text-5xl font-black text-white mb-2 tracking-tighter drop-shadow-md">Kaushik Singha</h2>
-                  <p className="text-emerald-400 font-bold mb-8 text-[10px] uppercase tracking-widest flex items-center justify-center lg:justify-start">
+                  <h2 className="text-4xl md:text-5xl font-black text-zinc-900 dark:text-white mb-2 tracking-tighter dark:drop-shadow-md">Kaushik Singha</h2>
+                  <p className="text-emerald-600 dark:text-emerald-400 font-bold mb-8 text-[10px] uppercase tracking-widest flex items-center justify-center lg:justify-start">
                     <Cpu className="h-3.5 w-3.5 mr-2" /> Founder & Lead Architect
                   </p>
                   
-                  <div className="space-y-6 text-zinc-300 font-medium leading-relaxed text-lg max-w-3xl">
-                    <p className="text-white text-xl md:text-2xl font-bold tracking-tight italic drop-shadow-sm">
+                  <div className="space-y-6 text-zinc-600 dark:text-zinc-300 font-medium leading-relaxed text-lg max-w-3xl">
+                    <p className="text-zinc-900 dark:text-white text-xl md:text-2xl font-bold tracking-tight italic">
                       "AERO wasn't built just to be another travel booking site. It was engineered from the ground up to solve a deeply human problem: connection."
                     </p>
                     <p>
@@ -220,26 +222,26 @@ export default function AboutPage() {
             </div>
 
             {/* B2B PARTNER CTA */}
-            <div className="relative rounded-[3rem] p-10 md:p-16 border border-emerald-500/20 text-center overflow-hidden z-20 bg-emerald-950/30 backdrop-blur-xl shadow-[0_0_50px_rgba(16,185,129,0.1)]">
+            <div className="relative rounded-[3rem] p-10 md:p-16 border border-emerald-500/20 text-center overflow-hidden z-20 bg-emerald-50/80 dark:bg-emerald-950/30 backdrop-blur-xl shadow-lg dark:shadow-[0_0_50px_rgba(16,185,129,0.1)]">
               <div className="absolute top-[-50%] right-[-10%] w-[400px] h-[400px] bg-emerald-500/20 rounded-full blur-[80px] pointer-events-none"></div>
               <div className="absolute bottom-[-50%] left-[-10%] w-[400px] h-[400px] bg-teal-500/20 rounded-full blur-[80px] pointer-events-none"></div>
               
               <div className="relative z-10">
-                <div className="h-24 w-24 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center mx-auto mb-8 shadow-xl border border-white/10">
-                  <Building2 className="h-10 w-10 text-emerald-400" />
+                <div className="h-24 w-24 bg-white dark:bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center mx-auto mb-8 shadow-md dark:shadow-xl border border-emerald-200 dark:border-white/10">
+                  <Building2 className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
                 </div>
-                <h2 className="text-3xl md:text-5xl font-black text-white mb-6 tracking-tighter drop-shadow-md">Are you a property manager?</h2>
-                <p className="text-zinc-300 font-medium max-w-2xl mx-auto mb-12 text-lg leading-relaxed">
+                <h2 className="text-3xl md:text-5xl font-black text-zinc-900 dark:text-white mb-6 tracking-tighter dark:drop-shadow-md">Are you a property manager?</h2>
+                <p className="text-zinc-600 dark:text-zinc-300 font-medium max-w-2xl mx-auto mb-12 text-lg leading-relaxed">
                   Join the AERO B2B Partner Network. List your rooms directly to thousands of verified travelers, bypass heavy aggregator commissions, and take control of your bookings.
                 </p>
-                <Link href="/partner/join" className="inline-flex items-center justify-center bg-white text-black px-10 py-5 rounded-full font-black text-xs uppercase tracking-widest hover:bg-zinc-200 transition-all shadow-[0_0_30px_rgba(255,255,255,0.2)] active:scale-95 group">
+                <Link href="/partner/join" className="inline-flex items-center justify-center bg-zinc-900 dark:bg-white text-white dark:text-black px-10 py-5 rounded-full font-black text-xs uppercase tracking-widest hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-lg dark:shadow-[0_0_30px_rgba(255,255,255,0.2)] active:scale-95 group">
                   Access Partner Portal <ArrowRight className="h-4 w-4 ml-3 group-hover:translate-x-1 transition-transform" />
                 </Link>
               </div>
             </div>
 
             {/* Footer */}
-            <div className="text-center pb-8 pt-12 border-t border-white/10 relative z-20">
+            <div className="text-center pb-8 pt-12 border-t border-zinc-200 dark:border-white/10 relative z-20">
               <p className="text-zinc-500 font-bold text-[10px] uppercase tracking-widest flex items-center justify-center">
                 © {new Date().getFullYear()} AERO Technologies. Crafted for global explorers.
               </p>
