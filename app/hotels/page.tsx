@@ -456,14 +456,14 @@ export default function HotelsPage() {
   }
 
   return (
-    <div className="flex h-screen bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20">
+    <div className="flex h-[100dvh] bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20">
       
       <Sidebar isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen} />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
+      <div className="flex-1 min-w-0 flex flex-col h-[100dvh] overflow-hidden relative">
         <div className="absolute top-[10%] right-[-10%] w-[500px] h-[500px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none"></div>
 
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-4 sm:px-6 shrink-0 z-30 sticky top-0 transition-colors">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
@@ -518,12 +518,12 @@ export default function HotelsPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-12 custom-scrollbar relative z-10">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 md:p-12 custom-scrollbar relative z-10">
           <div className="max-w-6xl mx-auto pb-24">
             
-            <div className="relative rounded-[2.5rem] p-8 md:p-14 mb-14 shadow-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950">
+            <div className="relative rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-14 mb-8 sm:mb-14 shadow-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950">
   
-                <div className="absolute inset-0 overflow-hidden rounded-[2.5rem] pointer-events-none">
+                <div className="absolute inset-0 overflow-hidden rounded-3xl sm:rounded-[2.5rem] pointer-events-none">
                   <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.15] mix-blend-overlay pointer-events-none"></div>
                   <img 
                     src="https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80" 
@@ -538,13 +538,13 @@ export default function HotelsPage() {
                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 backdrop-blur-md border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest mb-6 shadow-sm">
                   <Sparkles className="h-3 w-3" /> Best Price Guarantee
                 </div>
-                <h1 className="text-4xl md:text-6xl font-black text-white mb-4 tracking-tighter drop-shadow-md leading-tight">Where are you heading?</h1>
-                <p className="text-zinc-400 mb-12 text-sm md:text-base font-medium max-w-2xl">Compare millions of properties globally, including verified exclusive AERO Partners.</p>
+                <h1 className="text-3xl sm:text-4xl md:text-6xl font-black text-white mb-3 sm:mb-4 tracking-tighter drop-shadow-md leading-tight">Where are you heading?</h1>
+                <p className="text-zinc-400 mb-7 sm:mb-12 text-xs sm:text-sm md:text-base font-medium max-w-2xl">Compare millions of properties globally, including verified exclusive AERO Partners.</p>
 
-                <form onSubmit={handleSearchHotels} className="bg-white/10 backdrop-blur-xl p-3 rounded-[2rem] shadow-2xl flex flex-col lg:flex-row gap-3 border border-white/10">
-                  <div className="flex-1 flex items-center px-5 py-4 border-b lg:border-b-0 lg:border-r border-white/10 bg-black/20 rounded-2xl lg:rounded-none lg:rounded-l-2xl hover:bg-black/30 transition-colors group relative z-50">
-                    <MapPin className="h-5 w-5 text-zinc-400 mr-3 shrink-0 group-hover:text-white transition-colors" />
-                    <div className="flex-1 min-w-0 pr-10">
+                <form onSubmit={handleSearchHotels} className="bg-white/10 backdrop-blur-xl p-2.5 sm:p-3 rounded-2xl sm:rounded-[2rem] shadow-2xl flex flex-col lg:flex-row gap-2.5 sm:gap-3 border border-white/10">
+                  <div className="flex-1 flex items-center px-3.5 sm:px-5 py-3.5 sm:py-4 border-b lg:border-b-0 lg:border-r border-white/10 bg-black/20 rounded-xl sm:rounded-2xl lg:rounded-none lg:rounded-l-2xl hover:bg-black/30 transition-colors group relative z-50 min-w-0">
+                    <MapPin className="h-5 w-5 text-zinc-400 mr-2.5 sm:mr-3 shrink-0 group-hover:text-white transition-colors" />
+                    <div className="flex-1 min-w-0 pr-9 sm:pr-10">
                       <label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Destination</label>
                       <input 
                         type="text" 
@@ -552,15 +552,15 @@ export default function HotelsPage() {
                         onChange={(e) => { setDestination(e.target.value); setShowSuggestions(true); }} 
                         onFocus={() => { if (destination.trim().length >= 3) setShowSuggestions(true); }}
                         onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                        className="w-full bg-transparent border-none outline-none text-white font-bold placeholder-zinc-500 truncate text-base" 
+                        className="w-full bg-transparent border-none outline-none text-white font-bold placeholder-zinc-500 truncate text-sm sm:text-base" 
                         placeholder="Search city..." required autoComplete="off"
                       />
                     </div>
-                    <button type="button" onClick={handleNearMeClick} className="absolute right-4 top-1/2 -translate-y-1/2 p-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-full transition-all shadow-sm flex items-center" title="Find Hotels Near Me">
+                    <button type="button" onClick={handleNearMeClick} className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 p-2 sm:p-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white rounded-full transition-all shadow-sm flex items-center" title="Find Hotels Near Me">
                       {isLocating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
                     </button>
                     {showSuggestions && (suggestions.length > 0 || isFetchingSuggestions) && (
-                      <div className="absolute top-[calc(100%+8px)] left-0 w-full bg-zinc-900/95 backdrop-blur-2xl border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-[100]">
+                      <div className="absolute top-[calc(100%+8px)] left-0 w-full bg-zinc-900/95 backdrop-blur-2xl border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200 z-[100]">
                         {isFetchingSuggestions ? (
                           <div className="px-5 py-5 text-zinc-400 text-xs font-bold uppercase tracking-widest flex items-center justify-center"><Loader2 className="h-4 w-4 animate-spin mr-2" /> Searching...</div>
                         ) : (
@@ -574,14 +574,14 @@ export default function HotelsPage() {
                     )}
                   </div>
 
-                  <div className="flex-1 flex items-center px-5 py-4 border-b lg:border-b-0 lg:border-r border-white/10 bg-black/20 rounded-2xl lg:rounded-none hover:bg-black/30 transition-colors gap-4 group">
-                    <div className="flex-1"><label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Check-In</label><input type="date" value={checkIn} onChange={(e)=>setCheckIn(e.target.value)} className="w-full bg-transparent border-none outline-none text-white font-bold cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert text-sm" required /></div>
-                    <div className="w-px h-10 bg-white/10"></div>
-                    <div className="flex-1"><label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Check-Out</label><input type="date" value={checkOut} onChange={(e)=>setCheckOut(e.target.value)} className="w-full bg-transparent border-none outline-none text-white font-bold cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert text-sm" required /></div>
+                  <div className="flex-1 flex flex-col sm:flex-row sm:items-center px-3.5 sm:px-5 py-3.5 sm:py-4 border-b lg:border-b-0 lg:border-r border-white/10 bg-black/20 rounded-xl sm:rounded-2xl lg:rounded-none hover:bg-black/30 transition-colors gap-3 sm:gap-4 group min-w-0">
+                    <div className="flex-1 min-w-0 pb-3 border-b border-white/10 sm:pb-0 sm:border-b-0"><label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Check-In</label><input type="date" value={checkIn} onChange={(e)=>setCheckIn(e.target.value)} className="w-full min-w-0 bg-transparent border-none outline-none text-white font-bold cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert text-sm" required /></div>
+                    <div className="hidden sm:block w-px h-10 bg-white/10 shrink-0"></div>
+                    <div className="flex-1 min-w-0"><label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1">Check-Out</label><input type="date" value={checkOut} onChange={(e)=>setCheckOut(e.target.value)} className="w-full min-w-0 bg-transparent border-none outline-none text-white font-bold cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert text-sm" required /></div>
                   </div>
 
-                  <div className="flex-[0.8] flex items-center px-3 py-3 lg:py-2 bg-black/20 rounded-2xl lg:rounded-none lg:rounded-r-2xl hover:bg-black/30 transition-colors group">
-                    <div className="flex-1 px-3 relative">
+                  <div className="flex-[0.8] flex flex-col sm:flex-row items-stretch sm:items-center px-3.5 sm:px-3 py-3 lg:py-2 bg-black/20 rounded-xl sm:rounded-2xl lg:rounded-none lg:rounded-r-2xl hover:bg-black/30 transition-colors group gap-3 sm:gap-2">
+                    <div className="flex-1 sm:px-3 relative min-w-0">
                       <label className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest mb-1 flex items-center"><Users className="h-3 w-3 mr-1"/> Guests</label>
                       <div className="relative">
                         <select value={guests} onChange={(e)=>setGuests(e.target.value)} className="w-full bg-transparent border-none outline-none text-white font-bold cursor-pointer text-sm appearance-none pr-6">
@@ -593,7 +593,7 @@ export default function HotelsPage() {
                         <ChevronDown className="absolute right-0 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 pointer-events-none" />
                       </div>
                     </div>
-                    <button type="submit" disabled={isSearching} className="ml-2 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-6 lg:px-8 py-3.5 rounded-xl shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all disabled:opacity-50 shrink-0 font-bold text-xs uppercase tracking-widest flex items-center justify-center group-hover:scale-[1.02] active:scale-95">
+                    <button type="submit" disabled={isSearching} className="w-full sm:w-auto sm:ml-2 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-6 lg:px-8 py-3.5 rounded-xl shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all disabled:opacity-50 shrink-0 font-bold text-xs uppercase tracking-widest flex items-center justify-center group-hover:scale-[1.02] active:scale-95">
                       {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Search className="h-4 w-4 mr-2" /> Search</>}
                     </button>
                   </div>
@@ -620,13 +620,13 @@ export default function HotelsPage() {
               <div className="space-y-8 animate-in fade-in slide-in-from-bottom-8 duration-700">
                 <div className="flex flex-col md:flex-row md:justify-between md:items-end px-2 md:px-0 border-b border-zinc-200 dark:border-zinc-800 pb-4 gap-4">
                   <div>
-                    <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">Top deals for {destination}</h3>
+                    <h3 className="text-xl sm:text-2xl font-black text-zinc-900 dark:text-white tracking-tight break-words">Top deals for {destination}</h3>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1.5">Showing the best available rates.</p>
                   </div>
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                    <div className="relative group">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+                    <div className="relative group w-full sm:w-auto">
                       <ArrowDownUp className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 group-hover:text-emerald-500 transition-colors pointer-events-none" />
-                      <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="pl-10 pr-8 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-full text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white shadow-sm outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer appearance-none transition-all">
+                      <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="w-full sm:w-auto pl-10 pr-8 py-2.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-full text-xs font-bold uppercase tracking-widest text-zinc-900 dark:text-white shadow-sm outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer appearance-none transition-all">
                         <option value="recommended">Recommended</option>
                         <option value="price_asc">Price: Low to High</option>
                         <option value="price_desc">Price: High to Low</option>
@@ -672,8 +672,8 @@ export default function HotelsPage() {
                       <div className="p-6 flex-1 flex flex-col relative z-20">
                         <h4 className="font-bold text-xl text-zinc-900 dark:text-white line-clamp-1 mb-2 tracking-tight" title={hotel.name}>{hotel.name}</h4>
                         
-                        <div className="flex items-center gap-2 mb-4">
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 flex items-center truncate max-w-[50%]"><MapPin className="h-3.5 w-3.5 mr-1.5 shrink-0 text-zinc-400"/> {hotel.location}</p>
+                        <div className="flex flex-wrap items-center gap-2 mb-4">
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 flex items-center truncate min-w-0 flex-1"><MapPin className="h-3.5 w-3.5 mr-1.5 shrink-0 text-zinc-400"/> <span className="truncate">{hotel.location}</span></span>
                           {hotel.distance !== undefined && (
                             <span className="bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full flex items-center shrink-0">
                               <LocateFixed className="h-3 w-3 mr-1" /> {hotel.distance.toFixed(1)} km
@@ -716,7 +716,7 @@ export default function HotelsPage() {
                                 <Sparkles className="h-5 w-5" />
                               </button>
                             )}
-                            <Link href={hotel.bookingUrl} target={hotel.isExclusive ? "_self" : "_blank"} rel="noopener noreferrer" className={`${hotel.isExclusive ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.2)]' : 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 shadow-md'} h-12 rounded-full text-xs font-bold uppercase tracking-widest transition-all flex-1 flex items-center justify-center hover:opacity-90 active:scale-95 whitespace-nowrap`}>
+                            <Link href={hotel.bookingUrl} target={hotel.isExclusive ? "_self" : "_blank"} rel="noopener noreferrer" className={`${hotel.isExclusive ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-[0_0_15px_rgba(16,185,129,0.2)]' : 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 shadow-md'} h-12 px-4 rounded-full text-[11px] sm:text-xs font-bold uppercase tracking-widest transition-all flex-1 min-w-0 flex items-center justify-center hover:opacity-90 active:scale-95 whitespace-nowrap`}>
                               {hotel.isExclusive ? 'View Rooms' : 'Availability'} <ExternalLink className="h-3.5 w-3.5 ml-2" />
                             </Link>
                           </div>
@@ -735,7 +735,7 @@ export default function HotelsPage() {
 
       {suggestModalOpen && hotelToSuggest && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-zinc-900/60 dark:bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-zinc-950 rounded-[2rem] p-8 max-w-md w-full shadow-2xl border border-zinc-200 dark:border-zinc-800 animate-in zoom-in-95 duration-200 relative">
+          <div className="bg-white dark:bg-zinc-950 rounded-3xl sm:rounded-[2rem] p-6 sm:p-8 max-w-md w-full shadow-2xl border border-zinc-200 dark:border-zinc-800 animate-in zoom-in-95 duration-200 relative max-h-[90dvh] overflow-y-auto">
             <button onClick={() => setSuggestModalOpen(false)} className="absolute top-6 right-6 text-zinc-400 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2.5 rounded-full transition-colors"><X className="h-4 w-4" /></button>
             
             <div className="flex items-center gap-4 mb-8">

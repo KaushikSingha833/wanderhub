@@ -406,7 +406,7 @@ export default function PartnerJoinPage() {
 
   // --- FULL-SCREEN SPLIT LAYOUT ---
   return (
-    <div className="min-h-screen lg:h-screen w-full flex bg-[#05070A] font-sans text-white selection:bg-emerald-500/30 lg:overflow-hidden">
+    <div className="min-h-[100dvh] lg:h-screen w-full flex bg-[#05070A] font-sans text-white selection:bg-emerald-500/30 overflow-x-hidden lg:overflow-hidden">
       
       {/* LEFT SIDE: IMMERSIVE PARTNER BRAND SHOWCASE */}
       <div className="hidden lg:flex lg:w-5/12 relative flex-col justify-between p-12 xl:p-14 overflow-hidden border-r border-white/10 z-10 bg-[#05070A]">
@@ -493,26 +493,34 @@ export default function PartnerJoinPage() {
       </div>
 
       {/* RIGHT SIDE: INTERACTIVE PARTNER AUTH WORKSPACE */}
-      <div className="w-full lg:w-7/12 lg:h-full overflow-y-auto custom-scrollbar relative bg-[#05070A] z-20">
+      <div className="w-full lg:w-7/12 lg:h-full overflow-x-hidden overflow-y-auto custom-scrollbar relative bg-[#05070A] z-20">
         <div className="pointer-events-none fixed lg:absolute top-[-10%] right-[-10%] w-[460px] h-[460px] bg-emerald-500/[0.07] rounded-full blur-[130px] z-0" />
 
         {/* Mobile Header */}
-        <header className="lg:hidden w-full px-5 py-4 flex justify-between items-center border-b border-white/10 bg-[#070A0F]/90 backdrop-blur-xl sticky top-0 z-50">
-          <Link href="/" className="flex items-center gap-2.5 text-white">
+        <header className="lg:hidden w-full px-4 sm:px-5 py-3.5 sm:py-4 flex justify-between items-center border-b border-white/10 bg-[#070A0F]/90 backdrop-blur-xl sticky top-0 z-50">
+          <Link href="/" className="flex items-center gap-2 text-white">
             <div className="h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
               <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
             </div>
-            <span className="text-lg font-black tracking-widest uppercase">AERO</span>
+            <span className="text-base sm:text-lg font-black tracking-widest uppercase">AERO</span>
           </Link>
-          <span className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">
-            B2B Partner
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 px-2.5 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-widest whitespace-nowrap">
+              B2B Partner
+            </span>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 rounded-full bg-white/[0.05] border border-white/10 px-2.5 py-1 text-[10px] font-bold text-zinc-300 hover:text-white transition-colors whitespace-nowrap"
+            >
+              <ArrowLeft className="h-3 w-3" /> Home
+            </Link>
+          </div>
         </header>
 
-        <div className="max-w-2xl mx-auto p-6 sm:p-10 lg:p-14 xl:p-16 relative z-10">
+        <div className="max-w-2xl mx-auto p-4 sm:p-8 lg:p-14 xl:p-16 relative z-10">
           {/* Top Bar Switcher: Switch between Partner Login / Register instantly without scrolling */}
           {!isForgotModalOpen && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 sm:mb-8">
               <div className="inline-grid grid-cols-2 p-1 rounded-2xl bg-[#0A0E14] border border-white/10 w-full sm:w-auto sm:min-w-[300px]">
                 <button
                   type="button"
@@ -520,7 +528,7 @@ export default function PartnerJoinPage() {
                     setIsLoginMode(true);
                     setError("");
                   }}
-                  className={`py-2.5 px-4 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                  className={`py-2.5 px-2 sm:px-4 rounded-xl text-[11px] sm:text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     isLoginMode
                       ? "bg-white/10 text-white shadow-sm"
                       : "text-zinc-400 hover:text-white"
@@ -534,7 +542,7 @@ export default function PartnerJoinPage() {
                     setIsLoginMode(false);
                     setError("");
                   }}
-                  className={`py-2.5 px-4 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                  className={`py-2.5 px-2 sm:px-4 rounded-xl text-[11px] sm:text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     !isLoginMode
                       ? "bg-white/10 text-white shadow-sm"
                       : "text-zinc-400 hover:text-white"
@@ -557,7 +565,7 @@ export default function PartnerJoinPage() {
             /* ==========================================
                DEDICATED PARTNER PASSWORD RECOVERY VIEW
             ========================================== */
-            <div className="bg-[#0A0E14] rounded-[2rem] border border-white/10 p-7 sm:p-10 shadow-2xl max-w-lg mx-auto my-8 animate-in fade-in slide-in-from-bottom-3 duration-300">
+            <div className="bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] border border-white/10 p-5 sm:p-10 shadow-2xl max-w-lg mx-auto my-4 sm:my-8 animate-in fade-in slide-in-from-bottom-3 duration-300">
               <button
                 type="button"
                 onClick={() => {
@@ -577,7 +585,7 @@ export default function PartnerJoinPage() {
               <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-400 block mb-1.5">
                 Partner Account Recovery
               </span>
-              <h3 className="text-3xl font-black text-white tracking-tight mb-2">Reset Business Password</h3>
+              <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight mb-2">Reset Business Password</h3>
               <p className="text-zinc-400 text-sm leading-relaxed mb-7">
                 Enter your registered hotel partner email and we&apos;ll send a secure link to restore dashboard access.
               </p>
@@ -643,7 +651,7 @@ export default function PartnerJoinPage() {
                 <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-400 block mb-2">
                   {isLoginMode ? "Host Authentication" : "Property Onboarding"}
                 </span>
-                <h3 className="text-3xl md:text-4xl font-black text-white mb-2 tracking-tight">
+                <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-white mb-2 tracking-tight">
                   {isLoginMode ? "Welcome Back, Partner" : "List Your Property"}
                 </h3>
                 <p className="text-zinc-400 text-sm font-medium">
@@ -662,7 +670,7 @@ export default function PartnerJoinPage() {
 
           <form onSubmit={handleAuth} className="space-y-6">
             {/* STEP 1 / CREDENTIALS CARD */}
-            <div className="bg-[#0A0E14] rounded-[2rem] p-6 md:p-8 border border-white/10 space-y-5 shadow-xl">
+            <div className="bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] p-5 sm:p-8 border border-white/10 space-y-5 shadow-xl">
               {!isLoginMode && (
                 <div className="flex items-center gap-3 pb-4 border-b border-white/10">
                   <span className="h-7 w-7 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-black font-mono flex items-center justify-center shrink-0">
@@ -760,7 +768,7 @@ export default function PartnerJoinPage() {
             {!isLoginMode && (
               <>
                 {/* GEOGRAPHIC LOCATION MAP (Bento Box 02) */}
-                <div className="bg-[#0A0E14] rounded-[2rem] p-6 md:p-8 border border-white/10 shadow-xl animate-in fade-in duration-500">
+                <div className="bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] p-5 sm:p-8 border border-white/10 shadow-xl animate-in fade-in duration-500">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4 border-b border-white/10 pb-5">
                     <div className="flex items-center gap-3">
                       <span className="h-7 w-7 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-black font-mono flex items-center justify-center shrink-0">
@@ -781,11 +789,11 @@ export default function PartnerJoinPage() {
                   </div>
 
                   {/* SEARCH PLACE TO JUMP ON MAP */}
-                  <div ref={searchBoxRef} className="relative mb-6 z-20">
+                  <div ref={searchBoxRef} className="relative mb-5 sm:mb-6 z-20">
                     <label className="block text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Search Address, Area or City on Map</label>
-                    <div className="flex gap-2">
-                      <div className="relative flex-1 group">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 group-focus-within:text-emerald-500 transition-colors" />
+                    <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-2">
+                      <div className="relative flex-1 group min-w-0">
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 group-focus-within:text-emerald-400 transition-colors" />
                         <input
                           type="text"
                           value={placeQuery}
@@ -801,8 +809,8 @@ export default function PartnerJoinPage() {
                               handlePlaceSearch();
                             }
                           }}
-                          placeholder="e.g. Connaught Place, New Delhi or Marine Drive, Mumbai"
-                          className="w-full pl-11 pr-9 py-4 bg-zinc-950 border border-zinc-800 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-semibold text-white transition-all placeholder-zinc-600 shadow-inner"
+                          placeholder="Search landmark, area, or city..."
+                          className="w-full pl-11 pr-9 py-3.5 bg-[#05070A] border border-white/10 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-semibold text-white transition-all placeholder-zinc-600"
                         />
                         {placeQuery && (
                           <button
@@ -823,9 +831,9 @@ export default function PartnerJoinPage() {
                         type="button"
                         onClick={handlePlaceSearch}
                         disabled={isSearchingPlace || !placeQuery.trim()}
-                        className="px-5 py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-widest transition-all disabled:opacity-40 flex items-center gap-2 shrink-0 cursor-pointer active:scale-95"
+                        className="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-widest transition-all disabled:opacity-40 flex items-center justify-center gap-2 shrink-0 cursor-pointer active:scale-95"
                       >
-                        {isSearchingPlace ? <Loader2 className="h-4 w-4 animate-spin" /> : "Find"}
+                        {isSearchingPlace ? <Loader2 className="h-4 w-4 animate-spin" /> : "Find on Map"}
                       </button>
                     </div>
 
@@ -850,19 +858,19 @@ export default function PartnerJoinPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-5 mb-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5 mb-5 sm:mb-6">
                     <div>
                       <label className="block text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Latitude</label>
-                      <input type="number" step="any" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="19.0760" required className="w-full px-5 py-4 bg-zinc-950 border border-zinc-800 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-bold text-white transition-all placeholder-zinc-700 shadow-inner" />
+                      <input type="number" step="any" value={latitude} onChange={(e) => setLatitude(e.target.value)} placeholder="19.0760" required className="w-full px-4 py-3.5 bg-[#05070A] border border-white/10 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-semibold text-white transition-all placeholder-zinc-700" />
                     </div>
                     <div>
                       <label className="block text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Longitude</label>
-                      <input type="number" step="any" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="72.8777" required className="w-full px-5 py-4 bg-zinc-950 border border-zinc-800 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-bold text-white transition-all placeholder-zinc-700 shadow-inner" />
+                      <input type="number" step="any" value={longitude} onChange={(e) => setLongitude(e.target.value)} placeholder="72.8777" required className="w-full px-4 py-3.5 bg-[#05070A] border border-white/10 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-semibold text-white transition-all placeholder-zinc-700" />
                     </div>
                   </div>
 
                   {isMounted && (
-                  <div className="rounded-[2rem] overflow-hidden border border-zinc-800 shadow-inner h-64 relative z-0">
+                  <div className="rounded-2xl sm:rounded-[2rem] overflow-hidden border border-white/10 shadow-inner h-56 sm:h-64 relative z-0">
                     <PartnerMap 
                       latitude={latitude} 
                       longitude={longitude} 
@@ -871,7 +879,7 @@ export default function PartnerJoinPage() {
                     />
 
                     {!latitude && (
-                      <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-zinc-900/90 backdrop-blur-md px-5 py-2.5 rounded-full shadow-xl border border-zinc-700 z-[1000] text-[9px] font-bold uppercase tracking-widest text-emerald-400 pointer-events-none whitespace-nowrap">
+                      <div className="absolute top-3 left-1/2 -translate-x-1/2 max-w-[90%] truncate bg-zinc-900/90 backdrop-blur-md px-4 sm:px-5 py-2 rounded-full shadow-xl border border-zinc-700 z-[1000] text-[9px] font-bold uppercase tracking-widest text-emerald-400 pointer-events-none">
                         Click map to drop pin 📍
                       </div>
                     )}
@@ -880,7 +888,7 @@ export default function PartnerJoinPage() {
                 </div>
 
                 {/* BUSINESS VERIFICATION (Bento Box 03) */}
-                <div className="bg-[#0A0E14] rounded-[2rem] p-6 md:p-8 border border-white/10 shadow-xl animate-in fade-in duration-500">
+                <div className="bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] p-5 sm:p-8 border border-white/10 shadow-xl animate-in fade-in duration-500">
                   <div className="flex items-center gap-3 mb-6 border-b border-white/10 pb-5">
                     <span className="h-7 w-7 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-black font-mono flex items-center justify-center shrink-0">
                       03
@@ -937,7 +945,7 @@ export default function PartnerJoinPage() {
       {/* ✨ OTP VERIFICATION MODAL */}
       {showOtpModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">
-          <div className="bg-[#0A0E14] rounded-[2rem] p-7 sm:p-9 max-w-sm w-full shadow-2xl border border-white/15 relative animate-in zoom-in-95 duration-200">
+          <div className="bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] p-5 sm:p-9 max-w-sm w-full shadow-2xl border border-white/15 relative animate-in zoom-in-95 duration-200 max-h-[90dvh] overflow-y-auto">
             <button onClick={() => { setShowOtpModal(false); setOtpInput(""); }} className="absolute top-6 right-6 text-zinc-400 hover:text-white bg-white/5 p-2 rounded-full transition-colors cursor-pointer">
               <X className="h-4 w-4" />
             </button>
@@ -971,14 +979,14 @@ export default function PartnerJoinPage() {
                   required
                   className="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                 />
-                <div className="grid grid-cols-6 gap-2">
+                <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
                   {[0, 1, 2, 3, 4, 5].map((idx) => {
                     const digit = otpInput[idx] || "";
                     const isActive = otpInput.length === idx || (otpInput.length === 6 && idx === 5);
                     return (
                       <div
                         key={idx}
-                        className={`h-13 rounded-2xl border flex items-center justify-center text-xl font-black font-mono transition-all ${
+                        className={`h-12 sm:h-13 rounded-xl sm:rounded-2xl border flex items-center justify-center text-lg sm:text-xl font-black font-mono transition-all ${
                           digit
                             ? "border-emerald-500/60 bg-emerald-500/10 text-white shadow-[0_0_15px_rgba(16,185,129,0.12)]"
                             : "border-white/10 bg-[#05070A] text-zinc-600"

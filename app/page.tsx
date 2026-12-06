@@ -516,7 +516,7 @@ export default function Home() {
           (/[0-9!@#$%^&*]/.test(authPassword) && /[a-zA-Z]/.test(authPassword) ? 1 : 0);
 
     return (
-      <div className="min-h-screen w-full flex bg-[#FDFDFD] dark:bg-[#05070A] font-sans text-zinc-900 dark:text-white selection:bg-emerald-500/30 transition-colors">
+      <div className="min-h-[100dvh] w-full flex bg-[#FDFDFD] dark:bg-[#05070A] font-sans text-zinc-900 dark:text-white selection:bg-emerald-500/30 transition-colors overflow-x-hidden">
         
         {/* Left Side: Atmospheric Brand Showcase (Desktop) */}
         <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 relative bg-[#05070A] flex-col justify-between p-12 xl:p-16 overflow-hidden border-r border-white/10">
@@ -611,11 +611,11 @@ export default function Home() {
         </div>
 
         {/* Right Side: Interactive Auth Card / Password Recovery View */}
-        <div className="w-full lg:w-7/12 xl:w-1/2 flex flex-col justify-between p-6 sm:p-10 md:p-14 relative overflow-y-auto bg-[#FDFDFD] dark:bg-[#05070A]">
+        <div className="w-full lg:w-7/12 xl:w-1/2 flex flex-col justify-between p-4 sm:p-8 md:p-14 relative overflow-x-hidden overflow-y-auto bg-[#FDFDFD] dark:bg-[#05070A]">
           <div className="pointer-events-none absolute top-[-10%] right-[-10%] w-[420px] h-[420px] bg-emerald-500/[0.06] dark:bg-emerald-500/[0.09] rounded-full blur-[120px]" />
 
           {/* Top Bar */}
-          <div className="flex items-center justify-between relative z-10 mb-8">
+          <div className="flex items-center justify-between gap-2 relative z-10 mb-5 sm:mb-8">
             <button
               type="button"
               onClick={() => setShowLanding(true)}
@@ -636,7 +636,7 @@ export default function Home() {
                 setResetMessage("");
                 setShowLanding(true);
               }}
-              className="ml-auto inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-4 py-2 rounded-full bg-zinc-100 dark:bg-white/[0.04] hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 transition-all cursor-pointer"
+              className="ml-auto inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-3 sm:px-4 py-2 rounded-full bg-zinc-100 dark:bg-white/[0.04] hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Back to Home
             </button>
@@ -648,7 +648,7 @@ export default function Home() {
               /* ==========================================
                  DEDICATED ACCOUNT RECOVERY VIEW
               ========================================== */
-              <div className="bg-white dark:bg-[#0A0E14] rounded-[2rem] border border-zinc-200 dark:border-white/10 p-7 sm:p-9 shadow-xl dark:shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div className="bg-white dark:bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] border border-zinc-200 dark:border-white/10 p-5 sm:p-9 shadow-xl dark:shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-300">
                 <button
                   type="button"
                   onClick={() => {
@@ -667,7 +667,7 @@ export default function Home() {
                 <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 block mb-1.5">
                   Account Recovery
                 </span>
-                <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight mb-2">
+                <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white tracking-tight mb-2">
                   Reset your password
                 </h2>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed mb-7">
@@ -733,16 +733,16 @@ export default function Home() {
               /* ==========================================
                  LOGIN / CREATE ACCOUNT CARD
               ========================================== */
-              <div className="bg-white dark:bg-[#0A0E14] rounded-[2rem] border border-zinc-200 dark:border-white/10 p-7 sm:p-9 shadow-xl dark:shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div className="bg-white dark:bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] border border-zinc-200 dark:border-white/10 p-5 sm:p-9 shadow-xl dark:shadow-2xl animate-in fade-in slide-in-from-bottom-3 duration-300">
                 {/* Segmented Login / Register Switcher */}
-                <div className="grid grid-cols-2 p-1 rounded-2xl bg-zinc-100 dark:bg-[#05070A] border border-zinc-200 dark:border-white/10 mb-7">
+                <div className="grid grid-cols-2 p-1 rounded-2xl bg-zinc-100 dark:bg-[#05070A] border border-zinc-200 dark:border-white/10 mb-6 sm:mb-7">
                   <button
                     type="button"
                     onClick={() => {
                       setIsLoginMode(true);
                       setAuthError("");
                     }}
-                    className={`py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                       isLoginMode
                         ? "bg-white dark:bg-white/10 text-zinc-900 dark:text-white shadow-sm"
                         : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
@@ -756,7 +756,7 @@ export default function Home() {
                       setIsLoginMode(false);
                       setAuthError("");
                     }}
-                    className={`py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer ${
+                    className={`py-2.5 px-2 rounded-xl text-[11px] sm:text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                       !isLoginMode
                         ? "bg-white dark:bg-white/10 text-zinc-900 dark:text-white shadow-sm"
                         : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
@@ -766,7 +766,7 @@ export default function Home() {
                   </button>
                 </div>
 
-                <h2 className="text-3xl font-black text-zinc-900 dark:text-white mb-1.5 tracking-tight">
+                <h2 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white mb-1.5 tracking-tight">
                   {isLoginMode ? "Welcome back" : "Start exploring"}
                 </h2>
                 <p className="text-zinc-500 dark:text-zinc-400 font-medium mb-7 text-sm">
@@ -963,7 +963,7 @@ export default function Home() {
         {/* ✨ OTP VERIFICATION MODAL */}
         {showOtpModal && (
           <div className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">
-            <div className="bg-white dark:bg-[#0A0E14] rounded-[2rem] p-7 sm:p-9 max-w-sm w-full shadow-2xl border border-zinc-200 dark:border-white/15 relative animate-in zoom-in-95 duration-200">
+            <div className="bg-white dark:bg-[#0A0E14] rounded-3xl sm:rounded-[2rem] p-5 sm:p-9 max-w-sm w-full shadow-2xl border border-zinc-200 dark:border-white/15 relative animate-in zoom-in-95 duration-200 max-h-[90dvh] overflow-y-auto">
               <button
                 onClick={() => {
                   setShowOtpModal(false);
@@ -1006,14 +1006,14 @@ export default function Home() {
                     required
                     className="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                   />
-                  <div className="grid grid-cols-6 gap-2">
+                  <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
                     {[0, 1, 2, 3, 4, 5].map((idx) => {
                       const digit = otpInput[idx] || "";
                       const isActive = otpInput.length === idx || (otpInput.length === 6 && idx === 5);
                       return (
                         <div
                           key={idx}
-                          className={`h-13 rounded-2xl border flex items-center justify-center text-xl font-black font-mono transition-all ${
+                          className={`h-12 sm:h-13 rounded-xl sm:rounded-2xl border flex items-center justify-center text-lg sm:text-xl font-black font-mono transition-all ${
                             digit
                               ? "border-emerald-500/60 bg-emerald-500/10 text-zinc-900 dark:text-white shadow-[0_0_15px_rgba(16,185,129,0.12)]"
                               : "border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#05070A] text-zinc-400 dark:text-zinc-600"
