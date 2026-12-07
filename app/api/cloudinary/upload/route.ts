@@ -13,10 +13,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Cloudinary is not configured yet. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to .env.local.",
+            "Cloudinary is not configured yet. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to environment variables.",
         },
         { status: 500 }
       );
+    }
+
+    const contentType = req.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const body = await req.json();
+      const folder = (body?.folder as string | undefined) || "aero-travel";
+      const timestamp = Math.floor(Date.now() / 1000).toString();
+      const paramsToSign = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+      const signature = crypto
+        .createHash("sha1")
+        .update(paramsToSign)
+        .digest("hex");
+
+      return NextResponse.json({
+        cloudName,
+        apiKey,
+        timestamp,
+        signature,
+        folder,
+      });
     }
 
     const formData = await req.formData();

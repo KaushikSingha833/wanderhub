@@ -14,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { deleteCloudinaryAssetIfUnused } from "../lib/tripCleanup";
+import { uploadFileToCloudinary } from "../lib/cloudinaryClient";
 import ConfirmDialog from "./ConfirmDialog";
 import {
   Download,
@@ -131,21 +132,10 @@ export default function TravelVault({
     setErrorMsg(null);
 
     try {
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      formData.append("folder", `aero-travel/trips/${tripId}/vault`);
-
-      const uploadRes = await fetch("/api/cloudinary/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const uploadData = await uploadRes.json();
-
-      if (!uploadRes.ok) {
-        setErrorMsg(uploadData.error || "Upload failed.");
-        setIsUploading(false);
-        return;
-      }
+      const uploadData = await uploadFileToCloudinary(
+        selectedFile,
+        `aero-travel/trips/${tripId}/vault`
+      );
 
       const shortName = user.displayName?.split(" ")[0] || "Someone";
       await addDoc(collection(db, "trips", tripId, "vault"), {

@@ -14,6 +14,7 @@ import TravelerBioModal, { TravelerProfile } from "../../components/TravelerBioM
 import LoadingWidget from "../../components/LoadingWidget";
 import { sendGroupNotification } from "../../lib/notifications";
 import { cleanupTripDocumentsOnExpiry, deleteCloudinaryAssetIfUnused, isTripExpired } from "../../lib/tripCleanup";
+import { uploadFileToCloudinary } from "../../lib/cloudinaryClient";
 import { useTravelerAuth } from "../../lib/useTravelerAuth";
 import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, Plane, MessageSquare, Send, Loader2, ArrowLeft, Trash2, Smile, Check, CheckCheck, Clock, Eye, Info, History, LogOut, Paperclip, FileText, Download, ExternalLink, BookmarkPlus, Image as ImageIcon } from "lucide-react";
 import EmojiPicker from 'emoji-picker-react';
@@ -278,32 +279,28 @@ export default function TripChatPage() {
 
       if (fileToUpload) {
         setIsUploadingFile(true);
-        const formData = new FormData();
-        formData.append("file", fileToUpload);
-        formData.append("folder", `aero-travel/trips/${tripId}/chat`);
-
-        const uploadRes = await fetch("/api/cloudinary/upload", {
-          method: "POST",
-          body: formData,
-        });
-        const uploadData = await uploadRes.json();
-
-        if (!uploadRes.ok) {
-          setUploadError(uploadData.error || "File upload failed.");
+        try {
+          const uploadData = await uploadFileToCloudinary(
+            fileToUpload,
+            `aero-travel/trips/${tripId}/chat`
+          );
+          attachment = {
+            url: uploadData.url,
+            publicId: uploadData.publicId,
+            resourceType: uploadData.resourceType,
+            fileName: uploadData.fileName,
+            mimeType: uploadData.mimeType,
+            bytes: uploadData.bytes,
+          };
+        } catch (uploadErr) {
+          setUploadError(
+            uploadErr instanceof Error ? uploadErr.message : "File upload failed."
+          );
           setPendingFile(fileToUpload);
           setNewMessage(messageText);
           setIsUploadingFile(false);
           return;
         }
-
-        attachment = {
-          url: uploadData.url,
-          publicId: uploadData.publicId,
-          resourceType: uploadData.resourceType,
-          fileName: uploadData.fileName,
-          mimeType: uploadData.mimeType,
-          bytes: uploadData.bytes,
-        };
       }
 
       const shortName = user.displayName?.split(' ')[0] || "Someone";
@@ -549,7 +546,7 @@ export default function TripChatPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar z-10 flex flex-col relative">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 md:p-8 custom-scrollbar z-10 flex flex-col relative">
           {isLoading ? (
             <div className="flex-1 flex items-center justify-center"><Loader2 className="h-8 w-8 text-emerald-500 animate-spin" /></div>
           ) : messages.length === 0 ? (
@@ -602,7 +599,7 @@ export default function TripChatPage() {
                         </button>
                       )}
 
-                      <div className={`flex items-end gap-3 max-w-[85%] md:max-w-[70%] relative ${isMe ? 'flex-row-reverse' : ''}`}>
+                      <div className={`flex items-end gap-2 sm:gap-3 max-w-[88%] sm:max-w-[80%] md:max-w-[70%] min-w-0 relative ${isMe ? 'flex-row-reverse' : ''}`}>
                         
                         {!isMe && (
                           <button
@@ -634,7 +631,7 @@ export default function TripChatPage() {
                         )}
 
                         <div 
-                          className={`px-5 py-3.5 rounded-3xl shadow-sm relative cursor-pointer ${
+                          className={`px-3.5 py-3 sm:px-5 sm:py-3.5 rounded-3xl shadow-sm relative cursor-pointer min-w-0 max-w-full overflow-hidden ${
                             isMe ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-br-sm" : "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 rounded-bl-sm"
                           }`}
                           onDoubleClick={() => setSelectedMessageId(msg.id)}

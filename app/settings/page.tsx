@@ -17,7 +17,8 @@ import {
   reauthenticateWithCredential,
   updatePassword
 } from "firebase/auth";
-import { auth, db } from "../lib/firebase"; 
+import { auth, db } from "../lib/firebase";
+import { uploadFileToCloudinary } from "../lib/cloudinaryClient";
 import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, User, Globe, Bell, Shield, LogOut, Save, CheckCircle2, BedDouble, Menu, X, Smartphone, Moon, Languages, Clock, Lock, Loader2, Camera, Plane, AlertTriangle, Info, KeyRound, MessageSquare, History, Trash2, UploadCloud } from "lucide-react";
 
 export default function SettingsPage() {
@@ -321,20 +322,10 @@ export default function SettingsPage() {
 
     setIsUploadingPhoto(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("folder", `aero-travel/avatars/${user.uid}`);
-
-      const res = await fetch("/api/cloudinary/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        showDialog("Upload Failed", data.error || "Could not upload profile photo.", "danger");
-        return;
-      }
+      const data = await uploadFileToCloudinary(
+        file,
+        `aero-travel/avatars/${user.uid}`
+      );
 
       if (photoPublicId) {
         await fetch("/api/cloudinary/upload", {
