@@ -1,5 +1,7 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import LoadingWidget from "../components/LoadingWidget";
+import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -35,9 +37,7 @@ interface Activity {
 
 export default function ItinerariesPage() {
   const router = useRouter();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-  
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>("");
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -84,30 +84,6 @@ export default function ItinerariesPage() {
   };
 
   const closeDialog = () => setDialog(prev => ({ ...prev, isOpen: false }));
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (!currentUser) {
-        router.push("/");
-      } else {
-        try {
-          const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-          
-          if (userDoc.exists() && userDoc.data().role === "hotel_partner") {
-            router.push("/partner/dashboard");
-            return;
-          }
-
-          setUser(currentUser);
-          setIsAuthLoading(false);
-          
-        } catch (error) {
-          console.error("Auth check error:", error);
-        }
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
 
   useEffect(() => {
     if (!user) return;
@@ -413,11 +389,7 @@ export default function ItinerariesPage() {
   };
 
   if (isAuthLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
 
   if (!user) return null;
@@ -429,7 +401,7 @@ export default function ItinerariesPage() {
   const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(avatarName)}&background=10b981&color=fff&length=1`;
 
   if (isLoading && trips.length === 0 && !selectedTripId) {
-      return <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950 transition-colors"><div className="animate-spin h-10 w-10 border-4 border-emerald-500 border-t-transparent rounded-full"></div></div>;
+      return <LoadingWidget fullScreen label="Loading itinerary" />;
   }
 
   return (

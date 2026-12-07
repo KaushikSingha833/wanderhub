@@ -1,12 +1,15 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import LoadingWidget from "../components/LoadingWidget";
+import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { collection, onSnapshot, query, orderBy, where, deleteDoc, doc, updateDoc, getDoc } from "firebase/firestore";
+import { collection, onSnapshot, query, orderBy, where, doc, updateDoc, getDoc } from "firebase/firestore";
 import { onAuthStateChanged, User as FirebaseUser, signOut } from "firebase/auth";
 import { auth, db } from "../lib/firebase";
+import { cleanupTripDocumentsOnExpiry, deleteTripCompletely, isTripExpired } from "../lib/tripCleanup";
 import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Users, LogOut, BedDouble, Menu, X, ArrowRight, Trash2, Archive, Plane, MessageSquare, Info, History, Check, RefreshCcw, Loader2, AlertTriangle } from "lucide-react";
 
 interface Trip {
@@ -19,6 +22,7 @@ interface Trip {
   adminId?: string;
   imageUrl?: string;
   status?: string;
+  docsCleanedOnExpiry?: boolean;
 }
 
 const TRAVEL_IMAGES = [
@@ -40,9 +44,7 @@ const getTripImage = (id: string) => {
 
 export default function HistoryPage() {
   const router = useRouter();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -72,34 +74,6 @@ export default function HistoryPage() {
 
   const closeDialog = () => setDialog(prev => ({ ...prev, isOpen: false }));
 
-  // 🛡️ SECURITY GUARD: Check if logged in
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (!currentUser) {
-        router.push("/"); // Kick to landing page if not logged in
-      } else {
-        try {
-          // Fetch user profile to check their role
-          const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-          
-          if (userDoc.exists() && userDoc.data().role === "hotel_partner") {
-            // Bouncer: Kick Hotel Partners OUT of the customer site!
-            router.push("/partner/dashboard");
-            return;
-          }
-  
-          // If they pass, let them in
-          setUser(currentUser);
-          setIsAuthLoading(false);
-          
-        } catch (error) {
-          console.error("Auth check error:", error);
-        }
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
-
   useEffect(() => {
     if (!user) return;
 
@@ -118,6 +92,13 @@ export default function HistoryPage() {
       }));
       setTrips(tripsData);
       setIsLoading(false);
+
+      // Ensure expired trips sitting in History also have their uploaded docs cleaned
+      tripsData.forEach((t) => {
+        if (isTripExpired(t.endDate) && !t.docsCleanedOnExpiry) {
+          cleanupTripDocumentsOnExpiry(t.id);
+        }
+      });
       
       // Clean up selected trips if they get deleted/restored externally
       setSelectedTrips(prev => {
@@ -159,12 +140,12 @@ export default function HistoryPage() {
     
     showDialog(
       "Delete Selected Trips?",
-      `Are you sure you want to permanently delete ${selectedTrips.size} trips from your history? This cannot be undone.`,
+      `Are you sure you want to permanently delete ${selectedTrips.size} trips along with all their chats, vault documents, and itinerary data? This cannot be undone.`,
       "danger",
       async () => {
         closeDialog();
         try {
-          await Promise.all(Array.from(selectedTrips).map(id => deleteDoc(doc(db, "trips", id))));
+          await Promise.all(Array.from(selectedTrips).map(id => deleteTripCompletely(id)));
           setSelectedTrips(new Set());
         } catch (error) {
           console.error("Error during bulk delete:", error);
@@ -182,12 +163,12 @@ export default function HistoryPage() {
     
     showDialog(
       "Delete Trip History?",
-      `Are you sure you want to permanently delete the history of "${tripTitle}"? This cannot be undone.`,
+      `Are you sure you want to permanently delete "${tripTitle}" along with all its chats, vault documents, and itinerary data? This cannot be undone.`,
       "danger",
       async () => {
         closeDialog();
         try {
-          await deleteDoc(doc(db, "trips", tripId));
+          await deleteTripCompletely(tripId);
           // Remove from selection if it was selected
           if (selectedTrips.has(tripId)) {
             const newSet = new Set(selectedTrips);
@@ -236,11 +217,7 @@ export default function HistoryPage() {
 
   // 🛡️ LOADING SCREEN: Hide page until verified
   if (isAuthLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
 
   if (!user) return null;
@@ -361,12 +338,7 @@ export default function HistoryPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-200">
                 {trips.map((trip) => {
                   
-                  // ✨ NEW DATE CHECK LOGIC
-                  const today = new Date();
-                  today.setHours(0, 0, 0, 0);
-                  const endDate = new Date(trip.endDate);
-                  endDate.setHours(0, 0, 0, 0);
-                  const isExpired = endDate.getTime() < today.getTime();
+                  const isExpired = isTripExpired(trip.endDate);
 
                   return (
                     <div key={trip.id} onClick={() => router.push(`/trips/${trip.id}`)} className={`group relative h-80 rounded-[2rem] overflow-hidden hover:-translate-y-2 transition-all duration-500 cursor-pointer bg-zinc-200 dark:bg-zinc-800 border-2 ${selectedTrips.has(trip.id) ? 'border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.2)]' : 'border-transparent shadow-sm hover:shadow-2xl hover:shadow-zinc-500/20 dark:hover:shadow-black/50'}`}>

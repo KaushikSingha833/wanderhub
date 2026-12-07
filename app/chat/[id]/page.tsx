@@ -9,9 +9,23 @@ import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, setDoc } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase";
 import NotificationBell from "../../components/NotificationBell";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import TravelerBioModal, { TravelerProfile } from "../../components/TravelerBioModal";
+import LoadingWidget from "../../components/LoadingWidget";
 import { sendGroupNotification } from "../../lib/notifications";
-import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, Plane, MessageSquare, Send, Loader2, ArrowLeft, Trash2, Smile, Check, CheckCheck, Clock, Eye, Info, History, LogOut } from "lucide-react";
+import { cleanupTripDocumentsOnExpiry, deleteCloudinaryAssetIfUnused, isTripExpired } from "../../lib/tripCleanup";
+import { useTravelerAuth } from "../../lib/useTravelerAuth";
+import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, Plane, MessageSquare, Send, Loader2, ArrowLeft, Trash2, Smile, Check, CheckCheck, Clock, Eye, Info, History, LogOut, Paperclip, FileText, Download, ExternalLink, BookmarkPlus, Image as ImageIcon } from "lucide-react";
 import EmojiPicker from 'emoji-picker-react';
+
+interface ChatAttachment {
+  url: string;
+  publicId: string;
+  resourceType: string;
+  fileName: string;
+  mimeType: string;
+  bytes: number;
+}
 
 interface Message {
   id: string;
@@ -21,7 +35,16 @@ interface Message {
   createdAt: any;
   seenBy?: string[];
   reactions?: Record<string, string[]>;
+  attachment?: ChatAttachment;
+  attachmentExpired?: boolean;
 }
+
+const formatBytes = (bytes?: number) => {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '🙏'];
 
@@ -29,12 +52,12 @@ export default function TripChatPage() {
   const params = useParams();
   const router = useRouter();
   const tripId = params.id as string;
-
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth({ redirectIfPartner: false });
   
   const [tripName, setTripName] = useState("Loading Trip...");
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
+  const [memberProfiles, setMemberProfiles] = useState<Record<string, TravelerProfile>>({});
+  const [viewingProfile, setViewingProfile] = useState<{ uid: string; fallbackName?: string } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -46,9 +69,17 @@ export default function TripChatPage() {
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [infoMessageId, setInfoMessageId] = useState<string | null>(null);
   const [typingUsers, setTypingUsers] = useState<string[]>([]);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [savedToVaultIds, setSavedToVaultIds] = useState<Record<string, boolean>>({});
+  const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
+  const [isDeletingMessage, setIsDeletingMessage] = useState(false);
+  const [isExpiredTrip, setIsExpiredTrip] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const touchTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -64,19 +95,9 @@ export default function TripChatPage() {
   }, []);
 
   useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
-      if (!currentUser) {
-        router.push("/"); 
-      } else {
-        setUser(currentUser);
-        setIsAuthLoading(false);
-      }
-    });
-    return () => unsubscribeAuth();
-  }, [router]);
-
-  useEffect(() => {
     if (!tripId || !user) return;
+
+    let profileUnsubs: Array<() => void> = [];
 
     const fetchTrip = async () => {
       const tripDoc = await getDoc(doc(db, "trips", tripId));
@@ -89,6 +110,50 @@ export default function TripChatPage() {
         }
         setTripName(data.title);
         setMemberNames(data.memberNames || {});
+        const expired = isTripExpired(data.endDate);
+        setIsExpiredTrip(expired);
+        if (expired && !data.docsCleanedOnExpiry) {
+          cleanupTripDocumentsOnExpiry(tripId);
+        }
+
+        const memberIds: string[] = Array.isArray(data.members) ? data.members : [];
+        profileUnsubs = memberIds.map((mUid) =>
+          onSnapshot(
+            doc(db, "users", mUid),
+            (snap) => {
+              const uData = snap.exists() ? snap.data() : {};
+              if (mUid === user.uid && user.photoURL && !uData.photoURL) {
+                setDoc(
+                  doc(db, "users", user.uid),
+                  {
+                    photoURL: user.photoURL,
+                    displayName: uData.displayName || user.displayName || "",
+                    email: uData.email || user.email || "",
+                  },
+                  { merge: true }
+                ).catch(() => {});
+              }
+              setMemberProfiles((prev) => ({
+                ...prev,
+                [mUid]: {
+                  uid: mUid,
+                  displayName: uData.displayName || data.memberNames?.[mUid] || "Traveler",
+                  email: uData.email || "",
+                  photoURL: uData.photoURL || (mUid === user.uid ? user.photoURL || "" : ""),
+                  bio: uData.bio || "",
+                  tagline: uData.tagline || "",
+                  travelStyle: uData.travelStyle || "",
+                  homeCity: uData.homeCity || "",
+                  languages: uData.languages || "",
+                  bucketList: uData.bucketList || "",
+                  socialHandle: uData.socialHandle || "",
+                  phoneNumber: uData.phoneNumber || "",
+                },
+              }));
+            },
+            (err) => console.warn("Profile listener error:", err)
+          )
+        );
       }
     };
     fetchTrip();
@@ -118,7 +183,11 @@ export default function TripChatPage() {
       setTypingUsers(typing);
     });
 
-    return () => { unsubscribeMessages(); unsubscribeTyping(); };
+    return () => {
+      unsubscribeMessages();
+      unsubscribeTyping();
+      profileUnsubs.forEach((unsub) => unsub());
+    };
   }, [tripId, user, router]);
 
   const handleInputText = (text: string) => {
@@ -145,12 +214,55 @@ export default function TripChatPage() {
     }, 2000);
   };
 
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError(null);
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError("File exceeds 10 MB limit.");
+      e.target.value = "";
+      return;
+    }
+    setPendingFile(file);
+    e.target.value = "";
+  };
+
+  const handleSaveAttachmentToVault = async (msg: Message) => {
+    if (!msg.attachment || !user) return;
+    try {
+      const shortName = user.displayName?.split(' ')[0] || "Someone";
+      const isImage = msg.attachment.mimeType.startsWith("image/");
+      await addDoc(collection(db, "trips", tripId, "vault"), {
+        title: msg.attachment.fileName,
+        category: isImage ? "Ticket / Photo" : "Document",
+        visibility: "group",
+        url: msg.attachment.url,
+        publicId: msg.attachment.publicId,
+        resourceType: msg.attachment.resourceType,
+        fileName: msg.attachment.fileName,
+        mimeType: msg.attachment.mimeType,
+        bytes: msg.attachment.bytes,
+        uploadedBy: user.uid,
+        uploadedByName: shortName,
+        createdAt: serverTimestamp(),
+      });
+      setSavedToVaultIds((prev) => ({ ...prev, [msg.id]: true }));
+    } catch (err) {
+      console.error("Failed to save to vault:", err);
+      setUploadError("Could not save document to Travel Vault.");
+    }
+  };
+
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !user) return;
+    if ((!newMessage.trim() && !pendingFile) || !user || isUploadingFile) return;
 
     const messageText = newMessage.trim();
-    setNewMessage(""); 
+    const fileToUpload = pendingFile;
+
+    setUploadError(null);
+    setNewMessage("");
+    setPendingFile(null);
     setShowEmojiPicker(false);
     setIsScrolled(false);
     
@@ -162,6 +274,38 @@ export default function TripChatPage() {
     setDoc(doc(db, "trips", tripId, "typing", user.uid), { isTyping: false }, { merge: true });
 
     try {
+      let attachment: ChatAttachment | undefined;
+
+      if (fileToUpload) {
+        setIsUploadingFile(true);
+        const formData = new FormData();
+        formData.append("file", fileToUpload);
+        formData.append("folder", `aero-travel/trips/${tripId}/chat`);
+
+        const uploadRes = await fetch("/api/cloudinary/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const uploadData = await uploadRes.json();
+
+        if (!uploadRes.ok) {
+          setUploadError(uploadData.error || "File upload failed.");
+          setPendingFile(fileToUpload);
+          setNewMessage(messageText);
+          setIsUploadingFile(false);
+          return;
+        }
+
+        attachment = {
+          url: uploadData.url,
+          publicId: uploadData.publicId,
+          resourceType: uploadData.resourceType,
+          fileName: uploadData.fileName,
+          mimeType: uploadData.mimeType,
+          bytes: uploadData.bytes,
+        };
+      }
+
       const shortName = user.displayName?.split(' ')[0] || "Someone";
       
       await addDoc(collection(db, "trips", tripId, "messages"), {
@@ -170,30 +314,50 @@ export default function TripChatPage() {
         senderName: shortName,
         createdAt: serverTimestamp(),
         seenBy: [],
-        reactions: {}
+        reactions: {},
+        ...(attachment ? { attachment } : {}),
       });
+
+      const notifSummary = attachment
+        ? `Shared ${attachment.fileName}${messageText ? `: ${messageText}` : ""}`
+        : messageText;
 
       await sendGroupNotification(
         tripId, 
         user.uid, 
         shortName,
-        messageText.length > 30 ? messageText.substring(0, 30) + '...' : messageText, 
+        notifSummary.length > 40 ? notifSummary.substring(0, 40) + '...' : notifSummary, 
         'chat'
       );
 
     } catch (error) {
       console.error("Error sending message:", error);
+      setUploadError("Failed to send message.");
+    } finally {
+      setIsUploadingFile(false);
     }
   };
 
-  const handleDeleteMessage = async (msgId: string) => {
-    if (confirm("Delete this message for everyone?")) {
-      try {
-        await deleteDoc(doc(db, "trips", tripId, "messages", msgId));
-        setSelectedMessageId(null);
-      } catch (err) {
-        console.error("Error deleting message:", err);
+  const handleConfirmDeleteMessage = async () => {
+    if (!messageToDelete || isDeletingMessage) return;
+    setIsDeletingMessage(true);
+    try {
+      if (messageToDelete.attachment?.publicId) {
+        await deleteCloudinaryAssetIfUnused(
+          tripId,
+          messageToDelete.attachment.publicId,
+          messageToDelete.attachment.resourceType || "image",
+          { collection: "messages", docId: messageToDelete.id }
+        );
       }
+      await deleteDoc(doc(db, "trips", tripId, "messages", messageToDelete.id));
+      setSelectedMessageId(null);
+      setMessageToDelete(null);
+    } catch (err) {
+      console.error("Error deleting message:", err);
+      setUploadError("Could not delete message.");
+    } finally {
+      setIsDeletingMessage(false);
     }
   };
 
@@ -277,11 +441,7 @@ export default function TripChatPage() {
   };
 
   if (isAuthLoading || !user) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen label="Loading chat" />;
   }
 
   return (
@@ -428,17 +588,49 @@ export default function TripChatPage() {
                       onClick={(e) => e.stopPropagation()} 
                     >
                       {showName && (
-                        <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5 ml-14">
-                          {msg.senderName}
-                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setViewingProfile({
+                              uid: msg.senderId,
+                              fallbackName: memberProfiles[msg.senderId]?.displayName || msg.senderName,
+                            })
+                          }
+                          className="text-[10px] font-bold text-zinc-500 hover:text-emerald-500 uppercase tracking-widest mb-1.5 ml-14 transition-colors text-left"
+                        >
+                          {memberProfiles[msg.senderId]?.displayName || msg.senderName}
+                        </button>
                       )}
 
                       <div className={`flex items-end gap-3 max-w-[85%] md:max-w-[70%] relative ${isMe ? 'flex-row-reverse' : ''}`}>
                         
                         {!isMe && (
-                          <div className={`h-8 w-8 rounded-full text-zinc-900 dark:text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-sm mb-1 ${showName ? 'bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700' : 'opacity-0'}`}>
-                            {msg.senderName.charAt(0).toUpperCase()}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewingProfile({
+                                uid: msg.senderId,
+                                fallbackName: memberProfiles[msg.senderId]?.displayName || msg.senderName,
+                              })
+                            }
+                            title={`View ${memberProfiles[msg.senderId]?.displayName || msg.senderName}'s profile`}
+                            className={`h-9 w-9 rounded-full text-zinc-900 dark:text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-sm mb-1 overflow-hidden transition-all hover:ring-2 hover:ring-emerald-500 ${
+                              showName
+                                ? 'bg-zinc-200 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 cursor-pointer'
+                                : 'opacity-0 pointer-events-none'
+                            }`}
+                          >
+                            {memberProfiles[msg.senderId]?.photoURL ? (
+                              <img
+                                src={memberProfiles[msg.senderId].photoURL}
+                                alt={msg.senderName}
+                                referrerPolicy="no-referrer"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              (memberProfiles[msg.senderId]?.displayName || msg.senderName).charAt(0).toUpperCase()
+                            )}
+                          </button>
                         )}
 
                         <div 
@@ -450,7 +642,89 @@ export default function TripChatPage() {
                           onTouchEnd={handleTouchEnd}
                           onTouchMove={handleTouchEnd}
                         >
-                          <p className="text-[15px] font-medium leading-relaxed break-words whitespace-pre-wrap">{renderMessageText(msg.text)}</p>
+                          {msg.attachment && (
+                            <div className={msg.text ? "mb-2.5" : ""}>
+                              {msg.attachment.mimeType.startsWith("image/") ? (
+                                <div className="space-y-2">
+                                  <a href={msg.attachment.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
+                                    <img
+                                      src={msg.attachment.url}
+                                      alt={msg.attachment.fileName}
+                                      className="max-h-64 w-full object-cover hover:scale-[1.02] transition-transform"
+                                    />
+                                  </a>
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <span className="truncate max-w-[180px] font-semibold opacity-80">{msg.attachment.fileName}</span>
+                                    <div className="flex items-center gap-1.5">
+                                      <a
+                                        href={`/api/cloudinary/download?url=${encodeURIComponent(msg.attachment.url)}&name=${encodeURIComponent(msg.attachment.fileName)}`}
+                                        onClick={(e) => e.stopPropagation()}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500/25 transition-colors"
+                                      >
+                                        <Download className="h-3 w-3" /> Download
+                                      </a>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); handleSaveAttachmentToVault(msg); }}
+                                        disabled={savedToVaultIds[msg.id]}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-500/15 hover:bg-zinc-500/25 font-bold transition-colors disabled:opacity-60"
+                                      >
+                                        <BookmarkPlus className="h-3 w-3" /> {savedToVaultIds[msg.id] ? "Saved" : "Vault"}
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className={`flex flex-col gap-2.5 p-3 rounded-2xl border ${isMe ? "bg-white/10 dark:bg-zinc-900/10 border-white/15 dark:border-zinc-900/15" : "bg-zinc-50 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700"}`}>
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                                      <FileText className="h-5 w-5" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-sm font-bold truncate">{msg.attachment.fileName}</p>
+                                      <p className="text-[11px] opacity-70 font-medium">{formatBytes(msg.attachment.bytes)}</p>
+                                    </div>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <a
+                                      href={msg.attachment.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-500/15 hover:bg-zinc-500/25 transition-colors"
+                                    >
+                                      <ExternalLink className="h-3.5 w-3.5" /> Open
+                                    </a>
+                                    <a
+                                      href={`/api/cloudinary/download?url=${encodeURIComponent(msg.attachment.url)}&name=${encodeURIComponent(msg.attachment.fileName)}`}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-white dark:text-zinc-950 hover:bg-emerald-400 transition-colors"
+                                    >
+                                      <Download className="h-3.5 w-3.5" /> Download
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); handleSaveAttachmentToVault(msg); }}
+                                      disabled={savedToVaultIds[msg.id]}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-500/15 hover:bg-zinc-500/25 transition-colors disabled:opacity-60"
+                                    >
+                                      <BookmarkPlus className="h-3.5 w-3.5" /> {savedToVaultIds[msg.id] ? "Saved" : "Save to Vault"}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {msg.attachmentExpired && !msg.attachment && (
+                            <p className="text-[11px] italic opacity-60 mb-1">
+                              Attachment removed after trip ended
+                            </p>
+                          )}
+
+                          {msg.text && (
+                            <p className="text-[15px] font-medium leading-relaxed break-words whitespace-pre-wrap">{renderMessageText(msg.text)}</p>
+                          )}
                           
                           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                             <div className={`absolute -bottom-3 ${isMe ? 'right-2' : 'left-2'} flex gap-1 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-white/10 rounded-full px-2 py-0.5 shadow-xl text-xs z-10`}>
@@ -486,7 +760,7 @@ export default function TripChatPage() {
                             )}
 
                             {isMe && (
-                              <button onClick={() => handleDeleteMessage(msg.id)} className="flex items-center gap-3 w-full px-3 py-2 text-sm font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors">
+                              <button onClick={() => { setMessageToDelete(msg); setSelectedMessageId(null); }} className="flex items-center gap-3 w-full px-3 py-2 text-sm font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-xl transition-colors">
                                 <Trash2 className="h-4 w-4" /> Delete for everyone
                               </button>
                             )}
@@ -513,7 +787,43 @@ export default function TripChatPage() {
         </main>
 
         <div className="bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-t border-zinc-200 dark:border-white/5 p-2 md:p-6 shrink-0 z-20 sticky bottom-0" onClick={e => e.stopPropagation()}>
+          {(pendingFile || uploadError) && (
+            <div className="max-w-4xl mx-auto mb-2.5 flex flex-wrap items-center gap-2">
+              {pendingFile && (
+                <div className="inline-flex items-center gap-2.5 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl px-3.5 py-2 text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                  {pendingFile.type.startsWith("image/") ? (
+                    <ImageIcon className="h-4 w-4 text-emerald-500 shrink-0" />
+                  ) : (
+                    <FileText className="h-4 w-4 text-emerald-500 shrink-0" />
+                  )}
+                  <span className="truncate max-w-[200px] sm:max-w-[300px]">{pendingFile.name}</span>
+                  <span className="text-zinc-400 font-medium">{formatBytes(pendingFile.size)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPendingFile(null)}
+                    className="p-0.5 rounded-full hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-500"
+                    title="Remove attachment"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+              {uploadError && (
+                <span className="text-xs font-bold text-rose-500 bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-full">
+                  {uploadError}
+                </span>
+              )}
+            </div>
+          )}
+
           <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto relative flex items-end gap-2 md:gap-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,.pdf,.doc,.docx,.txt,.csv,.xlsx,.xls"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
             
             <div className="relative flex-1 flex items-center">
               {showEmojiPicker && (
@@ -530,9 +840,20 @@ export default function TripChatPage() {
                 </div>
               )}
 
-              <button type="button" onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="absolute left-2 md:left-4 bottom-[8px] md:bottom-3 text-zinc-400 hover:text-emerald-500 transition-colors p-2">
+              <button type="button" onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="absolute left-1.5 md:left-3 bottom-[8px] md:bottom-3 text-zinc-400 hover:text-emerald-500 transition-colors p-2">
                 <Smile className="h-5 w-5 md:h-6 md:w-6" />
               </button>
+
+              {!isExpiredTrip && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Attach PDF, image, or document (max 10 MB)"
+                  className="absolute left-9 md:left-12 bottom-[8px] md:bottom-3 text-zinc-400 hover:text-emerald-500 transition-colors p-2"
+                >
+                  <Paperclip className="h-5 w-5 md:h-5 md:w-5" />
+                </button>
+              )}
 
               <textarea
                 ref={textareaRef}
@@ -545,7 +866,7 @@ export default function TripChatPage() {
                   }
                 }}
                 placeholder={isMobile ? "Message..." : "Type your message... (Shift+Enter for new line)"}
-                className={`w-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 rounded-3xl md:rounded-[28px] pl-12 pr-4 md:pl-14 md:pr-6 py-3 md:py-4 outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all font-medium text-sm md:text-base text-zinc-900 dark:text-white placeholder-zinc-500 resize-none ${isScrolled ? 'overflow-y-auto' : 'overflow-hidden'} min-h-[44px] md:min-h-[56px] max-h-[120px] leading-tight md:leading-[24px] custom-scrollbar`}
+                className={`w-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 rounded-3xl md:rounded-[28px] ${isExpiredTrip ? "pl-12 md:pl-14" : "pl-20 md:pl-24"} pr-4 md:pr-6 py-3 md:py-4 outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition-all font-medium text-sm md:text-base text-zinc-900 dark:text-white placeholder-zinc-500 resize-none ${isScrolled ? 'overflow-y-auto' : 'overflow-hidden'} min-h-[44px] md:min-h-[56px] max-h-[120px] leading-tight md:leading-[24px] custom-scrollbar`}
                 rows={1}
                 style={{ height: newMessage ? undefined : (isMobile ? '44px' : '56px') }}
               />
@@ -553,15 +874,44 @@ export default function TripChatPage() {
 
             <button
               type="submit"
-              disabled={!newMessage.trim()}
+              disabled={(!newMessage.trim() && !pendingFile) || isUploadingFile}
               className="h-[44px] w-[44px] md:h-[56px] md:w-[56px] shrink-0 bg-emerald-500 text-white dark:text-zinc-950 rounded-full flex items-center justify-center hover:bg-emerald-400 transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)] disabled:opacity-50 disabled:shadow-none disabled:bg-zinc-200 dark:disabled:bg-zinc-800 disabled:text-zinc-400 active:scale-95 group mb-[0px]"
             >
-              <Send className="h-5 w-5 md:h-6 w-6 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" />
+              {isUploadingFile ? (
+                <Loader2 className="h-5 w-5 md:h-6 md:w-6 animate-spin" />
+              ) : (
+                <Send className="h-5 w-5 md:h-6 w-6 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" />
+              )}
             </button>
           </form>
         </div>
 
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(messageToDelete)}
+        title="Delete Message?"
+        message={
+          messageToDelete?.attachment
+            ? `Delete this message and its attachment "${messageToDelete.attachment.fileName}" for everyone?`
+            : "Delete this message for everyone? This cannot be undone."
+        }
+        confirmText="Delete for Everyone"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={isDeletingMessage}
+        onConfirm={handleConfirmDeleteMessage}
+        onCancel={() => setMessageToDelete(null)}
+      />
+
+      <TravelerBioModal
+        isOpen={Boolean(viewingProfile)}
+        uid={viewingProfile?.uid || null}
+        fallbackName={viewingProfile?.fallbackName}
+        initialProfile={viewingProfile?.uid ? memberProfiles[viewingProfile.uid] : null}
+        isSelf={viewingProfile?.uid === user?.uid}
+        onClose={() => setViewingProfile(null)}
+      />
     </div>
   );
 }

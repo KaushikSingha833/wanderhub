@@ -5,13 +5,19 @@ import { doc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, upd
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { auth, db } from "../../lib/firebase"; 
 import { sendGroupNotification } from "../../lib/notifications";
-import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Clock, Crown, UserMinus, LogOut, Users, CheckSquare, Square, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, ThumbsUp, Loader2, Star } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion"; 
+import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Clock, Crown, UserMinus, LogOut, Users, CheckSquare, Square, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, ThumbsUp, Loader2, Star, FolderLock } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import TravelVault from "../../components/TravelVault";
+import ConfirmDialog from "../../components/ConfirmDialog";
+import TravelerBioModal, { TravelerProfile } from "../../components/TravelerBioModal";
+import LoadingWidget from "../../components/LoadingWidget";
+import { cleanupTripDocumentsOnExpiry, isTripExpired } from "../../lib/tripCleanup";
+import { useTravelerAuth } from "../../lib/useTravelerAuth";
 
 interface Trip {
   id: string; title: string; startDate: string; endDate: string; inviteCode?: string;
   adminId?: string; members?: string[]; memberNames?: Record<string, string>;
-  imageUrl?: string; 
+  imageUrl?: string; docsCleanedOnExpiry?: boolean;
 }
 
 interface Activity { 
@@ -88,15 +94,15 @@ export default function TripDetails() {
   const params = useParams(); 
   const router = useRouter(); 
   const tripId = params.id as string;
-  
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth();
   
   const [trip, setTrip] = useState<Trip | null>(null);
+  const [memberProfiles, setMemberProfiles] = useState<Record<string, TravelerProfile>>({});
+  const [viewingProfile, setViewingProfile] = useState<{ uid: string; fallbackName?: string } | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [packingItems, setPackingItems] = useState<PackingItem[]>([]);
   
-  const [activeTab, setActiveTab] = useState<"itinerary" | "voting">("itinerary");
+  const [activeTab, setActiveTab] = useState<"itinerary" | "voting" | "vault">("itinerary");
   const [polls, setPolls] = useState<HotelPoll[]>([]);
   const [swipeDirection, setSwipeDirection] = useState<"left" | "right" | null>(null);
 
@@ -108,35 +114,18 @@ export default function TripDetails() {
   
   const [actTitle, setActTitle] = useState(""); const [actType, setActType] = useState("activity");
   const [actDate, setActDate] = useState(""); const [actTime, setActTime] = useState("");
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    message: string;
+    confirmText: string;
+    action: () => Promise<void>;
+  } | null>(null);
+  const [isConfirmLoading, setIsConfirmLoading] = useState(false);
   const [actLocation, setActLocation] = useState(""); 
   const [actNotes, setActNotes] = useState("");
   const [actTrackingNum, setActTrackingNum] = useState("");
   
   const [newItemName, setNewItemName] = useState("");
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (!currentUser) {
-        router.push("/"); 
-      } else {
-        try {
-          const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-          
-          if (userDoc.exists() && userDoc.data().role === "hotel_partner") {
-            router.push("/partner/dashboard");
-            return;
-          }
-
-          setUser(currentUser);
-          setIsAuthLoading(false);
-          
-        } catch (error) {
-          console.error("Auth check error:", error);
-        }
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
 
   useEffect(() => {
     if (!tripId || !user) return;
@@ -150,6 +139,9 @@ export default function TripDetails() {
           return;
         }
         setTrip({ id: docSnap.id, ...(data as Omit<Trip, 'id'>) });
+        if (isTripExpired(data.endDate) && !data.docsCleanedOnExpiry) {
+          cleanupTripDocumentsOnExpiry(tripId);
+        }
       }
     });
 
@@ -175,6 +167,35 @@ export default function TripDetails() {
   useEffect(() => {
     if (!trip || !user || !trip.members?.includes(user.uid)) return;
 
+    const loadCrewProfiles = async () => {
+      const memberIds = trip.members || [];
+      if (memberIds.length === 0) return;
+      const snaps = await Promise.all(
+        memberIds.map((mUid) => getDoc(doc(db, "users", mUid)).catch(() => null))
+      );
+      const profilesMap: Record<string, TravelerProfile> = {};
+      memberIds.forEach((mUid, idx) => {
+        const snap = snaps[idx];
+        const uData = snap && snap.exists() ? snap.data() : {};
+        profilesMap[mUid] = {
+          uid: mUid,
+          displayName: uData.displayName || trip.memberNames?.[mUid] || "Traveler",
+          email: uData.email || "",
+          photoURL: uData.photoURL || "",
+          bio: uData.bio || "",
+          tagline: uData.tagline || "",
+          travelStyle: uData.travelStyle || "",
+          homeCity: uData.homeCity || "",
+          languages: uData.languages || "",
+          bucketList: uData.bucketList || "",
+          socialHandle: uData.socialHandle || "",
+          phoneNumber: uData.phoneNumber || "",
+        };
+      });
+      setMemberProfiles(profilesMap);
+    };
+    loadCrewProfiles();
+
     const savedName = trip.memberNames?.[user.uid];
     const realAuthName = user.displayName || user.email?.split('@')[0] || "Traveler";
 
@@ -185,18 +206,22 @@ export default function TripDetails() {
     }
   }, [trip, user, tripId]);
 
-  const handleRemoveMember = async (memberUid: string, memberName: string) => {
+  const handleRemoveMember = (memberUid: string, memberName: string) => {
     const isSelf = memberUid === user?.uid;
-    const confirmMessage = isSelf ? "Are you sure you want to leave this trip?" : `Are you sure you want to kick ${memberName} out?`;
-    if (!confirm(confirmMessage)) return;
-
-    try {
-      await updateDoc(doc(db, "trips", tripId), {
-        members: arrayRemove(memberUid),
-        [`memberNames.${memberUid}`]: deleteField()
-      });
-      if (isSelf) router.push("/");
-    } catch (error) { console.error("Error removing member:", error); }
+    setConfirmState({
+      title: isSelf ? "Leave Trip?" : "Remove Member?",
+      message: isSelf
+        ? "Are you sure you want to leave this trip?"
+        : `Are you sure you want to remove ${memberName} from this trip?`,
+      confirmText: isSelf ? "Leave Trip" : "Remove Member",
+      action: async () => {
+        await updateDoc(doc(db, "trips", tripId), {
+          members: arrayRemove(memberUid),
+          [`memberNames.${memberUid}`]: deleteField()
+        });
+        if (isSelf) router.push("/");
+      },
+    });
   };
 
   const openAddModal = () => {
@@ -236,11 +261,15 @@ export default function TripDetails() {
     finally { setIsSubmitting(false); }
   };
 
-  const handleDeleteActivity = async (id: string) => {
-    if (confirm("Are you sure you want to delete this activity?")) {
-      try { await deleteDoc(doc(db, "activities", id)); }
-      catch (error) { console.error("Error deleting activity:", error); }
-    }
+  const handleDeleteActivity = (id: string) => {
+    setConfirmState({
+      title: "Delete Activity?",
+      message: "Are you sure you want to remove this event from the itinerary? This cannot be undone.",
+      confirmText: "Delete Event",
+      action: async () => {
+        await deleteDoc(doc(db, "activities", id));
+      },
+    });
   };
 
   const closeActivityModal = () => {
@@ -302,19 +331,11 @@ export default function TripDetails() {
   };
 
   if (isAuthLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-black">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
 
   if (isLoading || !user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-black transition-colors">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen label="Loading trip" />;
   }
 
   if (!trip) {
@@ -393,6 +414,12 @@ export default function TripDetails() {
             >
               <Flame className="h-4 w-4 mr-2" /> Voting Room
               {unvotedPolls.length > 0 && <span className="ml-2 bg-emerald-500 text-white dark:text-zinc-950 text-[10px] shadow-[0_0_10px_rgba(16,185,129,0.3)] font-black px-2 py-0.5 rounded-full">{unvotedPolls.length}</span>}
+            </button>
+            <button
+              onClick={() => setActiveTab("vault")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "vault" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+            >
+              <FolderLock className="h-4 w-4 mr-2" /> Travel Vault
             </button>
           </div>
 
@@ -639,6 +666,10 @@ export default function TripDetails() {
             </div>
           )}
 
+          {activeTab === "vault" && user && (
+            <TravelVault tripId={tripId} user={user} isExpired={isTripExpired(trip?.endDate)} />
+          )}
+
         </div>
 
         <div className="xl:col-span-1 space-y-8">
@@ -652,18 +683,35 @@ export default function TripDetails() {
                 const memberName = trip.memberNames?.[memberUid] || "Unknown Traveler";
 
                 return (
-                  <div key={memberUid} className="flex items-center justify-between p-3 bg-zinc-50 dark:bg-white/5 rounded-2xl border border-zinc-200 dark:border-white/5 transition-colors group/member hover:border-zinc-300 dark:hover:border-white/10">
-                    <div className="flex items-center gap-4">
-                      <div className="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-sm dark:shadow-[0_0_10px_rgba(0,0,0,0.5)]">
-                        {memberName.charAt(0).toUpperCase()}
+                  <div key={memberUid} className="flex items-center justify-between p-3 bg-zinc-50 dark:bg-white/5 rounded-2xl border border-zinc-200 dark:border-white/5 transition-colors group/member hover:border-emerald-500/40">
+                    <button
+                      type="button"
+                      onClick={() => setViewingProfile({ uid: memberUid, fallbackName: memberProfiles[memberUid]?.displayName || memberName })}
+                      className="flex items-center gap-4 text-left flex-1 min-w-0 cursor-pointer"
+                    >
+                      <div className="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-900 border border-zinc-300 dark:border-white/10 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-sm dark:shadow-[0_0_10px_rgba(0,0,0,0.5)] overflow-hidden shrink-0 group-hover/member:ring-2 group-hover/member:ring-emerald-500 transition-all">
+                        {memberProfiles[memberUid]?.photoURL ? (
+                          <img
+                            src={memberProfiles[memberUid].photoURL}
+                            alt={memberName}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          memberName.charAt(0).toUpperCase()
+                        )}
                       </div>
-                      <div>
-                        <p className="font-bold text-sm text-zinc-900 dark:text-white flex items-center tracking-tight">
-                          {memberName} {isMe && <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-400 ml-2 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">You</span>}
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-zinc-900 dark:text-white flex items-center tracking-tight truncate">
+                          {memberProfiles[memberUid]?.displayName || memberName} {isMe && <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-400 ml-2 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">You</span>}
                         </p>
-                        {isThisMemberAdmin && <p className="text-[10px] font-bold tracking-widest text-emerald-500 uppercase flex items-center mt-1"><Crown className="h-3 w-3 mr-1"/> Admin</p>}
+                        {isThisMemberAdmin ? (
+                          <p className="text-[10px] font-bold tracking-widest text-emerald-500 uppercase flex items-center mt-1"><Crown className="h-3 w-3 mr-1"/> Admin</p>
+                        ) : memberProfiles[memberUid]?.tagline ? (
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">{memberProfiles[memberUid].tagline}</p>
+                        ) : null}
                       </div>
-                    </div>
+                    </button>
                     {isAdmin && !isMe && (
                       <button onClick={() => handleRemoveMember(memberUid, memberName)} className="text-zinc-500 hover:text-rose-500 transition-colors p-2 bg-white dark:bg-zinc-900 rounded-full opacity-100 lg:opacity-0 group-hover/member:opacity-100 shadow-sm border border-zinc-200 dark:border-white/5 hover:border-rose-500/50" title="Remove Member">
                         <UserMinus className="h-4 w-4" />
@@ -798,6 +846,38 @@ export default function TripDetails() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmState)}
+        title={confirmState?.title || ""}
+        message={confirmState?.message || ""}
+        confirmText={confirmState?.confirmText || "Confirm"}
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={isConfirmLoading}
+        onConfirm={async () => {
+          if (!confirmState || isConfirmLoading) return;
+          setIsConfirmLoading(true);
+          try {
+            await confirmState.action();
+            setConfirmState(null);
+          } catch (error) {
+            console.error("Confirm action error:", error);
+          } finally {
+            setIsConfirmLoading(false);
+          }
+        }}
+        onCancel={() => setConfirmState(null)}
+      />
+
+      <TravelerBioModal
+        isOpen={Boolean(viewingProfile)}
+        uid={viewingProfile?.uid || null}
+        fallbackName={viewingProfile?.fallbackName}
+        initialProfile={viewingProfile?.uid ? memberProfiles[viewingProfile.uid] : null}
+        isSelf={viewingProfile?.uid === user?.uid}
+        onClose={() => setViewingProfile(null)}
+      />
 
     </div>
   );

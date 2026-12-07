@@ -1,6 +1,8 @@
 "use client";
 import Sidebar from "../components/Sidebar";
 import ChatTextureBackground from "../components/ChatTextureBackground";
+import LoadingWidget from "../components/LoadingWidget";
+import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -23,24 +25,10 @@ interface Trip {
 
 export default function ChatHubPage() {
   const router = useRouter();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-  
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth({ redirectIfPartner: false });
   const [trips, setTrips] = useState<Trip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (!currentUser) {
-        router.push("/");
-      } else {
-        setUser(currentUser);
-        setIsAuthLoading(false);
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
 
   useEffect(() => {
     if (!user) return;
@@ -75,11 +63,7 @@ export default function ChatHubPage() {
   };
 
   if (isAuthLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
 
   return (

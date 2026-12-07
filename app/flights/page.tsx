@@ -1,5 +1,7 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import LoadingWidget from "../components/LoadingWidget";
+import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
@@ -50,9 +52,7 @@ const AIRPORT_DATABASE = [
 export default function FlightsPage() {
   const router = useRouter();
   const { symbol } = useCurrency();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-  
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // --- CUSTOM UI ALERT STATE ---
@@ -135,30 +135,6 @@ export default function FlightsPage() {
       return prev.slice(0, passengers);
     });
   }, [passengers]);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (!currentUser) {
-        router.push("/"); 
-      } else {
-        try {
-          const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-          
-          if (userDoc.exists() && userDoc.data().role === "hotel_partner") {
-            router.push("/partner/dashboard");
-            return;
-          }
-
-          setUser(currentUser);
-          setIsAuthLoading(false);
-          
-        } catch (error) {
-          console.error("Auth check error:", error);
-        }
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
 
   useEffect(() => {
     if (!user) return;
@@ -467,11 +443,7 @@ export default function FlightsPage() {
   };
 
   if (isAuthLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
 
   return (

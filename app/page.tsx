@@ -1,7 +1,7 @@
 "use client";
 import Sidebar from "./components/Sidebar";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect } from "react";
 import { useRouter } from "next/navigation";
 import { collection, addDoc, onSnapshot, query, orderBy, where, getDocs, getDoc, doc, updateDoc, arrayUnion, deleteDoc, setDoc } from "firebase/firestore";
 import {
@@ -19,6 +19,8 @@ import { auth, db } from "./lib/firebase";
 import { Map, Calendar, Plus, PlaneTakeoff, Globe, Clock, User as UserIcon, Users, LogOut, Menu, X, ArrowRight, ArrowLeft, Archive, Lock, Mail, Eye, EyeOff, Sparkles, Building2, AlertCircle, ShieldCheck, Zap, Loader2, CheckCircle2, Info, AlertTriangle } from "lucide-react";
 import TripWrappedModal from "./components/TripWrappedModal";
 import LandingPage from "./components/LandingPage";
+import LoadingWidget from "./components/LoadingWidget";
+import { cleanupTripDocumentsOnExpiry } from "./lib/tripCleanup";
 
 interface Trip {
   id: string;
@@ -134,6 +136,21 @@ export default function Home() {
 
   const closeDialog = () => setDialog(prev => ({ ...prev, isOpen: false }));
 
+  // Fast pre-paint auth check when navigating back to Dashboard
+  useLayoutEffect(() => {
+    const current = auth.currentUser;
+    if (!current) return;
+    setUser(current);
+    try {
+      const cachedRole = sessionStorage.getItem(`aero_role_${current.uid}`);
+      if (cachedRole && cachedRole !== "hotel_partner") {
+        setIsAuthLoading(false);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   // 🛡️ SECURITY GUARD: Travelers Only
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -143,10 +160,25 @@ export default function Home() {
         setIsAuthLoading(false);
       } else {
         try {
+          const cachedRole = sessionStorage.getItem(`aero_role_${currentUser.uid}`);
+          if (cachedRole && cachedRole !== "hotel_partner") {
+            setUser(currentUser);
+            setIsAuthLoading(false);
+          }
+        } catch {
+          // Ignore storage errors
+        }
+        try {
           // Fetch user profile to check their role
           const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-          
-          if (userDoc.exists() && userDoc.data().role === "hotel_partner") {
+          const role = userDoc.exists() ? userDoc.data().role || "traveler" : "traveler";
+          try {
+            sessionStorage.setItem(`aero_role_${currentUser.uid}`, role);
+          } catch {
+            // Ignore storage errors
+          }
+
+          if (role === "hotel_partner") {
             // Bouncer: Kick Hotel Partners OUT of the customer site!
             router.push("/partner/dashboard");
             return;
@@ -195,6 +227,7 @@ export default function Home() {
         if (trip.endDate && trip.endDate < todayStr) {
           // Auto-archive it in Firebase so it moves to the History page permanently
           updateDoc(doc(db, "trips", trip.id), { status: "archived" }).catch(console.error);
+          cleanupTripDocumentsOnExpiry(trip.id);
           if (!recentlyCompleted) recentlyCompleted = trip; // Set the wrapped trip
         } else {
           activeTrips.push(trip);
@@ -488,7 +521,7 @@ export default function Home() {
     }
   };
 
-  if (isAuthLoading) return <div className="h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950"><div className="animate-spin h-10 w-10 border-4 border-emerald-600 border-t-transparent rounded-full"></div></div>;
+  if (isAuthLoading) return <LoadingWidget fullScreen />;
 
   // ==========================================
   // UN-AUTHENTICATED FLOW (LANDING PAGE OR LOGIN)

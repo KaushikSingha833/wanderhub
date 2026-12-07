@@ -1,7 +1,9 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import LoadingWidget from "../components/LoadingWidget";
+import { useTravelerAuth } from "../lib/useTravelerAuth";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { doc, getDoc, setDoc } from "firebase/firestore";
@@ -16,13 +18,11 @@ import {
   updatePassword
 } from "firebase/auth";
 import { auth, db } from "../lib/firebase"; 
-import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, User, Globe, Bell, Shield, LogOut, Save, CheckCircle2, BedDouble, Menu, X, Smartphone, Moon, Languages, Clock, Lock, Loader2, Camera, Plane, AlertTriangle, Info, KeyRound, MessageSquare, History } from "lucide-react";
+import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, User, Globe, Bell, Shield, LogOut, Save, CheckCircle2, BedDouble, Menu, X, Smartphone, Moon, Languages, Clock, Lock, Loader2, Camera, Plane, AlertTriangle, Info, KeyRound, MessageSquare, History, Trash2, UploadCloud } from "lucide-react";
 
 export default function SettingsPage() {
   const router = useRouter();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-  
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth({ redirectIfPartner: false });
   const [activeTab, setActiveTab] = useState("profile");
   
   // Mobile Menu State
@@ -30,7 +30,17 @@ export default function SettingsPage() {
   
   // Form States (Profile)
   const [displayName, setDisplayName] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoPublicId, setPhotoPublicId] = useState("");
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [bio, setBio] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [travelStyle, setTravelStyle] = useState("Adventure");
+  const [languages, setLanguages] = useState("");
+  const [bucketList, setBucketList] = useState("");
+  const [socialHandle, setSocialHandle] = useState("");
+  const [emergencyContact, setEmergencyContact] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [homeCity, setHomeCity] = useState("");
 
@@ -94,24 +104,12 @@ export default function SettingsPage() {
     }
   };
 
-  // 🛡️ 1. SECURITY GUARD: Check if logged in
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (!currentUser) {
-        router.push("/"); // Kick to landing page if not logged in
-      } else {
-        setUser(currentUser);
-        setIsAuthLoading(false); // Valid user, proceed to loading their data
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
-
   // 2. FETCH PREFERENCES (Only runs once user is verified)
   useEffect(() => {
     if (!user) return;
 
     setDisplayName(user.displayName || "");
+    setPhotoUrl(user.photoURL || "");
     
     const fetchPreferences = async () => {
       try {
@@ -124,6 +122,25 @@ export default function SettingsPage() {
           if (data.language) setLanguage(data.language);
           if (data.timeZone) setTimeZone(data.timeZone);
           if (data.bio) setBio(data.bio);
+          if (data.tagline) setTagline(data.tagline);
+          if (data.travelStyle) setTravelStyle(data.travelStyle);
+          if (data.languages) setLanguages(data.languages);
+          if (data.bucketList) setBucketList(data.bucketList);
+          if (data.socialHandle) setSocialHandle(data.socialHandle);
+          if (data.emergencyContact) setEmergencyContact(data.emergencyContact);
+          if (data.photoURL) setPhotoUrl(data.photoURL);
+          else if (user.photoURL) {
+            setDoc(
+              doc(db, "users", user.uid),
+              {
+                photoURL: user.photoURL,
+                displayName: data.displayName || user.displayName || "",
+                email: data.email || user.email || "",
+              },
+              { merge: true }
+            ).catch(() => {});
+          }
+          if (data.photoPublicId) setPhotoPublicId(data.photoPublicId);
           if (data.phoneNumber) setPhoneNumber(data.phoneNumber);
           if (data.homeCity) setHomeCity(data.homeCity);
           if (data.emailAlerts !== undefined) setEmailAlerts(data.emailAlerts);
@@ -182,7 +199,10 @@ export default function SettingsPage() {
       }
 
       await setDoc(doc(db, "users", user.uid), {
-        currency, language, timeZone, bio, phoneNumber, homeCity,
+        displayName: displayName.trim() || user.displayName || "",
+        email: user.email || "",
+        photoURL: photoUrl || user.photoURL || "",
+        currency, language, timeZone, bio, tagline, travelStyle, languages, bucketList, socialHandle, emergencyContact, phoneNumber, homeCity,
         emailAlerts, pushAlerts, smsAlerts, twoFactorAuth,
         updatedAt: new Date()
       }, { merge: true });
@@ -284,6 +304,104 @@ export default function SettingsPage() {
     );
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    e.target.value = "";
+
+    if (!file.type.startsWith("image/")) {
+      showDialog("Invalid File", "Please choose an image file (JPG, PNG, or WebP).", "warning");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      showDialog("Image Too Large", "Please choose a profile image smaller than 5 MB.", "warning");
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("folder", `aero-travel/avatars/${user.uid}`);
+
+      const res = await fetch("/api/cloudinary/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showDialog("Upload Failed", data.error || "Could not upload profile photo.", "danger");
+        return;
+      }
+
+      if (photoPublicId) {
+        await fetch("/api/cloudinary/upload", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ publicId: photoPublicId, resourceType: "image" }),
+        }).catch(() => {});
+      }
+
+      await updateProfile(user, { photoURL: data.url });
+
+      try {
+        await setDoc(
+          doc(db, "users", user.uid),
+          { photoURL: data.url, photoPublicId: data.publicId, updatedAt: new Date() },
+          { merge: true }
+        );
+      } catch (firestoreErr) {
+        console.warn("Firestore user profile sync skipped:", firestoreErr);
+      }
+
+      setPhotoUrl(data.url);
+      setPhotoPublicId(data.publicId);
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+    } catch (error) {
+      console.error("Avatar upload error:", error);
+      showDialog("Upload Failed", "Could not upload profile photo. Please try again.", "danger");
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!user || isUploadingPhoto) return;
+    setIsUploadingPhoto(true);
+    try {
+      if (photoPublicId) {
+        await fetch("/api/cloudinary/upload", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ publicId: photoPublicId, resourceType: "image" }),
+        }).catch(() => {});
+      }
+
+      await updateProfile(user, { photoURL: "" });
+
+      try {
+        await setDoc(
+          doc(db, "users", user.uid),
+          { photoURL: "", photoPublicId: "", updatedAt: new Date() },
+          { merge: true }
+        );
+      } catch (firestoreErr) {
+        console.warn("Firestore user profile sync skipped:", firestoreErr);
+      }
+
+      setPhotoUrl("");
+      setPhotoPublicId("");
+    } catch (error) {
+      console.error("Remove avatar error:", error);
+      showDialog("Error", "Could not remove profile photo.", "danger");
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
   const handleLogout = () => {
     signOut(auth);
     router.push("/");
@@ -299,11 +417,7 @@ export default function SettingsPage() {
 
   // 🛡️ LOADING SCREEN: Hide page until verified and preferences are loaded
   if (isAuthLoading || isLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
   
   if (!user) return null;
@@ -385,10 +499,17 @@ export default function SettingsPage() {
                     </div>
                     
                     <div className="flex flex-col sm:flex-row items-start sm:items-center gap-8 pb-10 border-b border-zinc-100 dark:border-zinc-800">
-                      <div className="relative group">
-                        {/* ✨ UPDATED AVATAR IMPLEMENTATION */}
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleAvatarUpload}
+                        className="hidden"
+                      />
+
+                      <div className="relative group shrink-0">
                         <img 
-                          src={user?.photoURL || fallbackAvatar} 
+                          src={photoUrl || fallbackAvatar} 
                           alt="Profile" 
                           referrerPolicy="no-referrer"
                           onError={(e) => {
@@ -397,33 +518,65 @@ export default function SettingsPage() {
                           }}
                           className="h-28 w-28 rounded-full border border-zinc-200 dark:border-zinc-800 shadow-md object-cover" 
                         />
-                        {isGoogleUser && (
-                          <div onClick={() => handleGoogleAlert("photo")} className="absolute inset-0 bg-black/60 rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
+                        <button
+                          type="button"
+                          onClick={() => avatarInputRef.current?.click()}
+                          disabled={isUploadingPhoto}
+                          title="Upload profile photo from device"
+                          className={`absolute inset-0 bg-black/60 rounded-full transition-opacity flex items-center justify-center cursor-pointer ${
+                            isUploadingPhoto ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                          }`}
+                        >
+                          {isUploadingPhoto ? (
+                            <Loader2 className="h-6 w-6 text-white animate-spin" />
+                          ) : (
                             <Camera className="h-6 w-6 text-white" />
-                          </div>
-                        )}
+                          )}
+                        </button>
                       </div>
+
                       <div>
                         <p className="text-[10px] font-bold text-zinc-500 dark:text-zinc-400 mb-2 uppercase tracking-widest">Profile Picture</p>
-                        
-                        {isGoogleUser ? (
-                          <>
-                            <p className="text-xs md:text-sm font-medium text-zinc-900 dark:text-zinc-300 mb-5 max-w-sm leading-relaxed">Your photo is securely managed by your Google Account.</p>
-                            <button onClick={() => handleGoogleAlert("photo")} className="bg-transparent text-zinc-900 dark:text-white px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors border border-zinc-300 dark:border-zinc-700 active:scale-95">Update on Google</button>
-                          </>
-                        ) : (
-                          <>
-                            <p className="text-xs md:text-sm font-medium text-zinc-900 dark:text-zinc-300 mb-5 max-w-sm leading-relaxed">Your avatar is automatically generated from your display name.</p>
-                            <div className="bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest inline-block border border-transparent">Managed Locally</div>
-                          </>
-                        )}
+                        <p className="text-xs md:text-sm font-medium text-zinc-900 dark:text-zinc-300 mb-5 max-w-sm leading-relaxed">
+                          Upload a photo from your device (JPG, PNG, or WebP up to 5 MB).
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => avatarInputRef.current?.click()}
+                            disabled={isUploadingPhoto}
+                            className="inline-flex items-center gap-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest hover:opacity-90 transition-all active:scale-95 disabled:opacity-50"
+                          >
+                            {isUploadingPhoto ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <UploadCloud className="h-3.5 w-3.5" />
+                            )}
+                            {isUploadingPhoto ? "Uploading..." : "Upload Photo"}
+                          </button>
+
+                          {photoUrl && (
+                            <button
+                              type="button"
+                              onClick={handleRemoveAvatar}
+                              disabled={isUploadingPhoto}
+                              className="inline-flex items-center gap-2 bg-transparent text-rose-500 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-widest hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors border border-rose-200 dark:border-rose-500/20 active:scale-95 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Remove
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                      <div className="md:col-span-2">
+                      <div>
                         <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Display Name</label>
                         <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-5 py-4 outline-none font-bold text-zinc-900 dark:text-white transition-all text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Travel Vibe / Tagline</label>
+                        <input type="text" value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="Sunrise chaser & street-food explorer" className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-5 py-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-600 text-sm" />
                       </div>
                       <div>
                         <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Email Address</label>
@@ -436,6 +589,41 @@ export default function SettingsPage() {
                       <div>
                         <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Home City</label>
                         <input type="text" value={homeCity} onChange={(e) => setHomeCity(e.target.value)} placeholder="Mumbai, India" className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-5 py-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-600 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Languages Spoken</label>
+                        <input type="text" value={languages} onChange={(e) => setLanguages(e.target.value)} placeholder="English, Hindi, Odia" className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-5 py-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-600 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Instagram / Social</label>
+                        <input type="text" value={socialHandle} onChange={(e) => setSocialHandle(e.target.value)} placeholder="@jack.travels" className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-5 py-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-600 text-sm" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Emergency Contact</label>
+                        <input type="text" value={emergencyContact} onChange={(e) => setEmergencyContact(e.target.value)} placeholder="Name • +91 98xxx xxxxx" className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-5 py-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-600 text-sm" />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2.5 ml-1">Travel Style</label>
+                        <div className="flex flex-wrap gap-2">
+                          {["Adventure", "Backpacker", "Luxury", "Slow Travel", "Road Tripper", "Digital Nomad", "Culture & Food"].map((style) => (
+                            <button
+                              key={style}
+                              type="button"
+                              onClick={() => setTravelStyle(style)}
+                              className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
+                                travelStyle === style
+                                  ? "bg-emerald-500 text-white dark:text-zinc-950 border-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.25)]"
+                                  : "bg-zinc-50 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:border-zinc-400"
+                              }`}
+                            >
+                              {style}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Dream Destinations / Bucket List</label>
+                        <input type="text" value={bucketList} onChange={(e) => setBucketList(e.target.value)} placeholder="Japan, Switzerland, Ladakh, Bali" className="w-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-5 py-4 outline-none font-bold text-zinc-900 dark:text-white transition-all placeholder:text-zinc-400 dark:placeholder:text-zinc-600 text-sm" />
                       </div>
                       <div className="md:col-span-2">
                         <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Short Bio</label>

@@ -1,5 +1,7 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import LoadingWidget from "../components/LoadingWidget";
+import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
@@ -20,9 +22,7 @@ const COLORS = ['#10b981', '#059669', '#34d399', '#0ea5e9', '#6366f1', '#8b5cf6'
 
 export default function ExpensesPage() {
   const router = useRouter();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth();
   const [trips, setTrips] = useState<Trip[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>("");
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -38,30 +38,6 @@ export default function ExpensesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { symbol, convert } = useCurrency();
-
-  useEffect(() => {
-      const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-        if (!currentUser) {
-          router.push("/");
-        } else {
-          try {
-            const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-            
-            if (userDoc.exists() && userDoc.data().role === "hotel_partner") {
-              router.push("/partner/dashboard");
-              return;
-            }
-  
-            setUser(currentUser);
-            setIsAuthLoading(false);
-            
-          } catch (error) {
-            console.error("Auth check error:", error);
-          }
-        }
-      });
-      return () => unsubscribe();
-    }, [router]);
 
   useEffect(() => {
     if (!user) return;
@@ -201,11 +177,7 @@ export default function ExpensesPage() {
   }, [expenses, totalSpent]);
 
   if (isAuthLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-zinc-950">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
 
   return (

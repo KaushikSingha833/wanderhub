@@ -1,5 +1,7 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import LoadingWidget from "../components/LoadingWidget";
+import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -10,31 +12,12 @@ import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, 
 
 export default function AboutPage() {
   const router = useRouter();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
-  
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const { user, isAuthLoading } = useTravelerAuth({ redirectIfPartner: false });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  // 🛡️ SECURITY GUARD: Check if logged in
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (!currentUser) {
-        router.push("/"); // Kick to landing page if not logged in
-      } else {
-        setUser(currentUser);
-        setIsAuthLoading(false); // Show the page
-      }
-    });
-    return () => unsubscribe();
-  }, [router]);
 
   // 🛡️ LOADING SCREEN: Hide page until verified
   if (isAuthLoading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-[#FDFDFD] dark:bg-[#030712]">
-        <Loader2 className="h-10 w-10 animate-spin text-emerald-500" />
-      </div>
-    );
+    return <LoadingWidget fullScreen />;
   }
 
   return (
