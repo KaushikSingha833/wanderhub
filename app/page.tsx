@@ -20,7 +20,14 @@ import { Map, Calendar, Plus, PlaneTakeoff, Globe, Clock, User as UserIcon, User
 import TripWrappedModal from "./components/TripWrappedModal";
 import LandingPage from "./components/LandingPage";
 import LoadingWidget from "./components/LoadingWidget";
+import SmartRecommendations from "./components/SmartRecommendations";
+import PendingInvitesBanner from "./components/PendingInvitesBanner";
 import { cleanupTripDocumentsOnExpiry } from "./lib/tripCleanup";
+import {
+  fetchPastTravelBuddies,
+  inviteTravelerToTrip,
+  TravelBuddy,
+} from "./lib/tripInvites";
 
 interface Trip {
   id: string;
@@ -113,6 +120,31 @@ export default function Home() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [joinCode, setJoinCode] = useState("");
+
+  // ✨ QUICK-INVITE BUDDIES STATE (CREATE TRIP)
+  const [pastBuddies, setPastBuddies] = useState<TravelBuddy[]>([]);
+  const [selectedBuddyUids, setSelectedBuddyUids] = useState<Set<string>>(new Set());
+  const [inviteEmailDraft, setInviteEmailDraft] = useState("");
+  const [queuedEmails, setQueuedEmails] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const pendingRedirect = sessionStorage.getItem("aero_post_login_redirect");
+      if (pendingRedirect && pendingRedirect.includes("/invite")) {
+        sessionStorage.removeItem("aero_post_login_redirect");
+        const url = new URL(pendingRedirect);
+        router.push(`${url.pathname}${url.search}`);
+      }
+    } catch {}
+  }, [user, router]);
+
+  useEffect(() => {
+    if (!isModalOpen || !user) return;
+    fetchPastTravelBuddies(user.uid)
+      .then(setPastBuddies)
+      .catch(() => {});
+  }, [isModalOpen, user]);
 
   // ✨ CUSTOM DIALOG STATE
   const [dialog, setDialog] = useState<{
@@ -432,12 +464,13 @@ export default function Home() {
       console.error("Failed to fetch image from Unsplash", err);
     }
 
+    const inviteCode = generateInviteCode();
     try {
-      await addDoc(collection(db, "trips"), {
+      const docRef = await addDoc(collection(db, "trips"), {
         title,
         startDate,
         endDate,
-        inviteCode: generateInviteCode(),
+        inviteCode,
         members: [user.uid],
         adminId: user.uid,
         memberNames: { [user.uid]: userName },
@@ -445,7 +478,58 @@ export default function Home() {
         status: "active",
         createdAt: new Date(),
       });
-      setTitle(""); setStartDate(""); setEndDate(""); setIsModalOpen(false);
+
+      const createdTripTarget = {
+        id: docRef.id,
+        title,
+        startDate,
+        endDate,
+        inviteCode,
+        members: [user.uid],
+      };
+
+      const selectedBuddies = pastBuddies.filter((b) => selectedBuddyUids.has(b.uid));
+      const seenEmails = new Set<string>();
+      const inviteTasks: Promise<unknown>[] = [];
+
+      selectedBuddies.forEach((b) => {
+        if (b.email) seenEmails.add(b.email.toLowerCase());
+        inviteTasks.push(
+          inviteTravelerToTrip({
+            trip: createdTripTarget,
+            inviter: user,
+            recipientUid: b.uid,
+            recipientEmail: b.email,
+            recipientName: b.displayName,
+          }).catch(() => {})
+        );
+      });
+
+      queuedEmails.forEach((em) => {
+        const clean = em.trim().toLowerCase();
+        if (clean && !seenEmails.has(clean)) {
+          seenEmails.add(clean);
+          inviteTasks.push(
+            inviteTravelerToTrip({
+              trip: createdTripTarget,
+              inviter: user,
+              recipientEmail: clean,
+            }).catch(() => {})
+          );
+        }
+      });
+
+      if (inviteTasks.length > 0) {
+        await Promise.allSettled(inviteTasks);
+      }
+
+      setTitle("");
+      setStartDate("");
+      setEndDate("");
+      setSelectedBuddyUids(new Set());
+      setQueuedEmails([]);
+      setInviteEmailDraft("");
+      setIsModalOpen(false);
     } catch (error) { console.error("Error adding trip: ", error); }
     finally { setIsSubmitting(false); }
   };
@@ -1097,10 +1181,10 @@ export default function Home() {
         {/* MOBILE TOP BAR */}
         <div className="md:hidden h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0">
           <div className="flex items-center">
-            <div className="h-8 w-8 bg-emerald-500/10 rounded-full flex items-center justify-center mr-2 border border-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
-              <PlaneTakeoff className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
+              <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
-            <span className="text-xl font-black tracking-widest uppercase text-zinc-900 dark:text-white">AERO</span>
+            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
           </div>
           <div className="flex items-center gap-3">
             {/* ✨ TRIP WRAPPED BUTTON */}
@@ -1215,6 +1299,16 @@ export default function Home() {
               </div>
             </div>
 
+            {/* PENDING TRIP INVITATIONS (APPROVE / DECLINE) */}
+            <PendingInvitesBanner user={user} />
+
+            {/* RECOMMENDED ACTIONS */}
+            <SmartRecommendations
+              user={user}
+              trips={trips}
+              onCreateTrip={() => setIsModalOpen(true)}
+            />
+
             {/* TRIPS SECTION HEADER */}
             <div className="flex justify-between items-end mb-8 border-b border-zinc-200 dark:border-white/5 pb-4">
               <h2 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">Your Destinations</h2>
@@ -1310,7 +1404,7 @@ export default function Home() {
       {/* CREATE TRIP MODAL (MINIMAL) */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[60]">
-          <div className="bg-white dark:bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-8 md:p-10 w-full max-w-lg shadow-2xl relative animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-white/10">
+          <div className="bg-white dark:bg-zinc-950/90 backdrop-blur-2xl rounded-[2rem] p-6 sm:p-8 md:p-10 w-full max-w-lg max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl relative animate-in zoom-in-95 duration-200 border border-zinc-200 dark:border-white/10">
             <button onClick={() => !isSubmitting && setIsModalOpen(false)} className="absolute top-6 right-6 text-zinc-500 hover:text-zinc-900 dark:hover:text-white bg-zinc-100 dark:bg-zinc-900 p-2 rounded-full transition-colors"><X className="h-5 w-5" /></button>
 
             <div className="mb-8">
@@ -1332,6 +1426,106 @@ export default function Home() {
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Return Date</label>
                   <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl p-4 outline-none font-bold text-zinc-900 dark:text-white transition-all cursor-pointer dark:[color-scheme:dark] shadow-inner" required />
                 </div>
+              </div>
+
+              <div className="pt-2 border-t border-zinc-200/80 dark:border-white/10 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                    Invite Friends (Approval Required)
+                  </label>
+                  {(selectedBuddyUids.size > 0 || queuedEmails.length > 0) && (
+                    <span className="text-[10px] font-black text-emerald-500 uppercase tracking-wider">
+                      {selectedBuddyUids.size + queuedEmails.length} queued
+                    </span>
+                  )}
+                </div>
+
+                {pastBuddies.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {pastBuddies.slice(0, 6).map((b) => {
+                      const picked = selectedBuddyUids.has(b.uid);
+                      return (
+                        <button
+                          key={b.uid}
+                          type="button"
+                          onClick={() => {
+                            const next = new Set(selectedBuddyUids);
+                            if (next.has(b.uid)) next.delete(b.uid);
+                            else next.add(b.uid);
+                            setSelectedBuddyUids(next);
+                          }}
+                          className={`inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full text-xs font-bold border transition-all ${
+                            picked
+                              ? "bg-emerald-500 text-white dark:text-zinc-950 border-emerald-500"
+                              : "bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-white/10 hover:border-emerald-500/40"
+                          }`}
+                        >
+                          <span className="h-5 w-5 rounded-full bg-zinc-300 dark:bg-zinc-800 overflow-hidden flex items-center justify-center text-[10px] font-black shrink-0">
+                            {b.photoURL ? (
+                              <img src={b.photoURL} alt={b.displayName} className="h-full w-full object-cover" />
+                            ) : (
+                              b.displayName.charAt(0).toUpperCase()
+                            )}
+                          </span>
+                          <span>{b.displayName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    value={inviteEmailDraft}
+                    onChange={(e) => setInviteEmailDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const clean = inviteEmailDraft.trim().toLowerCase();
+                        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && !queuedEmails.includes(clean)) {
+                          setQueuedEmails([...queuedEmails, clean]);
+                          setInviteEmailDraft("");
+                        }
+                      }
+                    }}
+                    placeholder="Add friend email (optional)"
+                    className="flex-1 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-zinc-900 dark:text-white outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const clean = inviteEmailDraft.trim().toLowerCase();
+                      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && !queuedEmails.includes(clean)) {
+                        setQueuedEmails([...queuedEmails, clean]);
+                        setInviteEmailDraft("");
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500 hover:text-white dark:hover:text-zinc-950 text-xs font-bold transition-colors"
+                  >
+                    Queue
+                  </button>
+                </div>
+
+                {queuedEmails.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {queuedEmails.map((em) => (
+                      <span
+                        key={em}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold border border-emerald-500/20"
+                      >
+                        {em}
+                        <button
+                          type="button"
+                          onClick={() => setQueuedEmails(queuedEmails.filter((x) => x !== em))}
+                          className="hover:text-rose-500"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="flex justify-end gap-3 mt-4 pt-6">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-3.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl font-bold transition-colors w-full sm:w-auto text-sm uppercase tracking-widest">Abort</button>

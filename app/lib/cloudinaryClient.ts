@@ -71,3 +71,4 @@ export async function uploadFileToCloudinary(
     mimeType: file.type || "application/octet-stream",
   };
 }
+

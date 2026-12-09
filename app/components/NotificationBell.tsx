@@ -17,19 +17,23 @@ import {
   CheckCheck,
   CheckCircle2,
   Flame,
+  Loader2,
   MessageSquare,
+  UserPlus,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { requestPushPermission } from "../lib/push";
+import { acceptTripInvite, declineTripInvite } from "../lib/tripInvites";
 
 interface AppNotification {
   id: string;
   title: string;
   message: string;
-  type: "chat" | "vote" | "system";
+  type: "chat" | "vote" | "system" | "invite";
   isRead: boolean;
   createdAt: any;
   tripId?: string;
+  status?: "pending" | "accepted" | "declined";
 }
 
 export default function NotificationBell() {
@@ -37,6 +41,7 @@ export default function NotificationBell() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [respondingId, setRespondingId] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const isInitialLoad = useRef(true);
@@ -86,6 +91,8 @@ export default function NotificationBell() {
                   ? "💬"
                   : data.type === "vote"
                   ? "🔥"
+                  : data.type === "invite"
+                  ? "📩"
                   : "✈️",
             });
           }
@@ -110,6 +117,19 @@ export default function NotificationBell() {
   };
 
   const handleNotificationClick = async (notif: AppNotification) => {
+    if (notif.type === "invite" && notif.tripId) {
+      if (notif.status === "declined") {
+        if (!notif.isRead) await markAsRead(notif.id);
+        return;
+      }
+      setIsOpen(false);
+      router.push(
+        notif.status === "accepted"
+          ? `/trips/${notif.tripId}`
+          : `/invite?tripId=${encodeURIComponent(notif.tripId)}`
+      );
+      return;
+    }
     if (!notif.isRead) {
       await markAsRead(notif.id);
     }
@@ -120,6 +140,31 @@ export default function NotificationBell() {
           ? `/chat/${notif.tripId}`
           : `/trips/${notif.tripId}`
       );
+    }
+  };
+
+  const handleInviteDecision = async (
+    e: React.MouseEvent,
+    notif: AppNotification,
+    decision: "accept" | "decline"
+  ) => {
+    e.stopPropagation();
+    if (!user || !notif.tripId || respondingId) return;
+    setRespondingId(notif.id);
+    try {
+      if (decision === "accept") {
+        await acceptTripInvite(notif.tripId, user);
+        toast.success(`Joined "${notif.title}"!`);
+        setIsOpen(false);
+        router.push(`/trips/${notif.tripId}`);
+      } else {
+        await declineTripInvite(notif.tripId, user);
+        toast("Invitation declined");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Could not respond.");
+    } finally {
+      setRespondingId(null);
     }
   };
 
@@ -246,6 +291,8 @@ export default function NotificationBell() {
                       <MessageSquare className="h-4 w-4" />
                     ) : notif.type === "vote" ? (
                       <Flame className="h-4 w-4" />
+                    ) : notif.type === "invite" ? (
+                      <UserPlus className="h-4 w-4" />
                     ) : (
                       <CheckCircle2 className="h-4 w-4" />
                     )}
@@ -269,6 +316,37 @@ export default function NotificationBell() {
                     <p className="text-[10px] font-bold text-zinc-400 mt-1 uppercase tracking-widest">
                       {timeAgo(notif.createdAt)}
                     </p>
+
+                    {notif.type === "invite" &&
+                      notif.tripId &&
+                      notif.status !== "accepted" &&
+                      notif.status !== "declined" && (
+                        <div className="flex items-center gap-2 mt-2.5">
+                          <button
+                            type="button"
+                            disabled={respondingId === notif.id}
+                            onClick={(e) =>
+                              handleInviteDecision(e, notif, "accept")
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 text-[10px] font-black uppercase tracking-widest transition-colors disabled:opacity-50"
+                          >
+                            {respondingId === notif.id && (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            )}
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={respondingId === notif.id}
+                            onClick={(e) =>
+                              handleInviteDecision(e, notif, "decline")
+                            }
+                            className="px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-900 hover:bg-rose-500/15 text-rose-500 border border-rose-500/20 text-[10px] font-bold uppercase tracking-widest transition-colors disabled:opacity-50"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      )}
                   </div>
 
                   {!notif.isRead && (

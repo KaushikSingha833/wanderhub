@@ -766,10 +766,10 @@ function PartnerHotelContent() {
         {/* MOBILE TOP BAR */}
         <div className="md:hidden h-20 bg-white/90 dark:bg-[#080B10]/90 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/10 flex items-center justify-between px-5 shrink-0 z-30 sticky top-0">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 bg-emerald-500/15 border border-emerald-500/30 rounded-full flex items-center justify-center">
-              <PlaneTakeoff className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center shadow-sm">
+              <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
-            <span className="text-lg font-black tracking-widest uppercase text-zinc-900 dark:text-white">AERO</span>
+            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
           </div>
           <div className="flex items-center gap-3">
             <Link

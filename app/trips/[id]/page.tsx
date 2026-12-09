@@ -1,23 +1,30 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, updateDoc, arrayRemove, deleteField, deleteDoc } from "firebase/firestore"; 
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { auth, db } from "../../lib/firebase"; 
 import { sendGroupNotification } from "../../lib/notifications";
-import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Clock, Crown, UserMinus, LogOut, Users, CheckSquare, Square, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, ThumbsUp, Loader2, Star, FolderLock } from "lucide-react";
+import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Clock, Crown, UserMinus, LogOut, Users, CheckSquare, Square, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, ThumbsUp, Loader2, Star, FolderLock, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import TravelVault from "../../components/TravelVault";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import TravelerBioModal, { TravelerProfile } from "../../components/TravelerBioModal";
 import LoadingWidget from "../../components/LoadingWidget";
+import PackingSuggestionsModal from "../../components/PackingSuggestionsModal";
+import TripCrewInvitePanel from "../../components/TripCrewInvitePanel";
 import { cleanupTripDocumentsOnExpiry, isTripExpired } from "../../lib/tripCleanup";
+import { PendingInvite } from "../../lib/tripInvites";
 import { useTravelerAuth } from "../../lib/useTravelerAuth";
 
 interface Trip {
   id: string; title: string; startDate: string; endDate: string; inviteCode?: string;
   adminId?: string; members?: string[]; memberNames?: Record<string, string>;
   imageUrl?: string; docsCleanedOnExpiry?: boolean;
+  pendingInviteEmails?: string[];
+  pendingInviteUids?: string[];
+  pendingInvites?: Record<string, PendingInvite>;
 }
 
 interface Activity { 
@@ -126,6 +133,27 @@ export default function TripDetails() {
   const [actTrackingNum, setActTrackingNum] = useState("");
   
   const [newItemName, setNewItemName] = useState("");
+  const [isPackingModalOpen, setIsPackingModalOpen] = useState(false);
+  const [vaultDocCount, setVaultDocCount] = useState<number | null>(null);
+  const [readinessDismissed, setReadinessDismissed] = useState(true);
+  const checklistRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "voting" || tabParam === "vault" || tabParam === "itinerary") {
+      setActiveTab(tabParam);
+    }
+    if (searchParams.get("openPacking") === "1") {
+      setIsPackingModalOpen(true);
+    }
+    try {
+      const dismissed = sessionStorage.getItem(`aero_readiness_dismissed_${tripId}`);
+      setReadinessDismissed(dismissed === "1");
+    } catch {
+      setReadinessDismissed(false);
+    }
+  }, [tripId]);
 
   useEffect(() => {
     if (!tripId || !user) return;
@@ -161,7 +189,11 @@ export default function TripDetails() {
       setPolls(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as HotelPoll));
     });
 
-    return () => { unsubTrip(); unsubActivities(); unsubPacking(); unsubPolls(); };
+    const unsubVault = onSnapshot(collection(db, "trips", tripId, "vault"), (snapshot) => {
+      setVaultDocCount(snapshot.size);
+    });
+
+    return () => { unsubTrip(); unsubActivities(); unsubPacking(); unsubPolls(); unsubVault(); };
   }, [tripId, user, router]);
 
   useEffect(() => {
@@ -441,7 +473,15 @@ export default function TripDetails() {
                     <MapIcon className="h-10 w-10 text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-900 dark:group-hover:text-white transition-colors" />
                   </div>
                   <h2 className="text-2xl font-black text-zinc-900 dark:text-white mb-2 tracking-tight">Blank Canvas</h2>
-                  <p className="text-zinc-500 dark:text-zinc-400 font-medium max-w-sm mx-auto text-sm">Your itinerary is currently empty. Start adding flights, hotels, or dinner reservations.</p>
+                  <p className="text-zinc-500 dark:text-zinc-400 font-medium max-w-sm mx-auto text-sm mb-6">Your itinerary is currently empty. Start adding flights, hotels, or generate a plan with AI.</p>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button onClick={openAddModal} className="inline-flex items-center px-5 py-2.5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold uppercase tracking-widest hover:opacity-90 transition-opacity">
+                      <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Event
+                    </button>
+                    <Link href="/itineraries" className="inline-flex items-center px-5 py-2.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-xs font-bold uppercase tracking-widest hover:bg-emerald-500/25 transition-colors">
+                      <Sparkles className="h-3.5 w-3.5 mr-1.5" /> Plan with AI
+                    </Link>
+                  </div>
                 </SpotlightCard>
               ) : (
                 <div className="relative transition-colors">
@@ -721,6 +761,9 @@ export default function TripDetails() {
                 );
               })}
             </div>
+            {isAdmin && user && !isTripExpired(trip.endDate) && (
+              <TripCrewInvitePanel trip={trip} user={user} />
+            )}
             {!isAdmin && (
               <button onClick={() => handleRemoveMember(user?.uid || "", "Yourself")} className="w-full flex items-center justify-center bg-transparent text-rose-500 hover:bg-rose-500 hover:text-white dark:hover:text-zinc-950 px-5 py-3 rounded-full font-bold text-sm uppercase tracking-widest transition-all border border-rose-500/30">
                 <LogOut className="h-4 w-4 mr-2" /> Leave Adventure
@@ -728,8 +771,19 @@ export default function TripDetails() {
             )}
           </SpotlightCard>
 
+          <div ref={checklistRef}>
           <SpotlightCard className="bg-white dark:bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-zinc-200 dark:border-white/5 shadow-xl dark:shadow-2xl p-8 sticky top-32 transition-colors group">
-            <h3 className="text-lg font-black text-zinc-900 dark:text-white mb-6 flex items-center uppercase tracking-widest"><BaggageClaim className="h-5 w-5 mr-3 text-zinc-500"/> Checklist</h3>
+            <div className="flex items-center justify-between gap-3 mb-6">
+              <h3 className="text-lg font-black text-zinc-900 dark:text-white flex items-center uppercase tracking-widest"><BaggageClaim className="h-5 w-5 mr-3 text-zinc-500"/> Checklist</h3>
+              <button
+                type="button"
+                onClick={() => setIsPackingModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-[10px] font-black uppercase tracking-widest transition-all active:scale-95"
+                title="Generate AI weather-aware packing suggestions"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> AI Suggest
+              </button>
+            </div>
             
             <form onSubmit={handleAddPackingItem} className="flex gap-2 mb-6 relative">
               <input 
@@ -769,6 +823,7 @@ export default function TripDetails() {
               )}
             </div>
           </SpotlightCard>
+          </div>
 
         </div>
       </div>
@@ -878,6 +933,106 @@ export default function TripDetails() {
         isSelf={viewingProfile?.uid === user?.uid}
         onClose={() => setViewingProfile(null)}
       />
+
+      <PackingSuggestionsModal
+        isOpen={isPackingModalOpen}
+        tripTitle={trip.title}
+        startDate={trip.startDate}
+        endDate={trip.endDate}
+        existingItemNames={packingItems.map((i) => i.name)}
+        onAddItems={async (itemsToAdd) => {
+          await Promise.all(
+            itemsToAdd.map((name) =>
+              addDoc(collection(db, "packingList"), {
+                tripId,
+                name,
+                isChecked: false,
+                createdAt: new Date(),
+              })
+            )
+          );
+        }}
+        onClose={() => setIsPackingModalOpen(false)}
+      />
+
+      {(() => {
+        if (readinessDismissed || isTripExpired(trip.endDate) || vaultDocCount === null) return null;
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const parts = (trip.startDate || "").split("-").map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        const start = new Date(parts[0], parts[1] - 1, parts[2]);
+        const daysLeft = Math.round((start.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        if (daysLeft > 3) return null;
+
+        const uncheckedCount = packingItems.filter((i) => !i.isChecked).length;
+        const needsPacking = packingItems.length === 0 || uncheckedCount > 0;
+        const needsVault = vaultDocCount === 0;
+        if (!needsPacking && !needsVault) return null;
+
+        const dismissReadiness = () => {
+          setReadinessDismissed(true);
+          try {
+            sessionStorage.setItem(`aero_readiness_dismissed_${tripId}`, "1");
+          } catch {}
+        };
+
+        return (
+          <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-[90] rounded-3xl bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl border border-emerald-500/30 shadow-2xl p-5 animate-in slide-in-from-bottom-4 duration-300">
+            <button
+              type="button"
+              onClick={dismissReadiness}
+              aria-label="Dismiss readiness reminder"
+              className="absolute top-3.5 right-3.5 p-1.5 rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-emerald-500 mb-1.5">
+              <Sparkles className="h-3.5 w-3.5" />
+              {daysLeft <= 0 ? "Trip In Progress" : daysLeft === 1 ? "Departing Tomorrow" : `Departing in ${daysLeft} Days`}
+            </div>
+            <h4 className="font-black text-base text-zinc-900 dark:text-white tracking-tight pr-6">
+              Pre-Trip Readiness Check
+            </h4>
+            <ul className="mt-2.5 space-y-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              {packingItems.length === 0 ? (
+                <li>• Your packing checklist is empty.</li>
+              ) : uncheckedCount > 0 ? (
+                <li>• {uncheckedCount} {uncheckedCount === 1 ? "item" : "items"} left unchecked in your bag.</li>
+              ) : null}
+              {needsVault && <li>• No boarding passes or docs uploaded to Travel Vault yet.</li>}
+            </ul>
+            <div className="flex flex-wrap gap-2 mt-4">
+              {needsPacking && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissReadiness();
+                    if (packingItems.length === 0) setIsPackingModalOpen(true);
+                    else checklistRef.current?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                  className="px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 text-[10px] font-black uppercase tracking-widest transition-colors"
+                >
+                  {packingItems.length === 0 ? "AI Pack Now" : "Check Bag"}
+                </button>
+              )}
+              {needsVault && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissReadiness();
+                    setActiveTab("vault");
+                  }}
+                  className="px-4 py-2 rounded-full bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-[10px] font-bold uppercase tracking-widest transition-colors"
+                >
+                  Open Vault
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
     </div>
   );
