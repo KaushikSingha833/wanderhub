@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import AeroBrandWordmark from "../AeroBrandWordmark";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Menu, PlaneTakeoff, X } from "lucide-react";
 
@@ -57,9 +58,7 @@ export function MarketingHeader({ onAuth }: MarketingChromeProps) {
           <span className="h-9 w-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.25)] group-hover:scale-105 transition-transform">
             <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
           </span>
-          <span className="text-lg md:text-xl font-black tracking-tight text-white">
-            AERO
-          </span>
+          <AeroBrandWordmark className="h-[18px] md:h-[20px] w-auto text-white" />
         </Link>
 
         <nav className="hidden lg:flex items-center gap-7 text-sm font-medium">
@@ -213,7 +212,7 @@ export function MarketingFooter({ onAuth }: MarketingChromeProps) {
               <span className="h-9 w-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
                 <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
               </span>
-              <span className="text-2xl font-black tracking-tight text-white">AERO</span>
+              <AeroBrandWordmark className="h-[22px] w-auto text-white" />
             </Link>
             <p className="text-zinc-400 text-sm leading-relaxed max-w-sm">
               The unified operating system for AI route orchestration, zero-commission hospitality bookings, and real-time group expense ledgers.

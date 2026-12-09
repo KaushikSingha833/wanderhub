@@ -22,6 +22,7 @@ import LandingPage from "./components/LandingPage";
 import LoadingWidget from "./components/LoadingWidget";
 import SmartRecommendations from "./components/SmartRecommendations";
 import PendingInvitesBanner from "./components/PendingInvitesBanner";
+import AeroBrandWordmark from "./components/AeroBrandWordmark";
 import { cleanupTripDocumentsOnExpiry } from "./lib/tripCleanup";
 import {
   fetchPastTravelBuddies,
@@ -659,9 +660,7 @@ export default function Home() {
                 <PlaneTakeoff className="h-5 w-5 text-emerald-400" />
               </div>
               <div className="text-left">
-                <span className="text-xl font-black tracking-[0.22em] text-white uppercase block leading-none">
-                  AERO
-                </span>
+                <AeroBrandWordmark className="h-[19px] w-auto text-white block" />
                 <span className="text-[10px] font-bold tracking-[0.2em] text-emerald-400 uppercase mt-1 block">
                   Group Travel OS
                 </span>
@@ -741,9 +740,7 @@ export default function Home() {
               <div className="h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
                 <PlaneTakeoff className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <span className="text-base font-black tracking-widest uppercase text-zinc-900 dark:text-white">
-                AERO
-              </span>
+              <AeroBrandWordmark className="h-[16px] w-auto text-zinc-900 dark:text-white" />
             </button>
 
             <button
@@ -1184,7 +1181,7 @@ export default function Home() {
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
+            <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
           <div className="flex items-center gap-3">
             {/* ✨ TRIP WRAPPED BUTTON */}

@@ -1,5 +1,6 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 
@@ -440,7 +441,7 @@ export default function HotelsPage() {
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
+            <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
           <div className="flex items-center gap-3">
             <Link href="/my-bookings" className="p-2 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-full transition-colors"><Calendar className="h-5 w-5 text-emerald-500" /></Link>

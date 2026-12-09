@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import AeroBrandWordmark from "./AeroBrandWordmark";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BedDouble,
@@ -64,9 +65,7 @@ export default function Sidebar({
           <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-3 shadow-sm">
             <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-950" />
           </div>
-          <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">
-            AERO
-          </span>
+          <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
         </div>
 
         <nav className="flex-1 px-4 py-8 overflow-y-auto custom-scrollbar flex flex-col gap-1.5">
@@ -116,9 +115,7 @@ export default function Sidebar({
                   <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center shadow-sm">
                     <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-950" />
                   </div>
-                  <span className="text-lg font-black tracking-tighter text-zinc-900 dark:text-white">
-                    AERO
-                  </span>
+                  <AeroBrandWordmark className="h-[17px] w-auto text-zinc-900 dark:text-white" />
                 </div>
 
                 <button

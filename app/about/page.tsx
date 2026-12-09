@@ -1,5 +1,6 @@
 "use client";
 import Sidebar from "../components/Sidebar";
+import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 
@@ -67,7 +68,7 @@ export default function AboutPage() {
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm dark:shadow-[0_0_10px_rgba(255,255,255,0.2)]">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-black" />
             </div>
-            <span className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">AERO</span>
+            <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
           <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
         </div>

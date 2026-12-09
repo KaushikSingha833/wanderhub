@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import { useRouter } from "next/navigation";
 import {
   GoogleAuthProvider,
@@ -196,7 +197,7 @@ export default function InviteResponsePage() {
             <div className="h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-500">
               <PlaneTakeoff className="h-4 w-4" />
             </div>
-            <span className="font-black tracking-widest uppercase text-sm">AERO</span>
+            <AeroBrandWordmark className="h-[15px] w-auto text-zinc-900 dark:text-white" />
           </div>
           <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
             Trip Invitation

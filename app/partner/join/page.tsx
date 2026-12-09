@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AeroBrandWordmark from "../../components/AeroBrandWordmark";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { doc, setDoc, getDoc, deleteDoc } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase"; 
@@ -429,9 +430,7 @@ export default function PartnerJoinPage() {
               <PlaneTakeoff className="h-5 w-5 text-emerald-400" />
             </div>
             <div>
-              <span className="text-xl font-black tracking-[0.22em] text-white uppercase block leading-none">
-                AERO
-              </span>
+              <AeroBrandWordmark className="h-[19px] w-auto text-white block" />
               <span className="text-[10px] font-bold tracking-[0.2em] text-emerald-400 uppercase mt-1 block">
                 Partner Network
               </span>
@@ -502,7 +501,7 @@ export default function PartnerJoinPage() {
             <div className="h-8 w-8 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
               <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
             </div>
-            <span className="text-base sm:text-lg font-black tracking-widest uppercase">AERO</span>
+            <AeroBrandWordmark className="h-[16px] sm:h-[18px] w-auto text-white" />
           </Link>
           <div className="flex items-center gap-2">
             <span className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 px-2.5 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-widest whitespace-nowrap">
