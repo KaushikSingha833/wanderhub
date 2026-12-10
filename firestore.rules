@@ -88,7 +88,12 @@ service cloud.firestore {
       allow read, write: if isAuthenticated();
     }
 
-    // Trips & Trip-Scoped Subcollections (Chats, Vault, Polls, Readiness, Commitments, Branches, Rescue)
+    // Server-side FairTrip query rate limits (accessed via Firebase Admin SDK only)
+    match /fairtrip_rate_limits/{limitId} {
+      allow read, write: if false;
+    }
+
+    // Trips & Trip-Scoped Subcollections (Chats, Vault, Polls, Readiness, Commitments, Branches, RefundGuard, Versions, Rescue)
     match /trips/{tripId} {
       allow create: if isAuthenticated();
       allow read, update: if isAuthenticated();

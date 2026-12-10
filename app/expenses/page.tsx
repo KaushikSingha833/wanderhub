@@ -10,13 +10,17 @@ import { useRouter } from "next/navigation";
 import { collection, addDoc, onSnapshot, query, where, orderBy, doc, deleteDoc, getDoc } from "firebase/firestore"; 
 import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
 import { auth, db } from "../lib/firebase"; 
-import { useCurrency } from "../lib/useCurrency"; 
+import { useCurrency } from "../lib/useCurrency";
+import { calculateParticipantExpenseAllocation } from "../lib/fairTripMath";
+import { fromMinorUnits, toMinorUnits } from "../lib/currency";
 import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Plus, Receipt, Trash2, BedDouble, Menu, X, DollarSign, Users, PieChart as PieChartIcon, TrendingUp, Camera, Loader2, Plane, MessageSquare, Info, ChevronDown, History, LogOut } from "lucide-react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
-interface Trip { id: string; title: string; members?: string[]; }
+interface Trip { id: string; title: string; members?: string[]; memberNames?: Record<string, string>; }
 interface Expense {
-  id: string; tripId: string; title: string; amount: number; category: string; payerName: string; paidById: string; createdAt: any;
+  id: string; tripId: string; title: string; amount: number; category: string; payerName: string; paidById: string; createdAt?: unknown;
+  participantUids?: string[];
+  branchId?: string;
 }
 
 const COLORS = ['#10b981', '#059669', '#34d399', '#0ea5e9', '#6366f1', '#8b5cf6'];
@@ -55,7 +59,8 @@ export default function ExpensesPage() {
       const tripsData = snapshot.docs.map(doc => ({ 
         id: doc.id, 
         title: doc.data().title, 
-        members: doc.data().members || [] 
+        members: doc.data().members || [],
+        memberNames: doc.data().memberNames || {},
       }));
       setTrips(tripsData);
       if (tripsData.length > 0 && !selectedTripId) {
@@ -148,7 +153,50 @@ export default function ExpensesPage() {
 
   const settlements = useMemo(() => {
     if (expenses.length === 0) return [];
-    
+
+    const hasBranchSplits = expenses.some(
+      (e) => Array.isArray(e.participantUids) && e.participantUids.length > 0
+    );
+
+    if (hasBranchSplits && currentTrip?.members && currentTrip.members.length > 0) {
+      const alloc = calculateParticipantExpenseAllocation(
+        expenses.map((e) => ({
+          amountMinor: toMinorUnits(e.amount, "INR"),
+          paidById: e.paidById,
+          participantUids: e.participantUids,
+        })),
+        currentTrip.members
+      );
+
+      const balances = Object.entries(alloc).map(([uid, val]) => ({
+        name:
+          currentTrip.memberNames?.[uid] ||
+          expenses.find((e) => e.paidById === uid)?.payerName ||
+          "Traveler",
+        balance: fromMinorUnits(val.netMinor, "INR"),
+      }));
+
+      const debtors = balances.filter((b) => b.balance < -0.01).sort((a, b) => a.balance - b.balance);
+      const creditors = balances.filter((b) => b.balance > 0.01).sort((a, b) => b.balance - a.balance);
+
+      const results: { debtor: string; creditor: string; amount: number }[] = [];
+      let i = 0;
+      let j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const debtor = debtors[i];
+        const creditor = creditors[j];
+        const amount = Math.min(Math.abs(debtor.balance), creditor.balance);
+        if (amount > 0.5) {
+          results.push({ debtor: debtor.name, creditor: creditor.name, amount });
+        }
+        debtor.balance += amount;
+        creditor.balance -= amount;
+        if (Math.abs(debtor.balance) < 0.01) i++;
+        if (creditor.balance < 0.01) j++;
+      }
+      return results;
+    }
+
     const paidByPerson: Record<string, number> = {};
     expenses.forEach(exp => { paidByPerson[exp.payerName] = (paidByPerson[exp.payerName] || 0) + exp.amount; });
     
@@ -175,7 +223,7 @@ export default function ExpensesPage() {
       if (creditor.balance < 0.01) j++;
     }
     return results;
-  }, [expenses, totalSpent]);
+  }, [expenses, totalSpent, currentTrip]);
 
   if (isAuthLoading) {
     return <LoadingWidget fullScreen />;
@@ -393,7 +441,14 @@ export default function ExpensesPage() {
                                 </div>
                                 <div>
                                   <p className="font-bold text-zinc-900 dark:text-white text-base tracking-tight mb-0.5 truncate max-w-[150px] md:max-w-[250px]">{exp.title}</p>
-                                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">{exp.payerName} <span className="mx-1">•</span> {exp.category}</p>
+                                  <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+                                    {exp.payerName} <span className="mx-1">•</span> {exp.category}
+                                    {exp.participantUids && exp.participantUids.length > 0 && (
+                                      <span className="ml-2 text-emerald-600 dark:text-emerald-400">
+                                        • Branch Split ({exp.participantUids.length})
+                                      </span>
+                                    )}
+                                  </p>
                                 </div>
                               </div>
                               <div className="flex items-center gap-4">
@@ -487,7 +542,7 @@ export default function ExpensesPage() {
                               {chartData.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
                             </Pie>
                             <Tooltip 
-                              formatter={(value: any) => `${symbol}${value ? convert(value).toLocaleString(undefined, {maximumFractionDigits: 0}) : 0}`}
+                              formatter={(value) => `${symbol}${value ? convert(Number(value)).toLocaleString(undefined, {maximumFractionDigits: 0}) : 0}`}
                               contentStyle={{ 
                                 borderRadius: '16px', 
                                 border: '1px solid #27272a', 

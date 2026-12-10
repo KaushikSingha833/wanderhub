@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, updateDoc, arrayRemove, deleteField, deleteDoc } from "firebase/firestore"; 
 import { db } from "../../lib/firebase"; 
 import { sendGroupNotification } from "../../lib/notifications";
-import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Crown, UserMinus, LogOut, Users, CheckSquare, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, Loader2, Star, FolderLock, Sparkles, Radio, ShieldCheck, AlertTriangle, MessageSquare, Wallet, Scale } from "lucide-react";
+import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Crown, UserMinus, LogOut, Users, CheckSquare, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, Loader2, Star, FolderLock, Sparkles, Radio, ShieldCheck, AlertTriangle, MessageSquare, Wallet, Scale, GitBranch, History, Shield } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import TravelVault from "../../components/TravelVault";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -16,6 +16,10 @@ import TripCrewInvitePanel from "../../components/TripCrewInvitePanel";
 import AeroNowView from "../../components/AeroNowView";
 import AeroRealityCheckPanel from "../../components/AeroRealityCheckPanel";
 import AeroCommitPanel from "../../components/AeroCommitPanel";
+import AeroFairTripPanel from "../../components/AeroFairTripPanel";
+import AeroBranchPanel from "../../components/AeroBranchPanel";
+import AeroRefundGuardPanel from "../../components/AeroRefundGuardPanel";
+import AeroItineraryVersionsPanel from "../../components/AeroItineraryVersionsPanel";
 import { cleanupTripDocumentsOnExpiry, isTripExpired } from "../../lib/tripCleanup";
 import { PendingInvite } from "../../lib/tripInvites";
 import { useTravelerAuth } from "../../lib/useTravelerAuth";
@@ -38,7 +42,17 @@ interface Trip {
 
 interface Activity { 
   id: string; title: string; type: string; date: string; time: string; 
-  location?: string; notes?: string; trackingNumber?: string; 
+  location?: string; notes?: string; trackingNumber?: string;
+  dependsOnActivityIds?: string[];
+  openingTime?: string;
+  closingTime?: string;
+  estimatedWalkMins?: number;
+  estimatedTransitMins?: number;
+  requiresPermit?: boolean;
+  hasPermit?: boolean;
+  isOptional?: boolean;
+  estimatedCostMinor?: number;
+  optOutUids?: string[];
 }
 
 interface PackingItem { id: string; name: string; isChecked: boolean; }
@@ -118,7 +132,9 @@ export default function TripDetails() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [packingItems, setPackingItems] = useState<PackingItem[]>([]);
   
-  const [activeTab, setActiveTab] = useState<"now" | "itinerary" | "voting" | "vault" | "reality" | "commit">("itinerary");
+  const [activeTab, setActiveTab] = useState<"now" | "itinerary" | "voting" | "vault" | "reality" | "finance" | "refundguard">("itinerary");
+  const [planSubView, setPlanSubView] = useState<"timeline" | "branches" | "versions">("timeline");
+  const [financeSubView, setFinanceSubView] = useState<"fairtrip" | "commit">("fairtrip");
   const [polls, setPolls] = useState<HotelPoll[]>([]);
   const [swipeDirection, setSwipeDirection] = useState<"left" | "right" | null>(null);
   const [totalExpensesMajor, setTotalExpensesMajor] = useState<number>(0);
@@ -146,6 +162,14 @@ export default function TripDetails() {
   const [actLocation, setActLocation] = useState(""); 
   const [actNotes, setActNotes] = useState("");
   const [actTrackingNum, setActTrackingNum] = useState("");
+  const [actOpeningTime, setActOpeningTime] = useState("");
+  const [actClosingTime, setActClosingTime] = useState("");
+  const [actWalkMins, setActWalkMins] = useState("");
+  const [actTransitMins, setActTransitMins] = useState("");
+  const [actDependsOnId, setActDependsOnId] = useState("");
+  const [actIsOptional, setActIsOptional] = useState(false);
+  const [actRequiresPermit, setActRequiresPermit] = useState(false);
+  const [actHasPermit, setActHasPermit] = useState(false);
   
   const [newItemName, setNewItemName] = useState("");
   const [isPackingModalOpen, setIsPackingModalOpen] = useState(false);
@@ -162,9 +186,14 @@ export default function TripDetails() {
       tabParam === "vault" ||
       tabParam === "itinerary" ||
       tabParam === "reality" ||
-      tabParam === "commit"
+      tabParam === "refundguard" ||
+      tabParam === "finance"
     ) {
       setActiveTab(tabParam);
+      hasAutoSelectedTabRef.current = true;
+    } else if (tabParam === "commit" || tabParam === "fairtrip") {
+      setActiveTab("finance");
+      setFinanceSubView(tabParam);
       hasAutoSelectedTabRef.current = true;
     }
     if (searchParams.get("openPacking") === "1") {
@@ -305,6 +334,9 @@ export default function TripDetails() {
     setEditingActivityId(null);
     setActTitle(""); setActType("activity"); setActDate(""); setActTime("");
     setActLocation(""); setActNotes(""); setActTrackingNum("");
+    setActOpeningTime(""); setActClosingTime(""); setActWalkMins("");
+    setActTransitMins(""); setActDependsOnId("");
+    setActIsOptional(false); setActRequiresPermit(false); setActHasPermit(false);
     setIsActivityModalOpen(true);
   };
 
@@ -312,6 +344,13 @@ export default function TripDetails() {
     setEditingActivityId(act.id);
     setActTitle(act.title); setActType(act.type); setActDate(act.date); setActTime(act.time);
     setActLocation(act.location || ""); setActNotes(act.notes || ""); setActTrackingNum(act.trackingNumber || "");
+    setActOpeningTime(act.openingTime || ""); setActClosingTime(act.closingTime || "");
+    setActWalkMins(act.estimatedWalkMins ? String(act.estimatedWalkMins) : "");
+    setActTransitMins(act.estimatedTransitMins ? String(act.estimatedTransitMins) : "");
+    setActDependsOnId(act.dependsOnActivityIds?.[0] || "");
+    setActIsOptional(Boolean(act.isOptional));
+    setActRequiresPermit(Boolean(act.requiresPermit));
+    setActHasPermit(Boolean(act.hasPermit));
     setIsActivityModalOpen(true);
   };
 
@@ -319,16 +358,29 @@ export default function TripDetails() {
     e.preventDefault();
     if (!actTitle || !actDate || !actTime) return;
     setIsSubmitting(true);
+    const extraFields = {
+      openingTime: actOpeningTime.trim(),
+      closingTime: actClosingTime.trim(),
+      estimatedWalkMins: Number(actWalkMins) || 0,
+      estimatedTransitMins: Number(actTransitMins) || 0,
+      dependsOnActivityIds: actDependsOnId ? [actDependsOnId] : [],
+      isOptional: actIsOptional,
+      requiresPermit: actRequiresPermit,
+      hasPermit: actHasPermit,
+    };
     try {
       if (editingActivityId) {
         await updateDoc(doc(db, "activities", editingActivityId), { 
           title: actTitle, type: actType, date: actDate, time: actTime, 
-          location: actLocation, notes: actNotes, trackingNumber: actTrackingNum 
+          location: actLocation, notes: actNotes, trackingNumber: actTrackingNum,
+          ...extraFields,
         });
       } else {
         await addDoc(collection(db, "activities"), { 
           tripId, title: actTitle, type: actType, date: actDate, time: actTime, 
-          location: actLocation, notes: actNotes, trackingNumber: actTrackingNum, createdAt: new Date() 
+          location: actLocation, notes: actNotes, trackingNumber: actTrackingNum,
+          ...extraFields,
+          createdAt: new Date() 
         });
       }
       setActTitle(""); setActLocation(""); setActNotes(""); setActTrackingNum("");
@@ -617,10 +669,16 @@ export default function TripDetails() {
               )}
             </button>
             <button
-              onClick={() => setActiveTab("commit")}
-              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "commit" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+              onClick={() => setActiveTab("finance")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "finance" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
             >
-              <Scale className="h-4 w-4 mr-2" /> Commit
+              <Scale className="h-4 w-4 mr-2" /> FairTrip &amp; Commit
+            </button>
+            <button
+              onClick={() => setActiveTab("refundguard")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "refundguard" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+            >
+              <Shield className="h-4 w-4 mr-2" /> RefundGuard
             </button>
             <button 
               onClick={() => setActiveTab("voting")} 
@@ -673,28 +731,133 @@ export default function TripDetails() {
             />
           )}
 
-          {activeTab === "commit" && (
-            <AeroCommitPanel
+          {activeTab === "finance" && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="inline-flex rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => setFinanceSubView("fairtrip")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    financeSubView === "fairtrip"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  FairTrip (Private Budget)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFinanceSubView("commit")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    financeSubView === "commit"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Commit &amp; Withdrawal Rules
+                </button>
+              </div>
+
+              {financeSubView === "fairtrip" ? (
+                <AeroFairTripPanel
+                  tripId={tripId}
+                  user={user}
+                  activities={activities}
+                  currency="INR"
+                />
+              ) : (
+                <AeroCommitPanel
+                  tripId={tripId}
+                  user={user}
+                  members={trip.members || []}
+                  memberNames={trip.memberNames || {}}
+                  isAdmin={isAdmin}
+                  currency="INR"
+                />
+              )}
+            </div>
+          )}
+
+          {activeTab === "refundguard" && (
+            <AeroRefundGuardPanel
               tripId={tripId}
               user={user}
-              members={trip.members || []}
-              memberNames={trip.memberNames || {}}
-              isAdmin={isAdmin}
               currency="INR"
             />
           )}
 
           {activeTab === "itinerary" && (
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="flex items-center justify-between mb-8 transition-colors">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 transition-colors">
                 <div>
-                  <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight">Timeline</h2>
-                  <p className="text-zinc-500 dark:text-zinc-400 text-sm font-medium mt-1">Your detailed day-by-day plan.</p>
+                  <h2 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight">Plan &amp; Branches</h2>
+                  <p className="text-zinc-500 dark:text-zinc-400 text-sm font-medium mt-1">Main timeline, parallel subgroup branches, and snapshot rollback.</p>
                 </div>
-                <button onClick={openAddModal} className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-6 py-3 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all shadow-lg dark:shadow-[0_0_15px_rgba(255,255,255,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.3)] hover:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-95">
-                  <Plus className="h-4 w-4 mr-2" /> Add Event
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setPlanSubView("timeline")}
+                      className={`px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${
+                        planSubView === "timeline"
+                          ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      Timeline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPlanSubView("branches")}
+                      className={`px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1 ${
+                        planSubView === "branches"
+                          ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      <GitBranch className="h-3 w-3" /> Branches
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPlanSubView("versions")}
+                      className={`px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1 ${
+                        planSubView === "versions"
+                          ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      <History className="h-3 w-3" /> Versions
+                    </button>
+                  </div>
+
+                  {planSubView === "timeline" && (
+                    <button onClick={openAddModal} className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-5 py-2.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-all shadow-lg dark:shadow-[0_0_15px_rgba(255,255,255,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.3)] hover:bg-emerald-500 dark:hover:bg-emerald-400 active:scale-95">
+                      <Plus className="h-4 w-4 mr-1.5" /> Add Event
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {planSubView === "branches" && (
+                <AeroBranchPanel
+                  tripId={tripId}
+                  user={user}
+                  memberNames={trip.memberNames || {}}
+                  isAdmin={isAdmin}
+                  defaultDate={trip.startDate}
+                />
+              )}
+
+              {planSubView === "versions" && (
+                <AeroItineraryVersionsPanel
+                  tripId={tripId}
+                  user={user}
+                  currentActivities={activities}
+                />
+              )}
+
+              {planSubView === "timeline" && (
+                <>
 
               {activities.length === 0 ? (
                 <SpotlightCard className="bg-white dark:bg-zinc-950/80 backdrop-blur-2xl rounded-[2.5rem] border border-zinc-200 dark:border-white/5 shadow-xl dark:shadow-2xl p-12 text-center flex flex-col items-center justify-center min-h-[300px] transition-colors group">
@@ -801,6 +964,8 @@ export default function TripDetails() {
                     })}
                   </div>
                 </div>
+              )}
+                </>
               )}
             </div>
           )}
@@ -1149,6 +1314,58 @@ export default function TripDetails() {
                 <div className="col-span-2">
                   <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2">Notes</label>
                   <textarea value={actNotes} onChange={(e) => setActNotes(e.target.value)} placeholder="Booking instructions, dress code, etc." rows={2} className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/5 p-4 rounded-xl outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-medium text-zinc-900 dark:text-white resize-none placeholder-zinc-400 dark:placeholder-zinc-600 shadow-inner" />
+                </div>
+
+                {/* Advanced Reality Check & FairTrip Constraints */}
+                <div className="col-span-2 rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.02] p-4 space-y-3">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                    Reality Check &amp; FairTrip Options (Optional)
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div>
+                      <label className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 block mb-1">Opens At</label>
+                      <input type="text" placeholder="09:00 AM" value={actOpeningTime} onChange={(e) => setActOpeningTime(e.target.value)} className="w-full rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-2.5 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 block mb-1">Closes At</label>
+                      <input type="text" placeholder="06:00 PM" value={actClosingTime} onChange={(e) => setActClosingTime(e.target.value)} className="w-full rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-2.5 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 block mb-1">Walk (min)</label>
+                      <input type="number" min={0} placeholder="25" value={actWalkMins} onChange={(e) => setActWalkMins(e.target.value)} className="w-full rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-2.5 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 block mb-1">Transit (min)</label>
+                      <input type="number" min={0} placeholder="35" value={actTransitMins} onChange={(e) => setActTransitMins(e.target.value)} className="w-full rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-2.5 py-1.5 text-xs" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                    <div>
+                      <label className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 block mb-1">Depends On Event</label>
+                      <select value={actDependsOnId} onChange={(e) => setActDependsOnId(e.target.value)} className="w-full rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-2.5 py-1.5 text-xs">
+                        <option value="">None</option>
+                        {activities.filter((a) => a.id !== editingActivityId).map((a) => (
+                          <option key={a.id} value={a.id}>{a.title} ({a.date} {a.time})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex flex-wrap gap-3 text-xs pt-2 sm:pt-4">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" checked={actIsOptional} onChange={(e) => setActIsOptional(e.target.checked)} className="rounded text-emerald-500" />
+                        Optional
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" checked={actRequiresPermit} onChange={(e) => setActRequiresPermit(e.target.checked)} className="rounded text-emerald-500" />
+                        Needs Permit
+                      </label>
+                      {actRequiresPermit && (
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer text-emerald-600 dark:text-emerald-400">
+                          <input type="checkbox" checked={actHasPermit} onChange={(e) => setActHasPermit(e.target.checked)} className="rounded text-emerald-500" />
+                          Permit Acquired
+                        </label>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
 

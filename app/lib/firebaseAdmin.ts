@@ -61,3 +61,23 @@ export function getAdminAuth(): Auth | null {
   return adminApp ? getAuth(adminApp) : null;
 }
 
+/**
+ * Verifies a Firebase Bearer ID token sent in the Authorization header.
+ */
+export async function verifyBearerToken(
+  req: Request
+): Promise<{ uid: string; email?: string } | null> {
+  const authHeader = req.headers.get("authorization") || req.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) return null;
+  const adminAuth = getAdminAuth();
+  if (!adminAuth) return null;
+  try {
+    const decoded = await adminAuth.verifyIdToken(idToken);
+    return { uid: decoded.uid, email: decoded.email };
+  } catch {
+    return null;
+  }
+}
+

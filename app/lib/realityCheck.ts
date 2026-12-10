@@ -14,6 +14,14 @@ export interface RealityActivityInput {
   location?: string;
   notes?: string;
   trackingNumber?: string;
+  dependsOnActivityIds?: string[];
+  openingTime?: string;
+  closingTime?: string;
+  estimatedWalkMins?: number;
+  estimatedTransitMins?: number;
+  requiresPermit?: boolean;
+  hasPermit?: boolean;
+  isOptional?: boolean;
 }
 
 export interface RealityCheckInput {
@@ -27,6 +35,10 @@ export interface RealityCheckInput {
   budgetCapMajor?: number | null;
   travelStyle?: TravelStyleIntensity;
   accessibleRequired?: boolean;
+  customBuffers?: {
+    airportMins?: number;
+    venueMins?: number;
+  };
 }
 
 const DEFAULT_DURATION_MINS: Record<string, number> = {
@@ -186,9 +198,9 @@ export function evaluateTripReality(
 
         const requiredGap =
           next.type === "flight" || curr.type === "flight"
-            ? 90
+            ? input.customBuffers?.airportMins ?? 90
             : differentLocations
-            ? 30
+            ? input.customBuffers?.venueMins ?? 30
             : 15;
 
         if (gap < requiredGap) {
@@ -226,6 +238,94 @@ export function evaluateTripReality(
           `Travel distance unknown on ${date} (missing location on "${!curr.location ? curr.title : next.title}").`
         );
       }
+    }
+
+    // Advanced check: opening/closing hours validation when venue hours are explicitly set
+    for (const act of timedEvents) {
+      if (act.startMins === null) continue;
+      if (act.openingTime) {
+        const openMins = parseTimeToMinutes(act.openingTime);
+        if (openMins !== null && act.startMins < openMins) {
+          scheduleScore -= 20;
+          issues.push({
+            id: `closed-early-${act.id}`,
+            category: "schedule",
+            severity: "critical",
+            title: `Closed at scheduled arrival: ${act.title}`,
+            description: `Scheduled for ${act.time}, but venue opens at ${act.openingTime}.`,
+            reasoning: "Arriving before posted opening hours causes idle waiting or missed entry.",
+            affectedActivityIds: [act.id],
+            suggestedSolution: `Shift "${act.title}" to ${formatMinutesTo12Hour(openMins)} or later.`,
+            estimatedScoreImprovement: 10,
+            proposedPatch: {
+              activityId: act.id,
+              time: formatMinutesTo12Hour(openMins),
+            },
+          });
+        }
+      }
+      if (act.closingTime) {
+        const closeMins = parseTimeToMinutes(act.closingTime);
+        const endMins = act.startMins + getActivityDuration(act.type);
+        if (closeMins !== null && (act.startMins >= closeMins || endMins > closeMins)) {
+          scheduleScore -= 20;
+          const safeStart = Math.max(480, closeMins - getActivityDuration(act.type) - 15);
+          issues.push({
+            id: `closed-late-${act.id}`,
+            category: "schedule",
+            severity: "critical",
+            title: `Closing conflict: ${act.title}`,
+            description: `Ends around ${formatMinutesTo12Hour(endMins)}, past venue closing time (${act.closingTime}).`,
+            reasoning: "Insufficient visiting window before closing time.",
+            affectedActivityIds: [act.id],
+            suggestedSolution: `Start "${act.title}" by ${formatMinutesTo12Hour(safeStart)} or move to an earlier slot.`,
+            estimatedScoreImprovement: 10,
+            proposedPatch: {
+              activityId: act.id,
+              time: formatMinutesTo12Hour(safeStart),
+            },
+          });
+        }
+      }
+    }
+
+    // Advanced check: daily walking and transit load
+    const dailyWalk = dayEvents.reduce(
+      (sum, ev) => sum + (typeof ev.estimatedWalkMins === "number" ? ev.estimatedWalkMins : 0),
+      0
+    );
+    const dailyTransit = dayEvents.reduce(
+      (sum, ev) => sum + (typeof ev.estimatedTransitMins === "number" ? ev.estimatedTransitMins : 0),
+      0
+    );
+    const maxWalk = style === "relaxed" ? 90 : style === "intensive" ? 210 : 150;
+    if (dailyWalk > maxWalk) {
+      comfortScore -= 16;
+      issues.push({
+        id: `heavy-walk-${date}`,
+        category: "comfort_accessibility",
+        severity: "warning",
+        title: `Heavy walking load on ${date}`,
+        description: `Estimated ${dailyWalk} min of walking exceeds target (${maxWalk} min for ${style} pace).`,
+        reasoning: "Cumulative walking fatigue delays afternoon activities and excludes mobility-limited members.",
+        affectedActivityIds: dayEvents.map((e) => e.id),
+        suggestedSolution: "Insert transit legs or mark 1+ walking stop as optional.",
+        estimatedScoreImprovement: 7,
+      });
+    }
+    if (dailyTransit > 240) {
+      transportScore -= 14;
+      issues.push({
+        id: `heavy-transit-${date}`,
+        category: "transportation",
+        severity: "warning",
+        title: `High daily transit time on ${date}`,
+        description: `Estimated ${Math.round(dailyTransit / 60)}h+ spent in transit.`,
+        reasoning: "Long transfers amplify traffic or weather disruption cascade risk.",
+        affectedActivityIds: dayEvents.map((e) => e.id),
+        suggestedSolution: "Cluster nearby attractions on the same day to cut cross-city transit.",
+        estimatedScoreImprovement: 6,
+      });
     }
 
     // Check hotel check-in before 12:00 PM warning if flight arrives later
@@ -292,6 +392,56 @@ export function evaluateTripReality(
               estimatedScoreImprovement: 8,
             });
           }
+        }
+      }
+    }
+  }
+
+  // Advanced check: cross-activity dependency graph & missing permit readiness
+  const activityById = new Map(input.activities.map((a) => [a.id, a]));
+  for (const act of input.activities) {
+    if (act.requiresPermit && !act.hasPermit) {
+      readinessScore -= 15;
+      issues.push({
+        id: `permit-missing-${act.id}`,
+        category: "readiness",
+        severity: "critical",
+        title: `Permit / pass required: ${act.title}`,
+        description: `"${act.title}" requires a permit or advance pass that is not yet marked acquired.`,
+        reasoning: "On-site entry may be denied without pre-issued permits or timed-entry passes.",
+        affectedActivityIds: [act.id],
+        suggestedSolution: "Acquire permit and upload proof to Travel Vault.",
+        estimatedScoreImprovement: 8,
+      });
+    }
+
+    if (act.dependsOnActivityIds && act.dependsOnActivityIds.length > 0) {
+      const actStart = parseTimeToMinutes(act.time);
+      for (const depId of act.dependsOnActivityIds) {
+        const dep = activityById.get(depId);
+        if (!dep) continue;
+        const depStart = parseTimeToMinutes(dep.time);
+        const sameOrLaterViolated =
+          act.date &&
+          dep.date &&
+          (act.date < dep.date ||
+            (act.date === dep.date &&
+              actStart !== null &&
+              depStart !== null &&
+              actStart < depStart + getActivityDuration(dep.type)));
+        if (sameOrLaterViolated) {
+          scheduleScore -= 22;
+          issues.push({
+            id: `dep-order-${dep.id}-${act.id}`,
+            category: "schedule",
+            severity: "critical",
+            title: `Dependency conflict: ${act.title}`,
+            description: `"${act.title}" depends on "${dep.title}", which finishes later.`,
+            reasoning: "Dependent activities cannot begin before prerequisite transport, check-in, or booking completes.",
+            affectedActivityIds: [dep.id, act.id],
+            suggestedSolution: `Schedule "${act.title}" after "${dep.title}" finishes.`,
+            estimatedScoreImprovement: 10,
+          });
         }
       }
     }
