@@ -1,12 +1,11 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, updateDoc, arrayRemove, deleteField, deleteDoc } from "firebase/firestore"; 
-import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
-import { auth, db } from "../../lib/firebase"; 
+import { db } from "../../lib/firebase"; 
 import { sendGroupNotification } from "../../lib/notifications";
-import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Clock, Crown, UserMinus, LogOut, Users, CheckSquare, Square, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, ThumbsUp, Loader2, Star, FolderLock, Sparkles } from "lucide-react";
+import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Crown, UserMinus, LogOut, Users, CheckSquare, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, Loader2, Star, FolderLock, Sparkles, Radio, ShieldCheck, AlertTriangle, MessageSquare, Wallet, Scale } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import TravelVault from "../../components/TravelVault";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -14,9 +13,16 @@ import TravelerBioModal, { TravelerProfile } from "../../components/TravelerBioM
 import LoadingWidget from "../../components/LoadingWidget";
 import PackingSuggestionsModal from "../../components/PackingSuggestionsModal";
 import TripCrewInvitePanel from "../../components/TripCrewInvitePanel";
+import AeroNowView from "../../components/AeroNowView";
+import AeroRealityCheckPanel from "../../components/AeroRealityCheckPanel";
+import AeroCommitPanel from "../../components/AeroCommitPanel";
 import { cleanupTripDocumentsOnExpiry, isTripExpired } from "../../lib/tripCleanup";
 import { PendingInvite } from "../../lib/tripInvites";
 import { useTravelerAuth } from "../../lib/useTravelerAuth";
+import { evaluateTripReality } from "../../lib/realityCheck";
+import { FeasibilityIssue, TravelStyleIntensity } from "../../lib/adaptiveTypes";
+import { getTripLifecycleMode } from "../../lib/timezone";
+import { emitAeroEvent } from "../../lib/events";
 
 interface Trip {
   id: string; title: string; startDate: string; endDate: string; inviteCode?: string;
@@ -25,6 +31,9 @@ interface Trip {
   pendingInviteEmails?: string[];
   pendingInviteUids?: string[];
   pendingInvites?: Record<string, PendingInvite>;
+  timeZone?: string;
+  travelStyle?: TravelStyleIntensity;
+  budgetCapMajor?: number | null;
 }
 
 interface Activity { 
@@ -109,9 +118,15 @@ export default function TripDetails() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [packingItems, setPackingItems] = useState<PackingItem[]>([]);
   
-  const [activeTab, setActiveTab] = useState<"itinerary" | "voting" | "vault">("itinerary");
+  const [activeTab, setActiveTab] = useState<"now" | "itinerary" | "voting" | "vault" | "reality" | "commit">("itinerary");
   const [polls, setPolls] = useState<HotelPoll[]>([]);
   const [swipeDirection, setSwipeDirection] = useState<"left" | "right" | null>(null);
+  const [totalExpensesMajor, setTotalExpensesMajor] = useState<number>(0);
+  const [travelStyle, setTravelStyle] = useState<TravelStyleIntensity>("balanced");
+  const [budgetCapMajor, setBudgetCapMajor] = useState<number | null>(null);
+  const [lowPowerMode, setLowPowerMode] = useState<boolean>(false);
+  const [realityVersion, setRealityVersion] = useState<number>(0);
+  const hasAutoSelectedTabRef = useRef(false);
 
   const [isLoading, setIsLoading] = useState(true);
 
@@ -141,8 +156,16 @@ export default function TripDetails() {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
     const tabParam = searchParams.get("tab");
-    if (tabParam === "voting" || tabParam === "vault" || tabParam === "itinerary") {
+    if (
+      tabParam === "now" ||
+      tabParam === "voting" ||
+      tabParam === "vault" ||
+      tabParam === "itinerary" ||
+      tabParam === "reality" ||
+      tabParam === "commit"
+    ) {
       setActiveTab(tabParam);
+      hasAutoSelectedTabRef.current = true;
     }
     if (searchParams.get("openPacking") === "1") {
       setIsPackingModalOpen(true);
@@ -150,6 +173,7 @@ export default function TripDetails() {
     try {
       const dismissed = sessionStorage.getItem(`aero_readiness_dismissed_${tripId}`);
       setReadinessDismissed(dismissed === "1");
+      setLowPowerMode(localStorage.getItem("aero_low_power_mode") === "1");
     } catch {
       setReadinessDismissed(false);
     }
@@ -167,6 +191,18 @@ export default function TripDetails() {
           return;
         }
         setTrip({ id: docSnap.id, ...(data as Omit<Trip, 'id'>) });
+        if (data.travelStyle === "relaxed" || data.travelStyle === "balanced" || data.travelStyle === "intensive") {
+          setTravelStyle(data.travelStyle);
+        }
+        if (typeof data.budgetCapMajor === "number" || data.budgetCapMajor === null) {
+          setBudgetCapMajor(data.budgetCapMajor ?? null);
+        }
+        if (!hasAutoSelectedTabRef.current) {
+          hasAutoSelectedTabRef.current = true;
+          if (getTripLifecycleMode({ startDate: data.startDate, endDate: data.endDate, timeZone: data.timeZone }) === "active") {
+            setActiveTab("now");
+          }
+        }
         if (isTripExpired(data.endDate) && !data.docsCleanedOnExpiry) {
           cleanupTripDocumentsOnExpiry(tripId);
         }
@@ -193,7 +229,16 @@ export default function TripDetails() {
       setVaultDocCount(snapshot.size);
     });
 
-    return () => { unsubTrip(); unsubActivities(); unsubPacking(); unsubPolls(); unsubVault(); };
+    const qExpenses = query(collection(db, "expenses"), where("tripId", "==", tripId));
+    const unsubExpenses = onSnapshot(qExpenses, (snapshot) => {
+      const sum = snapshot.docs.reduce((acc, d) => {
+        const amt = Number(d.data()?.amount || 0);
+        return acc + (Number.isFinite(amt) ? amt : 0);
+      }, 0);
+      setTotalExpensesMajor(sum);
+    });
+
+    return () => { unsubTrip(); unsubActivities(); unsubPacking(); unsubPolls(); unsubVault(); unsubExpenses(); };
   }, [tripId, user, router]);
 
   useEffect(() => {
@@ -353,6 +398,113 @@ export default function TripDetails() {
     }, 200);
   };
 
+  const memberAvatars = useMemo(() => {
+    const map: Record<string, string> = {};
+    Object.entries(memberProfiles).forEach(([uid, profile]) => {
+      if (profile.photoURL) map[uid] = profile.photoURL;
+    });
+    return map;
+  }, [memberProfiles]);
+
+  const uncheckedPackingCount = useMemo(
+    () => packingItems.filter((p) => !p.isChecked).length,
+    [packingItems]
+  );
+
+  const realityReport = useMemo(
+    () =>
+      evaluateTripReality({
+        tripStartDate: trip?.startDate,
+        tripEndDate: trip?.endDate,
+        activities,
+        packingCount: packingItems.length,
+        uncheckedPackingCount,
+        vaultDocCount: vaultDocCount ?? 0,
+        totalExpensesMajor,
+        budgetCapMajor,
+        travelStyle,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      trip?.startDate,
+      trip?.endDate,
+      activities,
+      packingItems.length,
+      uncheckedPackingCount,
+      vaultDocCount,
+      totalExpensesMajor,
+      budgetCapMajor,
+      travelStyle,
+      realityVersion,
+    ]
+  );
+
+  useEffect(() => {
+    if (!tripId || realityReport.issues.length === 0) return;
+    const criticalCount = realityReport.issues.filter((i) => i.severity === "critical").length;
+    if (criticalCount > 0) {
+      emitAeroEvent(
+        "itinerary.conflict_detected",
+        { criticalCount, score: realityReport.score },
+        { tripId, actorUid: user?.uid, dedupKey: `conflict:${criticalCount}:${realityReport.score}` }
+      );
+    }
+  }, [tripId, user?.uid, realityReport.score, realityReport.issues]);
+
+  const handleToggleLowPower = () => {
+    setLowPowerMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("aero_low_power_mode", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleChangeTravelStyle = async (nextStyle: TravelStyleIntensity) => {
+    setTravelStyle(nextStyle);
+    if (!tripId) return;
+    try {
+      await updateDoc(doc(db, "trips", tripId), { travelStyle: nextStyle });
+    } catch (err) {
+      console.error("Failed to save travelStyle:", err);
+    }
+  };
+
+  const handleChangeBudgetCap = async (nextCap: number | null) => {
+    setBudgetCapMajor(nextCap);
+    if (!tripId) return;
+    try {
+      await updateDoc(doc(db, "trips", tripId), { budgetCapMajor: nextCap });
+    } catch (err) {
+      console.error("Failed to save budgetCapMajor:", err);
+    }
+  };
+
+  const handleApplyRealityPatch = async (issue: FeasibilityIssue) => {
+    if (!issue.proposedPatch?.activityId) return;
+    const updatePayload: Record<string, string> = {};
+    if (issue.proposedPatch.date) updatePayload.date = issue.proposedPatch.date;
+    if (issue.proposedPatch.time) updatePayload.time = issue.proposedPatch.time;
+    if (Object.keys(updatePayload).length === 0) return;
+    await updateDoc(doc(db, "activities", issue.proposedPatch.activityId), updatePayload);
+    emitAeroEvent(
+      "itinerary.updated",
+      { issueId: issue.id, activityId: issue.proposedPatch.activityId },
+      { tripId, actorUid: user?.uid, dedupKey: `patch:${issue.proposedPatch.activityId}` }
+    );
+  };
+
+  const handleScrollToActivity = (activityId: string) => {
+    setActiveTab("itinerary");
+    setTimeout(() => {
+      const el = document.getElementById(`activity-${activityId}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+  };
+
   const getIcon = (type: string) => {
     switch(type) {
       case 'flight': return <Plane className="h-5 w-5 text-zinc-600 dark:text-zinc-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors" />;
@@ -433,12 +585,42 @@ export default function TripDetails() {
         
         <div className="xl:col-span-2">
           
-          <div className="flex gap-8 mb-8 border-b border-zinc-200 dark:border-white/5 w-full overflow-x-auto custom-scrollbar pb-1">
+          <div className="flex gap-6 sm:gap-8 mb-8 border-b border-zinc-200 dark:border-white/5 w-full overflow-x-auto custom-scrollbar pb-1">
+            <button
+              onClick={() => setActiveTab("now")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "now" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+            >
+              <Radio className="h-4 w-4 mr-2" /> Now
+              {getTripLifecycleMode({ startDate: trip.startDate, endDate: trip.endDate, timeZone: trip.timeZone }) === "active" && (
+                <span className="ml-2 h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              )}
+            </button>
             <button 
               onClick={() => setActiveTab("itinerary")} 
               className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "itinerary" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
             >
               <Calendar className="h-4 w-4 mr-2" /> Itinerary
+            </button>
+            <button
+              onClick={() => setActiveTab("reality")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "reality" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+            >
+              <ShieldCheck className="h-4 w-4 mr-2" /> Reality Check
+              {realityReport.issues.filter((i) => i.severity === "critical" || i.severity === "warning").length > 0 && (
+                <span className={`ml-2 text-[10px] font-black px-2 py-0.5 rounded-full ${
+                  realityReport.issues.some((i) => i.severity === "critical")
+                    ? "bg-rose-500 text-white"
+                    : "bg-amber-500 text-zinc-950"
+                }`}>
+                  {realityReport.issues.filter((i) => i.severity === "critical" || i.severity === "warning").length}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab("commit")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "commit" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+            >
+              <Scale className="h-4 w-4 mr-2" /> Commit
             </button>
             <button 
               onClick={() => setActiveTab("voting")} 
@@ -454,6 +636,53 @@ export default function TripDetails() {
               <FolderLock className="h-4 w-4 mr-2" /> Travel Vault
             </button>
           </div>
+
+          {activeTab === "now" && (
+            <AeroNowView
+              tripId={tripId}
+              tripTitle={trip.title}
+              startDate={trip.startDate}
+              endDate={trip.endDate}
+              timeZone={trip.timeZone}
+              user={user}
+              members={trip.members || []}
+              memberNames={trip.memberNames || {}}
+              memberAvatars={memberAvatars}
+              activities={activities}
+              vaultDocCount={vaultDocCount ?? 0}
+              uncheckedPackingCount={uncheckedPackingCount}
+              realityReport={realityReport}
+              lowPowerMode={lowPowerMode}
+              onToggleLowPower={handleToggleLowPower}
+              onOpenVault={() => setActiveTab("vault")}
+              onOpenRealityCheck={() => setActiveTab("reality")}
+              onOpenAddActivity={openAddModal}
+            />
+          )}
+
+          {activeTab === "reality" && (
+            <AeroRealityCheckPanel
+              report={realityReport}
+              travelStyle={travelStyle}
+              budgetCapMajor={budgetCapMajor}
+              onChangeTravelStyle={handleChangeTravelStyle}
+              onChangeBudgetCap={handleChangeBudgetCap}
+              onRecalculate={() => setRealityVersion((v) => v + 1)}
+              onApplyPatch={handleApplyRealityPatch}
+              onScrollToActivity={handleScrollToActivity}
+            />
+          )}
+
+          {activeTab === "commit" && (
+            <AeroCommitPanel
+              tripId={tripId}
+              user={user}
+              members={trip.members || []}
+              memberNames={trip.memberNames || {}}
+              isAdmin={isAdmin}
+              currency="INR"
+            />
+          )}
 
           {activeTab === "itinerary" && (
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -488,12 +717,22 @@ export default function TripDetails() {
                   <div className="absolute left-6 md:left-8 top-8 bottom-8 w-[2px] bg-gradient-to-b from-emerald-500/50 via-zinc-200 dark:via-zinc-800 to-transparent"></div>
                   
                   <div className="space-y-8">
-                    {activities.map((act) => (
-                      <div key={act.id} className="relative flex items-start gap-6 group">
+                    {activities.map((act) => {
+                      const actIssues = realityReport.issues.filter((iss) =>
+                        iss.affectedActivityIds.includes(act.id)
+                      );
+                      return (
+                      <div key={act.id} id={`activity-${act.id}`} className="relative flex items-start gap-6 group">
                         <div className="relative z-10 flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950 shadow-md dark:shadow-[0_0_15px_rgba(0,0,0,0.5)] group-hover:border-emerald-500/50 group-hover:shadow-[0_0_20px_rgba(16,185,129,0.2)] group-hover:scale-110 transition-all duration-300 shrink-0">
                           {getIcon(act.type)}
                         </div>
-                        <SpotlightCard className="flex-1 relative bg-white dark:bg-zinc-950/80 backdrop-blur-2xl p-6 md:p-8 rounded-[2rem] border border-zinc-200 dark:border-white/5 shadow-lg dark:shadow-2xl transition-all duration-300 group-hover:-translate-y-1 group-hover:border-zinc-300 dark:group-hover:border-white/10">
+                        <SpotlightCard className={`flex-1 relative bg-white dark:bg-zinc-950/80 backdrop-blur-2xl p-6 md:p-8 rounded-[2rem] border shadow-lg dark:shadow-2xl transition-all duration-300 group-hover:-translate-y-1 ${
+                          actIssues.some((i) => i.severity === "critical")
+                            ? "border-rose-500/40 group-hover:border-rose-500/60"
+                            : actIssues.length > 0
+                            ? "border-amber-500/35 group-hover:border-amber-500/55"
+                            : "border-zinc-200 dark:border-white/5 group-hover:border-zinc-300 dark:group-hover:border-white/10"
+                        }`}>
                           
                           <div className="absolute top-6 right-6 flex opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity bg-zinc-100 dark:bg-zinc-900 rounded-full border border-zinc-200 dark:border-white/5 p-1 shadow-lg dark:shadow-xl">
                             <button onClick={() => openEditModal(act)} className="p-2 text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors" title="Edit Activity">
@@ -530,14 +769,36 @@ export default function TripDetails() {
                               )}
                               {act.notes && (
                                 <div className="flex items-start text-sm text-zinc-500 italic">
-                                  <FileText className="h-4 w-4 mr-2 text-emerald-500 shrink-0 mt-0.5" /> "{act.notes}"
+                                  <FileText className="h-4 w-4 mr-2 text-emerald-500 shrink-0 mt-0.5" /> &ldquo;{act.notes}&rdquo;
                                 </div>
                               )}
                             </div>
                           )}
+
+                          {actIssues.length > 0 && (
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              {actIssues.map((iss) => (
+                                <button
+                                  key={iss.id}
+                                  type="button"
+                                  onClick={() => setActiveTab("reality")}
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors ${
+                                    iss.severity === "critical"
+                                      ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 hover:bg-rose-500/25"
+                                      : "bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25"
+                                  }`}
+                                >
+                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                  <span>{iss.title}</span>
+                                  <span className="underline ml-1">Review</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </SpotlightCard>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -638,7 +899,7 @@ export default function TripDetails() {
                       <Trophy className="h-10 w-10 text-emerald-600 dark:text-emerald-400" />
                     </div>
                     <h3 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white tracking-tight mb-2">Group Consensus</h3>
-                    <p className="text-sm text-zinc-500 dark:text-zinc-400 font-medium">You've voted on all suggestions. Here are the standings.</p>
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400 font-medium">You&apos;ve voted on all suggestions. Here are the standings.</p>
                   </div>
 
                   {leaderboard.length === 0 ? (
@@ -1033,6 +1294,63 @@ export default function TripDetails() {
           </div>
         );
       })()}
+
+      {/* Mobile-first Trip Bottom Navigation */}
+      <nav
+        aria-label="Trip workspace navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-t border-zinc-200 dark:border-white/10 px-2 py-2 flex items-center justify-around shadow-2xl"
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab("now")}
+          className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[10px] font-bold transition-colors ${
+            activeTab === "now"
+              ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+              : "text-zinc-500 dark:text-zinc-400"
+          }`}
+        >
+          <Radio className="h-4 w-4" />
+          <span>Now</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("itinerary")}
+          className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[10px] font-bold transition-colors ${
+            activeTab === "itinerary"
+              ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+              : "text-zinc-500 dark:text-zinc-400"
+          }`}
+        >
+          <Calendar className="h-4 w-4" />
+          <span>Plan</span>
+        </button>
+        <Link
+          href={`/chat/${tripId}`}
+          className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[10px] font-bold text-zinc-500 dark:text-zinc-400 hover:text-emerald-500"
+        >
+          <MessageSquare className="h-4 w-4" />
+          <span>Chat</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => setActiveTab("vault")}
+          className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[10px] font-bold transition-colors ${
+            activeTab === "vault"
+              ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+              : "text-zinc-500 dark:text-zinc-400"
+          }`}
+        >
+          <FolderLock className="h-4 w-4" />
+          <span>Vault</span>
+        </button>
+        <Link
+          href={`/expenses`}
+          className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-[10px] font-bold text-zinc-500 dark:text-zinc-400 hover:text-emerald-500"
+        >
+          <Wallet className="h-4 w-4" />
+          <span>Wallet</span>
+        </Link>
+      </nav>
 
     </div>
   );

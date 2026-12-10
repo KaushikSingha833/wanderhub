@@ -289,11 +289,14 @@ export default function Home() {
     }
   };
 
-  // ✨ PHASE 1 & 2: SECURE OTP EMAIL SENDING WITH RATE LIMITING
+  // ✨ SERVER-FIRST OTP WITH SAFE FALLBACK
+  const [usingClientOtpFallback, setUsingClientOtpFallback] = useState(false);
+
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
     setAuthLoading(true);
+    setUsingClientOtpFallback(false);
 
     try {
       if (!isLoginMode && !authName.trim()) throw new Error("Please enter your full name.");
@@ -301,7 +304,28 @@ export default function Home() {
 
       const cleanEmail = authEmail.toLowerCase().trim();
 
-      // 🛡️ PHASE 2: RATE LIMIT CHECK
+      const serverOtpRes = await fetch("/api/auth/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send",
+          email: cleanEmail,
+          mode: isLoginMode ? "login" : "register",
+        }),
+      });
+      const serverOtpData = await serverOtpRes.json();
+
+      if (serverOtpRes.ok && serverOtpData.serverVerified) {
+        setShowOtpModal(true);
+        return;
+      }
+
+      if (!serverOtpData?.fallbackToClient) {
+        throw new Error(serverOtpData?.error || "Failed to send verification email.");
+      }
+
+      // Safe fallback only when FIREBASE_SERVICE_ACCOUNT_KEY is not configured yet
+      setUsingClientOtpFallback(true);
       const attemptRef = doc(db, "login_attempts", cleanEmail);
       const attemptSnap = await getDoc(attemptRef);
       if (attemptSnap.exists()) {
@@ -312,30 +336,24 @@ export default function Home() {
         }
       }
 
-      // 1. Generate a 6-digit secure code
       const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
-      
-      // 2. Save it to Firestore temporarily (Expires in 10 minutes)
       await setDoc(doc(db, "temp_otps", cleanEmail), {
         code: generatedOtp,
         expiresAt: new Date(Date.now() + 10 * 60000), 
         type: isLoginMode ? "login" : "register"
       });
 
-      // 3. Trigger the Email API
       const res = await fetch('/api/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, otp: generatedOtp })
       });
 
-      // 4. Strict check: If email fails to send, throw error and stop process
       if (!res.ok) {
         const errorData = await res.json();
         throw new Error(errorData.error || "Failed to send verification email. Please check your configuration.");
       }
 
-      // If email sent successfully, show modal
       setShowOtpModal(true);
 
     } catch (err: any) {
@@ -353,6 +371,46 @@ export default function Home() {
     const cleanEmail = authEmail.toLowerCase().trim();
 
     try {
+      if (!usingClientOtpFallback) {
+        const verifyRes = await fetch("/api/auth/otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "verify",
+            email: cleanEmail,
+            code: otpInput,
+          }),
+        });
+        const verifyData = await verifyRes.json();
+
+        if (!verifyRes.ok && !verifyData?.fallbackToClient) {
+          if (verifyData?.locked) {
+            setTimeout(() => setShowOtpModal(false), 2000);
+          }
+          setOtpError(verifyData?.error || "Verification code expired or invalid.");
+          return;
+        }
+
+        if (!verifyData?.fallbackToClient) {
+          if (isLoginMode) {
+            await signInWithEmailAndPassword(auth, cleanEmail, authPassword);
+          } else {
+            const userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, authPassword);
+            await setDoc(doc(db, "users", userCredential.user.uid), {
+              uid: userCredential.user.uid,
+              email: userCredential.user.email,
+              role: "traveler",
+              createdAt: new Date(),
+            });
+            await updateProfile(userCredential.user, { displayName: authName.trim() });
+            setUser({ ...userCredential.user, displayName: authName.trim() } as FirebaseUser);
+          }
+          setShowOtpModal(false);
+          setOtpInput("");
+          return;
+        }
+      }
+
       const otpDocRef = doc(db, "temp_otps", cleanEmail);
       const otpDoc = await getDoc(otpDocRef);
 
@@ -388,6 +446,12 @@ export default function Home() {
       setShowOtpModal(false);
       setOtpInput("");
     } catch (err: any) {
+      if (!usingClientOtpFallback) {
+        if (err.code === 'auth/invalid-credential') setOtpError("Firebase Error: Incorrect email or password.");
+        else if (err.code === 'auth/email-already-in-use') setOtpError("Firebase Error: Account already exists.");
+        else setOtpError(err.message);
+        return;
+      }
       // 🛡️ RECORD FAILED ATTEMPT
       const attemptRef = doc(db, "login_attempts", cleanEmail);
       const attemptSnap = await getDoc(attemptRef);
@@ -668,7 +732,7 @@ export default function Home() {
             </button>
 
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-300">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> E2E Encrypted
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" /> TLS Encrypted Session
             </span>
           </div>
 

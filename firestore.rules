@@ -1,0 +1,111 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin';
+    }
+
+    function isTripMember(tripId) {
+      return isAuthenticated() && (
+        request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.members ||
+        isAdmin()
+      );
+    }
+
+    // Server-side OTP docs (accessed via Firebase Admin SDK only once FIREBASE_SERVICE_ACCOUNT_KEY is set)
+    match /server_otps/{emailId} {
+      allow read, write: if false;
+    }
+
+    // Backward-compatible OTP fallback rules (lock down to `if false` once FIREBASE_SERVICE_ACCOUNT_KEY is configured)
+    match /temp_otps/{emailId} {
+      allow read, write: if true;
+    }
+
+    match /login_attempts/{emailId} {
+      allow read, write: if true;
+    }
+
+    // Users & Private Subcollections
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        request.auth.uid == userId &&
+        request.resource.data.get('role', 'traveler') != 'admin';
+      allow update: if isAuthenticated() && (
+        (request.auth.uid == userId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+
+      // Strictly private personal financial & accessibility settings (even trip admins cannot read)
+      match /private_budgets/{docId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+
+      match /private_accessibility/{docId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+
+      match /notifications/{notifId} {
+        allow create: if isAuthenticated();
+        allow read, update, delete: if isAuthenticated() && request.auth.uid == userId;
+      }
+    }
+
+    // Hotel Partner Rooms & Reviews
+    match /rooms/{roomId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (resource.data.hotelOwnerId == request.auth.uid || isAdmin());
+    }
+
+    match /hotelReviews/{reviewId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // Bookings
+    match /bookings/{bookingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.partnerId == request.auth.uid ||
+        isAdmin()
+      );
+    }
+
+    match /hotelChats/{chatId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    // Trips & Trip-Scoped Subcollections (Chats, Vault, Polls, Readiness, Commitments, Branches, Rescue)
+    match /trips/{tripId} {
+      allow create: if isAuthenticated();
+      allow read, update: if isAuthenticated();
+      allow delete: if isAuthenticated() && (request.auth.uid in resource.data.members || isAdmin());
+
+      match /{document=**} {
+        allow read, write: if isTripMember(tripId);
+      }
+    }
+
+    match /itineraries/{document=**} { allow read, write: if isAuthenticated(); }
+    match /expenses/{document=**} { allow read, write: if isAuthenticated(); }
+    match /activities/{document=**} { allow read, write: if isAuthenticated(); }
+    match /aiActivities/{document=**} { allow read, write: if isAuthenticated(); }
+    match /checklists/{document=**} { allow read, write: if isAuthenticated(); }
+    match /packingList/{document=**} { allow read, write: if isAuthenticated(); }
+    match /liveTracking/{document=**} { allow read, write: if isAuthenticated(); }
+  }
+}
+

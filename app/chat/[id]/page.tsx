@@ -514,7 +514,7 @@ export default function TripChatPage() {
             <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1 h-4 transition-all">
               {typingUsers.length > 0 ? (
                 <span className="text-emerald-500 animate-pulse">{typingUsers.join(', ')} is typing...</span>
-              ) : "End-to-End Encrypted Group Chat"}
+              ) : "Member-Restricted Group Chat"}
             </p>
           </div>
           
