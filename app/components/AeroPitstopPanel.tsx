@@ -7,6 +7,10 @@ import { addDoc, collection } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { PitstopCategory, PitstopFacility } from "../lib/adaptiveTypes";
 import {
+  PITSTOP_CATEGORIES_LIST,
+  PITSTOP_CATEGORY_META,
+} from "../lib/pitstopMeta";
+import {
   Accessibility,
   AlertTriangle,
   CheckCircle2,
@@ -21,30 +25,11 @@ import {
 const PitstopLeafletMap = dynamic(() => import("./PitstopLeafletMap"), {
   ssr: false,
   loading: () => (
-    <div className="h-[340px] rounded-3xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-xs text-zinc-500">
+    <div className="h-[380px] rounded-3xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-xs text-zinc-500">
       Loading facility map...
     </div>
   ),
 });
-
-const CATEGORY_OPTIONS: Array<{ id: PitstopCategory | "all"; label: string }> = [
-  { id: "all", label: "All Facilities" },
-  { id: "toilet", label: "Public Toilets" },
-  { id: "accessible_toilet", label: "Accessible Toilets" },
-  { id: "drinking_water", label: "Drinking Water" },
-  { id: "pharmacy", label: "Pharmacies" },
-  { id: "hospital", label: "Hospitals & Clinics" },
-  { id: "atm", label: "ATMs" },
-  { id: "charging", label: "Charging Stations" },
-  { id: "ev_charging", label: "EV Charging" },
-  { id: "fuel", label: "Fuel Stations" },
-  { id: "luggage_storage", label: "Luggage Storage" },
-  { id: "baby_changing", label: "Baby Changing" },
-  { id: "rest_area", label: "Rest Areas" },
-  { id: "parking", label: "Parking" },
-  { id: "wifi", label: "Public Wi-Fi" },
-  { id: "convenience", label: "Convenience Stores" },
-];
 
 export default function AeroPitstopPanel({
   user,
@@ -63,7 +48,7 @@ export default function AeroPitstopPanel({
   const [category, setCategory] = useState<PitstopCategory | "all">("all");
   const [radiusKm, setRadiusKm] = useState("3");
   const [accessibleOnly, setAccessibleOnly] = useState(defaultAccessibleOnly);
-  const [viewMode, setViewMode] = useState<"list" | "map">("list");
+  const [viewMode, setViewMode] = useState<"both" | "list" | "map">("both");
 
   const [isSearching, setIsSearching] = useState(false);
   const [center, setCenter] = useState<[number, number] | null>(null);
@@ -72,15 +57,24 @@ export default function AeroPitstopPanel({
   const [error, setError] = useState<string | null>(null);
   const [verifiedIdSuccess, setVerifiedIdSuccess] = useState<string | null>(null);
 
-  // Community submit form
   const [showAddCommunity, setShowAddCommunity] = useState(false);
   const [commName, setCommName] = useState("");
   const [commCat, setCommCat] = useState<PitstopCategory>("toilet");
   const [commAccessible, setCommAccessible] = useState(false);
   const [commFree, setCommFree] = useState(true);
 
-  const executeSearch = async (coords?: { lat: number; lng: number }) => {
+  const executeSearch = async (options?: {
+    coords?: { lat: number; lng: number };
+    overrideCategory?: PitstopCategory | "all";
+  }) => {
     if (isSearching) return;
+    const catToUse = options?.overrideCategory ?? category;
+    const coords = options?.coords;
+    if (!coords && !queryText.trim()) {
+      setError("Enter a city, landmark, or click 'Use GPS' to load nearby stops.");
+      return;
+    }
+
     setIsSearching(true);
     setError(null);
     setProviderWarning(null);
@@ -88,7 +82,7 @@ export default function AeroPitstopPanel({
       const token = await user.getIdToken();
       const params = new URLSearchParams({
         radiusKm,
-        category,
+        category: catToUse,
         accessibleOnly: accessibleOnly ? "1" : "0",
       });
       if (coords) {
@@ -127,13 +121,27 @@ export default function AeroPitstopPanel({
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        void executeSearch({
+        const coords = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
-        });
+        };
+        setCenter([coords.lat, coords.lng]);
+        void executeSearch({ coords });
       },
       () => setError("Location permission declined. Search manually by area name.")
     );
+  };
+
+  const handleSelectChip = (nextCat: PitstopCategory | "all") => {
+    setCategory(nextCat);
+    if (center) {
+      void executeSearch({
+        coords: { lat: center[0], lng: center[1] },
+        overrideCategory: nextCat,
+      });
+    } else if (queryText.trim()) {
+      void executeSearch({ overrideCategory: nextCat });
+    }
   };
 
   const handleVerifyFacility = async (fac: PitstopFacility) => {
@@ -176,7 +184,7 @@ export default function AeroPitstopPanel({
       });
       setCommName("");
       setShowAddCommunity(false);
-      void executeSearch({ lat: center[0], lng: center[1] });
+      void executeSearch({ coords: { lat: center[0], lng: center[1] } });
     } catch (err) {
       console.error("Failed adding community pitstop:", err);
     }
@@ -188,60 +196,74 @@ export default function AeroPitstopPanel({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Compass className="h-6 w-6 text-emerald-500" /> AERO Pitstop — Essential Facilities
+              <Compass className="h-6 w-6 text-emerald-500" /> AERO Pitstop — Essential Stops &amp; Symbols
             </h3>
             <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-              Find verified toilets, drinking water, pharmacies, EV/phone chargers, luggage storage, and accessible rest stops along your route.
+              Tap any essential stop symbol below or search an area to view Toilets, Water, Pharmacies, ATMs, Charging, Luggage &amp; Medical pins on the map.
             </p>
           </div>
 
           <div className="inline-flex rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1 self-start">
-            <button
-              type="button"
-              onClick={() => setViewMode("list")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                viewMode === "list"
-                  ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
-                  : "text-zinc-500"
-              }`}
-            >
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("map")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                viewMode === "map"
-                  ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
-                  : "text-zinc-500"
-              }`}
-            >
-              Map
-            </button>
+            {(["both", "map", "list"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setViewMode(m)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize ${
+                  viewMode === m
+                    ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                    : "text-zinc-500"
+                }`}
+              >
+                {m === "both" ? "Map + List" : m}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Search & Filters */}
+        {/* Visual Symbol Chips Grid */}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => handleSelectChip("all")}
+            className={`px-3 py-2 rounded-2xl text-xs font-black border transition-all flex items-center gap-1.5 ${
+              category === "all"
+                ? "bg-emerald-500 text-zinc-950 border-emerald-400 shadow-sm"
+                : "bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/40"
+            }`}
+          >
+            <span>🧭</span>
+            <span>All Stops</span>
+          </button>
+          {PITSTOP_CATEGORIES_LIST.map((cat) => {
+            const active = category === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => handleSelectChip(cat.id)}
+                className={`px-3 py-2 rounded-2xl text-xs font-bold border transition-all flex items-center gap-1.5 ${
+                  active
+                    ? "bg-emerald-500 text-zinc-950 border-emerald-400 shadow-sm font-black"
+                    : "bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/40"
+                }`}
+              >
+                <span aria-hidden="true">{cat.symbol}</span>
+                <span>{cat.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Search Input + Radius */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <input
             type="text"
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
-            placeholder="Area, hotel, or landmark..."
-            className="sm:col-span-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm"
+            placeholder="Area, city, hotel, or landmark..."
+            className="sm:col-span-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm"
           />
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value as PitstopCategory | "all")}
-            aria-label="Facility category"
-            className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2.5 text-xs font-bold"
-          >
-            {CATEGORY_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
           <select
             value={radiusKm}
             onChange={(e) => setRadiusKm(e.target.value)}
@@ -265,7 +287,7 @@ export default function AeroPitstopPanel({
                 className="rounded text-emerald-500"
               />
               <Accessibility className="h-3.5 w-3.5 text-sky-500" />
-              Exclude non-accessible / wheelchair-blocked venues
+              Accessible friendly only
             </label>
 
             {itineraryLocations.slice(0, 3).map((loc) => (
@@ -316,7 +338,6 @@ export default function AeroPitstopPanel({
         )}
       </div>
 
-      {/* Community Report Submission */}
       {center && (
         <div className="flex justify-end">
           <button
@@ -349,9 +370,9 @@ export default function AeroPitstopPanel({
             onChange={(e) => setCommCat(e.target.value as PitstopCategory)}
             className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
           >
-            {CATEGORY_OPTIONS.filter((o) => o.id !== "all").map((o) => (
+            {PITSTOP_CATEGORIES_LIST.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.label}
+                {o.symbol} {o.label}
               </option>
             ))}
           </select>
@@ -380,76 +401,88 @@ export default function AeroPitstopPanel({
         </form>
       )}
 
-      {/* Map View */}
-      {viewMode === "map" && center && (
+      {(viewMode === "map" || viewMode === "both") && center && (
         <PitstopLeafletMap center={center} facilities={facilities} />
       )}
 
-      {/* Results List */}
-      {facilities.length > 0 && (
+      {(viewMode === "list" || viewMode === "both") && facilities.length > 0 && (
         <div className="space-y-3">
-          {facilities.map((fac) => (
-            <div
-              key={fac.id}
-              className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                    {fac.category.replace(/_/g, " ")}
-                  </span>
-                  <span className="text-[10px] font-bold text-zinc-500">
-                    {(fac.distanceMeters / 1000).toFixed(2)} km • ~{fac.estimatedDetourMinutes}m detour
-                  </span>
-                  {fac.accessible === true && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-500">
-                      Wheelchair Friendly
-                    </span>
-                  )}
-                  <span className="text-[10px] text-zinc-400">
-                    Source: {fac.sourceAttribution}
-                  </span>
+          {facilities.map((fac) => {
+            const meta =
+              PITSTOP_CATEGORY_META[fac.category] || PITSTOP_CATEGORY_META.rest_area;
+            return (
+              <div
+                key={fac.id}
+                className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className="h-11 w-11 rounded-2xl flex items-center justify-center text-xl shrink-0 border border-white/20 shadow-sm"
+                    style={{ backgroundColor: `${meta.colorHex}20` }}
+                    aria-hidden="true"
+                  >
+                    {fac.accessible === true && fac.category === "toilet"
+                      ? "♿"
+                      : meta.symbol}
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                        {meta.label}
+                      </span>
+                      <span className="text-[10px] font-bold text-zinc-500">
+                        {(fac.distanceMeters / 1000).toFixed(2)} km • ~{fac.estimatedDetourMinutes}m detour
+                      </span>
+                      {fac.accessible === true && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-500">
+                          ♿ Accessible
+                        </span>
+                      )}
+                      <span className="text-[10px] text-zinc-400">
+                        Source: {fac.sourceAttribution}
+                      </span>
+                    </div>
+                    <p className="font-bold text-sm text-zinc-900 dark:text-white">
+                      {fac.name}
+                    </p>
+                    {fac.staleWarning && (
+                      <p className="text-[10px] text-amber-500 font-semibold">
+                        Community verification over 30 days old — confirm on arrival.
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <p className="font-bold text-sm text-zinc-900 dark:text-white">
-                  {fac.name}
-                </p>
-                {fac.staleWarning && (
-                  <p className="text-[10px] text-amber-500 font-semibold">
-                    Community verification over 30 days old — confirm on arrival.
-                  </p>
-                )}
-              </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleVerifyFacility(fac)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-[11px] font-bold flex items-center gap-1"
-                >
-                  {verifiedIdSuccess === fac.id ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Verified
-                    </>
-                  ) : (
-                    <>
-                      <ThumbsUp className="h-3.5 w-3.5" /> Confirm Open
-                    </>
-                  )}
-                </button>
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${fac.lat},${fac.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-[11px] font-black flex items-center gap-1"
-                >
-                  <Navigation className="h-3.5 w-3.5" /> Navigate
-                </a>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyFacility(fac)}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-[11px] font-bold flex items-center gap-1"
+                  >
+                    {verifiedIdSuccess === fac.id ? (
+                      <>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Verified
+                      </>
+                    ) : (
+                      <>
+                        <ThumbsUp className="h-3.5 w-3.5" /> Confirm Open
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={`https://www.google.com/maps/dir/?api=1&destination=${fac.lat},${fac.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-[11px] font-black flex items-center gap-1"
+                  >
+                    <Navigation className="h-3.5 w-3.5" /> Navigate
+                  </a>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
   );
 }
-

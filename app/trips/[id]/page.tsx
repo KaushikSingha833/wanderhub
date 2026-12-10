@@ -217,6 +217,10 @@ export default function TripDetails() {
       setActiveTab("finance");
       setFinanceSubView(tabParam);
       hasAutoSelectedTabRef.current = true;
+    } else if (tabParam === "branches") {
+      setActiveTab("itinerary");
+      setPlanSubView("branches");
+      hasAutoSelectedTabRef.current = true;
     } else if (tabParam === "offline") {
       setActiveTab("vault");
       setVaultSubView("offline");

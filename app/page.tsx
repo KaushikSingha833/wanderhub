@@ -23,6 +23,7 @@ import LoadingWidget from "./components/LoadingWidget";
 import SmartRecommendations from "./components/SmartRecommendations";
 import PendingInvitesBanner from "./components/PendingInvitesBanner";
 import AeroBrandWordmark from "./components/AeroBrandWordmark";
+import AeroDashboardHub from "./components/AeroDashboardHub";
 import { cleanupTripDocumentsOnExpiry } from "./lib/tripCleanup";
 import {
   fetchPastTravelBuddies,
@@ -1366,6 +1367,12 @@ export default function Home() {
             {/* RECOMMENDED ACTIONS */}
             <SmartRecommendations
               user={user}
+              trips={trips}
+              onCreateTrip={() => setIsModalOpen(true)}
+            />
+
+            {/* AERO ADAPTIVE OS & GUARDIAN CONTROL HUB */}
+            <AeroDashboardHub
               trips={trips}
               onCreateTrip={() => setIsModalOpen(true)}
             />

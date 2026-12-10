@@ -9,6 +9,7 @@ import {
   BedDouble,
   Calendar,
   ChevronRight,
+  Compass,
   CreditCard,
   History,
   Info,
@@ -17,11 +18,14 @@ import {
   Plane,
   PlaneTakeoff,
   Settings,
+  ShieldCheck,
   X,
 } from "lucide-react";
 
 const PRIMARY_NAV = [
   { href: "/", label: "Dashboard", icon: Map },
+  { href: "/pitstop", label: "Pitstop Finder", icon: Compass },
+  { href: "/guardian", label: "Guardian Safety", icon: ShieldCheck },
   { href: "/itineraries", label: "Itineraries", icon: Calendar },
   { href: "/chat", label: "Group Chat", icon: MessageSquare },
   { href: "/expenses", label: "Expenses", icon: CreditCard },
