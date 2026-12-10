@@ -376,4 +376,178 @@ export interface OfflineTripCapsule {
   offlineNotes: Array<{ id: string; text: string; createdAt: string }>;
 }
 
+// ==========================================
+// PHASE 4 TYPES: PITSTOP, ACCESS, GUARDIAN
+// ==========================================
+
+export type PitstopCategory =
+  | "toilet"
+  | "accessible_toilet"
+  | "drinking_water"
+  | "charging"
+  | "ev_charging"
+  | "fuel"
+  | "atm"
+  | "pharmacy"
+  | "hospital"
+  | "luggage_storage"
+  | "baby_changing"
+  | "rest_area"
+  | "vehicle_repair"
+  | "parking"
+  | "wifi"
+  | "convenience";
+
+export interface PitstopFacility {
+  id: string;
+  name: string;
+  category: PitstopCategory;
+  lat: number;
+  lng: number;
+  distanceMeters: number;
+  estimatedDetourMinutes: number;
+  address?: string;
+  openingHours?: string;
+  accessible?: boolean | null; // null = unknown
+  costType: "free" | "paid" | "unknown";
+  amenities?: string[];
+  sourceAttribution: string;
+  verificationStatus: "verified" | "osm_reported" | "community_reported" | "unverified";
+  lastVerifiedAt?: string;
+  reportCount?: number;
+  staleWarning?: boolean;
+}
+
+export interface PitstopVerificationReport {
+  id: string;
+  facilityId: string;
+  facilityName: string;
+  category: PitstopCategory;
+  lat: number;
+  lng: number;
+  exists: boolean;
+  isOpen: boolean;
+  cleanlinessRating?: number;
+  accessibleConfirmed?: boolean;
+  isFree?: boolean;
+  note?: string;
+  reporterUid: string;
+  createdAt: string;
+}
+
+export type AccessInfoQuality =
+  | "verified"
+  | "provider_reported"
+  | "community_reported"
+  | "unverified"
+  | "unknown";
+
+export interface PersonalAccessibilityProfile {
+  uid: string;
+  tripId: string;
+  wheelchairAccess: boolean;
+  stepFreeAccess: boolean;
+  maxDailyWalkMins: number;
+  maxContinuousWalkMins: number;
+  restFrequencyMins: number;
+  avoidSteepTerrain: boolean;
+  accessibleTransportRequired: boolean;
+  accessibleToiletRequired: boolean;
+  sensorySensitivity: boolean;
+  crowdPreference: "quiet" | "moderate" | "any";
+  dietaryRequirements: string[];
+  foodAllergies: string[];
+  strollerFriendly: boolean;
+  preferredIntensity: TravelStyleIntensity;
+  shareWithGroupConsent: boolean;
+  sharedComfortSummary: string[];
+  updatedAt: string;
+}
+
+export interface AccessEvaluationItem {
+  activityId: string;
+  title: string;
+  date: string;
+  walkMins: number;
+  infoQuality: AccessInfoQuality;
+  conflicts: string[];
+  suggestions: string[];
+}
+
+export interface AccessEvaluationReport {
+  dailyEffort: Array<{
+    date: string;
+    totalWalkMins: number;
+    exceedsDailyCap: boolean;
+    needsRestBreaks: boolean;
+  }>;
+  items: AccessEvaluationItem[];
+  unknownVenueCount: number;
+  allergenDisclaimer: string;
+}
+
+export interface TrustedContact {
+  id: string;
+  name: string;
+  method: "phone" | "email" | "whatsapp";
+  value: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface GuardianSharePermissions {
+  shareLocation: boolean;
+  shareDestination: boolean;
+  shareCheckinStatus: boolean;
+  shareStayContact: boolean;
+  shareMedicalNote: boolean;
+}
+
+export interface GuardianSession {
+  id: string;
+  tripId: string;
+  ownerUid: string;
+  displayName: string;
+  sharingActive: boolean;
+  checkinIntervalHours: number;
+  gracePeriodMinutes: number;
+  nextCheckinDueAt: string;
+  lastCheckinAt?: string;
+  lastCheckinStatus: "safe" | "delayed" | "missed" | "help_requested" | "paused";
+  lastKnownLocation?: {
+    lat: number;
+    lng: number;
+    label: string;
+    updatedAt: string;
+  };
+  nextDestination?: string;
+  expectedArrival?: string;
+  accommodationContact?: string;
+  organizerContact?: string;
+  sharePermissions: GuardianSharePermissions;
+  publicMedicalNote?: string;
+  activeShareId?: string;
+  activeShareExpiresAt?: string;
+  updatedAt: string;
+}
+
+export interface GuardianPublicShareView {
+  travelerName: string;
+  tripTitle: string;
+  expiresAt: string;
+  lastLocation?: {
+    lat: number;
+    lng: number;
+    label: string;
+    updatedAt: string;
+  };
+  nextDestination?: string;
+  expectedArrival?: string;
+  checkinStatus?: string;
+  accommodationContact?: string;
+  organizerContact?: string;
+  publicMedicalNote?: string;
+  limitationsNotice: string;
+}
+
 

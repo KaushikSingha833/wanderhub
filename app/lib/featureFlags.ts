@@ -24,9 +24,9 @@ const DEFAULT_FLAGS: Record<AeroFeatureFlag, boolean> = {
   aeroRefundGuard: true,
   aeroRescue: true,
   aeroOfflineCapsule: true,
-  aeroPitstop: false,
-  aeroAccess: false,
-  aeroGuardian: false,
+  aeroPitstop: true,
+  aeroAccess: true,
+  aeroGuardian: true,
 };
 
 /**

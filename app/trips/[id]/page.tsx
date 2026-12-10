@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, updateDoc, arrayRemove, deleteField, deleteDoc } from "firebase/firestore"; 
 import { db } from "../../lib/firebase"; 
 import { sendGroupNotification } from "../../lib/notifications";
-import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Crown, UserMinus, LogOut, Users, CheckSquare, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, Loader2, Star, FolderLock, Sparkles, Radio, ShieldCheck, AlertTriangle, MessageSquare, Wallet, Scale, GitBranch, History, Shield, LifeBuoy, CloudOff } from "lucide-react";
+import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Crown, UserMinus, LogOut, Users, CheckSquare, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, Loader2, Star, FolderLock, Sparkles, Radio, ShieldCheck, AlertTriangle, MessageSquare, Wallet, Scale, GitBranch, History, Shield, LifeBuoy, CloudOff, Compass } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import TravelVault from "../../components/TravelVault";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -22,11 +22,14 @@ import AeroRefundGuardPanel from "../../components/AeroRefundGuardPanel";
 import AeroItineraryVersionsPanel from "../../components/AeroItineraryVersionsPanel";
 import AeroRescuePanel from "../../components/AeroRescuePanel";
 import AeroOfflineCapsulePanel from "../../components/AeroOfflineCapsulePanel";
+import AeroPitstopPanel from "../../components/AeroPitstopPanel";
+import AeroAccessPanel from "../../components/AeroAccessPanel";
+import AeroGuardianPanel from "../../components/AeroGuardianPanel";
 import { cleanupTripDocumentsOnExpiry, isTripExpired } from "../../lib/tripCleanup";
 import { PendingInvite } from "../../lib/tripInvites";
 import { useTravelerAuth } from "../../lib/useTravelerAuth";
 import { evaluateTripReality } from "../../lib/realityCheck";
-import { FeasibilityIssue, TravelStyleIntensity } from "../../lib/adaptiveTypes";
+import { FeasibilityIssue, PersonalAccessibilityProfile, TravelStyleIntensity } from "../../lib/adaptiveTypes";
 import { getTripLifecycleMode } from "../../lib/timezone";
 import { emitAeroEvent } from "../../lib/events";
 import { syncOfflineOperations } from "../../lib/offlineSync";
@@ -135,10 +138,13 @@ export default function TripDetails() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [packingItems, setPackingItems] = useState<PackingItem[]>([]);
   
-  const [activeTab, setActiveTab] = useState<"now" | "itinerary" | "voting" | "vault" | "reality" | "finance" | "refundguard" | "rescue">("itinerary");
+  const [activeTab, setActiveTab] = useState<"now" | "itinerary" | "voting" | "vault" | "reality" | "finance" | "refundguard" | "rescue" | "safety">("itinerary");
   const [planSubView, setPlanSubView] = useState<"timeline" | "branches" | "versions">("timeline");
+  const [realitySubView, setRealitySubView] = useState<"check" | "access">("check");
+  const [safetySubView, setSafetySubView] = useState<"pitstop" | "guardian">("pitstop");
   const [financeSubView, setFinanceSubView] = useState<"fairtrip" | "commit">("fairtrip");
   const [vaultSubView, setVaultSubView] = useState<"vault" | "offline">("vault");
+  const [accessProfile, setAccessProfile] = useState<PersonalAccessibilityProfile | null>(null);
   const [activeDisruptionCount, setActiveDisruptionCount] = useState(0);
   const [isOnline, setIsOnline] = useState(true);
   const [polls, setPolls] = useState<HotelPoll[]>([]);
@@ -194,9 +200,18 @@ export default function TripDetails() {
       tabParam === "reality" ||
       tabParam === "refundguard" ||
       tabParam === "finance" ||
-      tabParam === "rescue"
+      tabParam === "rescue" ||
+      tabParam === "safety"
     ) {
       setActiveTab(tabParam);
+      hasAutoSelectedTabRef.current = true;
+    } else if (tabParam === "access") {
+      setActiveTab("reality");
+      setRealitySubView("access");
+      hasAutoSelectedTabRef.current = true;
+    } else if (tabParam === "pitstop" || tabParam === "guardian") {
+      setActiveTab("safety");
+      setSafetySubView(tabParam);
       hasAutoSelectedTabRef.current = true;
     } else if (tabParam === "commit" || tabParam === "fairtrip") {
       setActiveTab("finance");
@@ -288,6 +303,14 @@ export default function TripDetails() {
         setActiveDisruptionCount(count);
       }
     );
+
+    getDoc(doc(db, "users", user.uid, "private_accessibility", tripId))
+      .then((snap) => {
+        if (snap.exists()) {
+          setAccessProfile(snap.data() as PersonalAccessibilityProfile);
+        }
+      })
+      .catch(() => {});
 
     return () => { unsubTrip(); unsubActivities(); unsubPacking(); unsubPolls(); unsubVault(); unsubExpenses(); unsubDisruptions(); };
   }, [tripId, user, router]);
@@ -515,6 +538,9 @@ export default function TripDetails() {
         totalExpensesMajor,
         budgetCapMajor,
         travelStyle,
+        accessibleRequired: Boolean(
+          accessProfile?.wheelchairAccess || accessProfile?.stepFreeAccess
+        ),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -527,6 +553,7 @@ export default function TripDetails() {
       totalExpensesMajor,
       budgetCapMajor,
       travelStyle,
+      accessProfile,
       realityVersion,
     ]
   );
@@ -715,7 +742,7 @@ export default function TripDetails() {
               onClick={() => setActiveTab("reality")}
               className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "reality" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
             >
-              <ShieldCheck className="h-4 w-4 mr-2" /> Reality Check
+              <ShieldCheck className="h-4 w-4 mr-2" /> Reality &amp; Access
               {realityReport.issues.filter((i) => i.severity === "critical" || i.severity === "warning").length > 0 && (
                 <span className={`ml-2 text-[10px] font-black px-2 py-0.5 rounded-full ${
                   realityReport.issues.some((i) => i.severity === "critical")
@@ -725,6 +752,12 @@ export default function TripDetails() {
                   {realityReport.issues.filter((i) => i.severity === "critical" || i.severity === "warning").length}
                 </span>
               )}
+            </button>
+            <button
+              onClick={() => setActiveTab("safety")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "safety" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+            >
+              <Compass className="h-4 w-4 mr-2" /> Pitstop &amp; Safety
             </button>
             <button
               onClick={() => setActiveTab("rescue")}
@@ -814,16 +847,102 @@ export default function TripDetails() {
           )}
 
           {activeTab === "reality" && (
-            <AeroRealityCheckPanel
-              report={realityReport}
-              travelStyle={travelStyle}
-              budgetCapMajor={budgetCapMajor}
-              onChangeTravelStyle={handleChangeTravelStyle}
-              onChangeBudgetCap={handleChangeBudgetCap}
-              onRecalculate={() => setRealityVersion((v) => v + 1)}
-              onApplyPatch={handleApplyRealityPatch}
-              onScrollToActivity={handleScrollToActivity}
-            />
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="inline-flex rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => setRealitySubView("check")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    realitySubView === "check"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Reality Check
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRealitySubView("access")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    realitySubView === "access"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  AERO Access (Comfort)
+                </button>
+              </div>
+
+              {realitySubView === "check" ? (
+                <AeroRealityCheckPanel
+                  report={realityReport}
+                  travelStyle={travelStyle}
+                  budgetCapMajor={budgetCapMajor}
+                  onChangeTravelStyle={handleChangeTravelStyle}
+                  onChangeBudgetCap={handleChangeBudgetCap}
+                  onRecalculate={() => setRealityVersion((v) => v + 1)}
+                  onApplyPatch={handleApplyRealityPatch}
+                  onScrollToActivity={handleScrollToActivity}
+                />
+              ) : (
+                <AeroAccessPanel
+                  tripId={tripId}
+                  user={user}
+                  activities={activities}
+                  onProfileChange={setAccessProfile}
+                />
+              )}
+            </div>
+          )}
+
+          {activeTab === "safety" && (
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="inline-flex rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => setSafetySubView("pitstop")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    safetySubView === "pitstop"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Pitstop Finder
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSafetySubView("guardian")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    safetySubView === "guardian"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Guardian Safety
+                </button>
+              </div>
+
+              {safetySubView === "pitstop" ? (
+                <AeroPitstopPanel
+                  user={user}
+                  tripTitle={trip.title}
+                  itineraryLocations={Array.from(
+                    new Set(activities.map((a) => a.location || "").filter(Boolean))
+                  )}
+                  defaultAccessibleOnly={Boolean(
+                    accessProfile?.accessibleToiletRequired ||
+                      accessProfile?.wheelchairAccess ||
+                      accessProfile?.stepFreeAccess
+                  )}
+                />
+              ) : (
+                <AeroGuardianPanel
+                  tripId={tripId}
+                  user={user}
+                  nextDestinationDefault={activities[0]?.location || trip.title}
+                />
+              )}
+            </div>
           )}
 
           {activeTab === "finance" && (
