@@ -88,7 +88,8 @@ describe("Phase 0: internal event bus & feature flags", () => {
 
   it("reads default feature flags", () => {
     expect(isFeatureEnabled("aeroNow")).toBe(true);
-    expect(isFeatureEnabled("aeroRescue")).toBe(false);
+    expect(isFeatureEnabled("aeroRescue")).toBe(true);
+    expect(isFeatureEnabled("aeroPitstop")).toBe(false);
   });
 });
 

@@ -24,6 +24,7 @@ const syne = Syne({
 export const metadata: Metadata = {
   title: "AERO | Group Travel Planner",
   description: "Collaborative itineraries, hotel bookings, and expense splitting.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({

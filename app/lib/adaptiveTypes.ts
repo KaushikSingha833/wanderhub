@@ -230,4 +230,150 @@ export interface ItineraryVersion {
   snapshotActivities: ItinerarySnapshotActivity[];
 }
 
+// ==========================================
+// PHASE 3 TYPES: AERO RESCUE & OFFLINE CAPSULE
+// ==========================================
+
+export type DisruptionType =
+  | "flight_delay"
+  | "flight_cancellation"
+  | "train_delay"
+  | "train_cancellation"
+  | "missed_connection"
+  | "hotel_cancellation"
+  | "hotel_checkin_delay"
+  | "attraction_closure"
+  | "bad_weather"
+  | "road_closure"
+  | "traffic_delay"
+  | "member_late"
+  | "budget_change"
+  | "missed_activity"
+  | "emergency"
+  | "personal_schedule_change";
+
+export type DisruptionSeverity = "low" | "medium" | "high" | "critical";
+
+export type RecoveryStrategyKey = "min_cost" | "min_disruption" | "best_overall";
+
+export interface RecoveryActivityChange {
+  activityId: string;
+  title: string;
+  action: "preserved" | "rescheduled" | "removed" | "replaced";
+  originalDate: string;
+  originalTime: string;
+  proposedDate?: string;
+  proposedTime?: string;
+  replacementTitle?: string;
+  reason: string;
+}
+
+export interface RecoveryPlan {
+  strategy: RecoveryStrategyKey;
+  label: string;
+  whyRecommended: string;
+  whatChangedSummary: string;
+  preservedCount: number;
+  changedCount: number;
+  estimatedAdditionalCostMinor: number;
+  potentialRefundLossMinor: number;
+  estimatedTimeImpactMinutes: number;
+  postRecoveryRealityScore: number;
+  fairTripHint?: string;
+  unverifiedInfo: string[];
+  changes: RecoveryActivityChange[];
+}
+
+export interface TripDisruption {
+  id: string;
+  tripId: string;
+  type: DisruptionType;
+  source: "manual" | "weather" | "schedule_conflict" | "booking_change";
+  severity: DisruptionSeverity;
+  title: string;
+  description: string;
+  targetActivityId?: string;
+  delayMinutes: number;
+  affectedActivityIds: string[];
+  recoveryPlans: RecoveryPlan[];
+  selectedPlanStrategy?: RecoveryStrategyKey;
+  approvals: Record<string, "approved" | "rejected">;
+  approvalPolicy: "admin_or_majority" | "majority" | "admin_only";
+  status: "active" | "proposed" | "applied" | "rolled_back" | "dismissed";
+  backupVersionNumber?: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OfflineCapsuleCategory =
+  | "itinerary"
+  | "tickets_confirmations"
+  | "emergency"
+  | "crew_contacts"
+  | "checklist"
+  | "expenses"
+  | "vault_metadata";
+
+export type OfflineSyncStatus =
+  | "saved_locally"
+  | "pending_sync"
+  | "synced"
+  | "failed"
+  | "conflict_review";
+
+export interface OfflineQueuedOperation {
+  id: string;
+  idempotencyKey: string;
+  uid: string;
+  tripId: string;
+  opType: "add_expense" | "toggle_checklist" | "add_note" | "draft_readiness";
+  payload: Record<string, unknown>;
+  status: OfflineSyncStatus;
+  attempts: number;
+  lastAttemptAt?: string;
+  errorMessage?: string;
+  createdAt: string;
+}
+
+export interface OfflineTripCapsule {
+  schemaVersion: number;
+  uid: string;
+  tripId: string;
+  tripTitle: string;
+  startDate: string;
+  endDate: string;
+  downloadedAt: string;
+  categories: OfflineCapsuleCategory[];
+  estimatedBytes: number;
+  activities: ItinerarySnapshotActivity[];
+  checklist: Array<{ id: string; name: string; isChecked: boolean }>;
+  expenses: Array<{
+    id: string;
+    title: string;
+    amount: number;
+    category: string;
+    payerName: string;
+  }>;
+  crewContacts: Array<{
+    uid: string;
+    name: string;
+    phone?: string;
+    homeCity?: string;
+  }>;
+  vaultDocs: Array<{
+    id: string;
+    name: string;
+    category: string;
+    fileUrl: string;
+  }>;
+  emergencyCard: {
+    emergencyNumbers: string;
+    hotelAddress: string;
+    trustedContact: string;
+    localPhrases: string;
+  };
+  offlineNotes: Array<{ id: string; text: string; createdAt: string }>;
+}
+
 

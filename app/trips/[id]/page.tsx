@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, updateDoc, arrayRemove, deleteField, deleteDoc } from "firebase/firestore"; 
 import { db } from "../../lib/firebase"; 
 import { sendGroupNotification } from "../../lib/notifications";
-import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Crown, UserMinus, LogOut, Users, CheckSquare, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, Loader2, Star, FolderLock, Sparkles, Radio, ShieldCheck, AlertTriangle, MessageSquare, Wallet, Scale, GitBranch, History, Shield } from "lucide-react";
+import { ArrowLeft, Calendar, Plus, Plane, Hotel, Utensils, Map as MapIcon, Crown, UserMinus, LogOut, Users, CheckSquare, Trash2, BaggageClaim, MapPin, FileText, Hash, X, Edit2, Heart, X as XIcon, Trophy, Flame, ExternalLink, Loader2, Star, FolderLock, Sparkles, Radio, ShieldCheck, AlertTriangle, MessageSquare, Wallet, Scale, GitBranch, History, Shield, LifeBuoy, CloudOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import TravelVault from "../../components/TravelVault";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -20,6 +20,8 @@ import AeroFairTripPanel from "../../components/AeroFairTripPanel";
 import AeroBranchPanel from "../../components/AeroBranchPanel";
 import AeroRefundGuardPanel from "../../components/AeroRefundGuardPanel";
 import AeroItineraryVersionsPanel from "../../components/AeroItineraryVersionsPanel";
+import AeroRescuePanel from "../../components/AeroRescuePanel";
+import AeroOfflineCapsulePanel from "../../components/AeroOfflineCapsulePanel";
 import { cleanupTripDocumentsOnExpiry, isTripExpired } from "../../lib/tripCleanup";
 import { PendingInvite } from "../../lib/tripInvites";
 import { useTravelerAuth } from "../../lib/useTravelerAuth";
@@ -27,6 +29,7 @@ import { evaluateTripReality } from "../../lib/realityCheck";
 import { FeasibilityIssue, TravelStyleIntensity } from "../../lib/adaptiveTypes";
 import { getTripLifecycleMode } from "../../lib/timezone";
 import { emitAeroEvent } from "../../lib/events";
+import { syncOfflineOperations } from "../../lib/offlineSync";
 
 interface Trip {
   id: string; title: string; startDate: string; endDate: string; inviteCode?: string;
@@ -132,9 +135,12 @@ export default function TripDetails() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [packingItems, setPackingItems] = useState<PackingItem[]>([]);
   
-  const [activeTab, setActiveTab] = useState<"now" | "itinerary" | "voting" | "vault" | "reality" | "finance" | "refundguard">("itinerary");
+  const [activeTab, setActiveTab] = useState<"now" | "itinerary" | "voting" | "vault" | "reality" | "finance" | "refundguard" | "rescue">("itinerary");
   const [planSubView, setPlanSubView] = useState<"timeline" | "branches" | "versions">("timeline");
   const [financeSubView, setFinanceSubView] = useState<"fairtrip" | "commit">("fairtrip");
+  const [vaultSubView, setVaultSubView] = useState<"vault" | "offline">("vault");
+  const [activeDisruptionCount, setActiveDisruptionCount] = useState(0);
+  const [isOnline, setIsOnline] = useState(true);
   const [polls, setPolls] = useState<HotelPoll[]>([]);
   const [swipeDirection, setSwipeDirection] = useState<"left" | "right" | null>(null);
   const [totalExpensesMajor, setTotalExpensesMajor] = useState<number>(0);
@@ -187,13 +193,18 @@ export default function TripDetails() {
       tabParam === "itinerary" ||
       tabParam === "reality" ||
       tabParam === "refundguard" ||
-      tabParam === "finance"
+      tabParam === "finance" ||
+      tabParam === "rescue"
     ) {
       setActiveTab(tabParam);
       hasAutoSelectedTabRef.current = true;
     } else if (tabParam === "commit" || tabParam === "fairtrip") {
       setActiveTab("finance");
       setFinanceSubView(tabParam);
+      hasAutoSelectedTabRef.current = true;
+    } else if (tabParam === "offline") {
+      setActiveTab("vault");
+      setVaultSubView("offline");
       hasAutoSelectedTabRef.current = true;
     }
     if (searchParams.get("openPacking") === "1") {
@@ -267,8 +278,37 @@ export default function TripDetails() {
       setTotalExpensesMajor(sum);
     });
 
-    return () => { unsubTrip(); unsubActivities(); unsubPacking(); unsubPolls(); unsubVault(); unsubExpenses(); };
+    const unsubDisruptions = onSnapshot(
+      collection(db, "trips", tripId, "disruptions"),
+      (snapshot) => {
+        const count = snapshot.docs.filter((d) => {
+          const st = d.data()?.status;
+          return st === "active" || st === "proposed";
+        }).length;
+        setActiveDisruptionCount(count);
+      }
+    );
+
+    return () => { unsubTrip(); unsubActivities(); unsubPacking(); unsubPolls(); unsubVault(); unsubExpenses(); unsubDisruptions(); };
   }, [tripId, user, router]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOnline(navigator.onLine);
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (user?.uid && tripId) {
+        void syncOfflineOperations(user.uid, tripId);
+      }
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [user?.uid, tripId]);
 
   useEffect(() => {
     if (!trip || !user || !trip.members?.includes(user.uid)) return;
@@ -636,6 +676,24 @@ export default function TripDetails() {
       <div className="max-w-7xl mx-auto px-4 md:px-8 mt-4 md:mt-8 relative z-30 grid grid-cols-1 xl:grid-cols-3 gap-8 md:gap-12">
         
         <div className="xl:col-span-2">
+          {!isOnline && (
+            <div className="mb-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <CloudOff className="h-4 w-4 shrink-0" />
+                Offline mode — changes queue locally until internet connectivity returns.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("vault");
+                  setVaultSubView("offline");
+                }}
+                className="underline font-black shrink-0"
+              >
+                Open Capsule
+              </button>
+            </div>
+          )}
           
           <div className="flex gap-6 sm:gap-8 mb-8 border-b border-zinc-200 dark:border-white/5 w-full overflow-x-auto custom-scrollbar pb-1">
             <button
@@ -669,6 +727,17 @@ export default function TripDetails() {
               )}
             </button>
             <button
+              onClick={() => setActiveTab("rescue")}
+              className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "rescue" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
+            >
+              <LifeBuoy className="h-4 w-4 mr-2" /> Rescue
+              {activeDisruptionCount > 0 && (
+                <span className="ml-2 bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full">
+                  {activeDisruptionCount}
+                </span>
+              )}
+            </button>
+            <button
               onClick={() => setActiveTab("finance")}
               className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "finance" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
             >
@@ -691,7 +760,7 @@ export default function TripDetails() {
               onClick={() => setActiveTab("vault")}
               className={`flex items-center pb-4 text-[10px] font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${activeTab === "vault" ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300"}`}
             >
-              <FolderLock className="h-4 w-4 mr-2" /> Travel Vault
+              <FolderLock className="h-4 w-4 mr-2" /> Vault &amp; Offline
             </button>
           </div>
 
@@ -712,9 +781,35 @@ export default function TripDetails() {
               realityReport={realityReport}
               lowPowerMode={lowPowerMode}
               onToggleLowPower={handleToggleLowPower}
-              onOpenVault={() => setActiveTab("vault")}
+              onOpenVault={() => {
+                setActiveTab("vault");
+                setVaultSubView("vault");
+              }}
               onOpenRealityCheck={() => setActiveTab("reality")}
               onOpenAddActivity={openAddModal}
+              onOpenRescue={() => setActiveTab("rescue")}
+              onOpenOfflineCapsule={() => {
+                setActiveTab("vault");
+                setVaultSubView("offline");
+              }}
+              activeDisruptionCount={activeDisruptionCount}
+              isOnline={isOnline}
+            />
+          )}
+
+          {activeTab === "rescue" && (
+            <AeroRescuePanel
+              tripId={tripId}
+              tripStartDate={trip.startDate}
+              tripEndDate={trip.endDate}
+              user={user}
+              members={trip.members || []}
+              memberNames={trip.memberNames || {}}
+              adminUid={trip.adminId}
+              isAdmin={isAdmin}
+              activities={activities}
+              travelStyle={travelStyle}
+              currency="INR"
             />
           )}
 
@@ -1133,7 +1228,53 @@ export default function TripDetails() {
           )}
 
           {activeTab === "vault" && user && (
-            <TravelVault tripId={tripId} user={user} isExpired={isTripExpired(trip?.endDate)} />
+            <div className="space-y-6 animate-in fade-in duration-300">
+              <div className="inline-flex rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1">
+                <button
+                  type="button"
+                  onClick={() => setVaultSubView("vault")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    vaultSubView === "vault"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Travel Vault
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVaultSubView("offline")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                    vaultSubView === "offline"
+                      ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  Offline Capsule
+                </button>
+              </div>
+
+              {vaultSubView === "vault" ? (
+                <TravelVault tripId={tripId} user={user} isExpired={isTripExpired(trip?.endDate)} />
+              ) : (
+                <AeroOfflineCapsulePanel
+                  tripId={tripId}
+                  tripTitle={trip.title}
+                  startDate={trip.startDate}
+                  endDate={trip.endDate}
+                  user={user}
+                  activities={activities}
+                  checklist={packingItems}
+                  crewContacts={(trip.members || []).map((uid) => ({
+                    uid,
+                    name: trip.memberNames?.[uid] || "Traveler",
+                    phone: memberProfiles[uid]?.phoneNumber,
+                    homeCity: memberProfiles[uid]?.homeCity,
+                  }))}
+                  isOnline={isOnline}
+                />
+              )}
+            </div>
           )}
 
         </div>

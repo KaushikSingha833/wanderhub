@@ -58,6 +58,10 @@ export default function AeroNowView({
   onOpenVault,
   onOpenRealityCheck,
   onOpenAddActivity,
+  onOpenRescue,
+  onOpenOfflineCapsule,
+  activeDisruptionCount = 0,
+  isOnline = true,
 }: {
   tripId: string;
   tripTitle: string;
@@ -77,6 +81,10 @@ export default function AeroNowView({
   onOpenVault: () => void;
   onOpenRealityCheck: () => void;
   onOpenAddActivity: () => void;
+  onOpenRescue?: () => void;
+  onOpenOfflineCapsule?: () => void;
+  activeDisruptionCount?: number;
+  isOnline?: boolean;
 }) {
   const [overrideMode, setOverrideMode] = useState<TripLifecycleMode | null>(null);
   const [weatherInfo, setWeatherInfo] = useState<string | null>(null);
@@ -239,6 +247,24 @@ export default function AeroNowView({
         >
           <MessageSquare className="h-3.5 w-3.5 text-emerald-500" /> Crew Chat
         </Link>
+        {onOpenRescue && (
+          <button
+            type="button"
+            onClick={onOpenRescue}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold border border-rose-500/25 transition-colors"
+          >
+            <ShieldAlert className="h-3.5 w-3.5" /> Report Delay
+          </button>
+        )}
+        {onOpenOfflineCapsule && (
+          <button
+            type="button"
+            onClick={onOpenOfflineCapsule}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-xs font-bold border border-zinc-200 dark:border-white/10 transition-colors"
+          >
+            Offline Capsule
+          </button>
+        )}
       </div>
     );
   };
@@ -294,6 +320,45 @@ export default function AeroNowView({
           Low-Power: {lowPowerMode ? "ON" : "OFF"}
         </button>
       </div>
+
+      {/* Contextual Rescue Disruption Banner */}
+      {activeDisruptionCount > 0 && onOpenRescue && (
+        <div className="rounded-3xl border border-rose-500/35 bg-rose-500/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <ShieldAlert className="h-5 w-5 text-rose-500 shrink-0" />
+            <div>
+              <p className="text-xs font-black uppercase tracking-widest text-rose-600 dark:text-rose-400">
+                Active Disruption Alert ({activeDisruptionCount})
+              </p>
+              <p className="text-xs text-zinc-700 dark:text-zinc-300">
+                Recovery proposals are ready for group approval inside AERO Rescue.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenRescue}
+            className="px-4 py-2 rounded-full bg-rose-500 text-white text-[10px] font-black uppercase tracking-widest shrink-0 self-start sm:self-auto"
+          >
+            Open Rescue Center
+          </button>
+        </div>
+      )}
+
+      {!isOnline && (
+        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center justify-between gap-2">
+          <span>You are offline — showing downloaded state. Changes stay local until sync.</span>
+          {onOpenOfflineCapsule && (
+            <button
+              type="button"
+              onClick={onOpenOfflineCapsule}
+              className="underline font-bold"
+            >
+              Offline Capsule
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Next Activity Hero Card */}
       {nextActivity ? (

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { clearOfflineDataForUser } from "./offlineDb";
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -44,12 +45,26 @@ export function useTravelerAuth({
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (!currentUser) {
+        try {
+          const prevUid = sessionStorage.getItem("aero_active_uid");
+          if (prevUid) {
+            void clearOfflineDataForUser(prevUid);
+            sessionStorage.removeItem("aero_active_uid");
+          }
+        } catch {
+          // Ignore storage access errors
+        }
         setUser(null);
         setIsAuthLoading(false);
         if (requireAuth) router.push("/");
         return;
       }
 
+      try {
+        sessionStorage.setItem("aero_active_uid", currentUser.uid);
+      } catch {
+        // Ignore storage errors
+      }
       setUser(currentUser);
 
       if (!redirectIfPartner) {
