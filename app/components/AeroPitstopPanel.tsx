@@ -87,7 +87,7 @@ export default function AeroPitstopPanel({
   const [category, setCategory] = useState<PitstopCategory | "all">(
     initialCategory
   );
-  const [radiusKm, setRadiusKm] = useState("2");
+  const [radiusKm, setRadiusKm] = useState("5");
   const [accessibleOnly, setAccessibleOnly] = useState(defaultAccessibleOnly);
   const [viewMode, setViewMode] = useState<"both" | "list" | "map">("both");
 
@@ -107,6 +107,7 @@ export default function AeroPitstopPanel({
   const [commFree, setCommFree] = useState(true);
 
   const didAutoGpsRef = useRef(false);
+  const searchAbortRef = useRef<AbortController | null>(null);
 
   const executeSearch = async (options?: {
     coords?: { lat: number; lng: number };
@@ -124,6 +125,10 @@ export default function AeroPitstopPanel({
       setError("Search any street, colony, square, or tap Live GPS to locate nearby stops.");
       return;
     }
+
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
 
     setIsSearching(true);
     setError(null);
@@ -144,6 +149,7 @@ export default function AeroPitstopPanel({
 
       const res = await fetch(`/api/pitstop/search?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
       const data = await res.json();
       setHasSearchedOnce(true);
@@ -157,14 +163,19 @@ export default function AeroPitstopPanel({
         setFacilities(data.facilities || []);
         if (!data.externalProviderAvailable) {
           setProviderWarning(
-            "OpenStreetMap Overpass mirrors are busy right now — try again or expand radius."
+            "OpenStreetMap providers were slow — try again or expand radius."
           );
         }
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
+      }
       setError("Network issue contacting Pitstop search.");
     } finally {
-      setIsSearching(false);
+      if (searchAbortRef.current === controller) {
+        setIsSearching(false);
+      }
     }
   };
 

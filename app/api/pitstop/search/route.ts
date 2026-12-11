@@ -20,7 +20,6 @@ interface CacheEntry {
 
 const searchCache = new Map<string, CacheEntry>();
 
-// Verified working Overpass mirrors (maps.mail.ru responds cleanly with JSON when overpass-api.de throttles)
 const OVERPASS_ENDPOINTS = [
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass-api.de/api/interpreter",
@@ -34,8 +33,8 @@ const NOMINATIM_CATEGORY_TERMS: Partial<Record<PitstopCategory, string[]>> = {
   charging: ["charging station"],
   ev_charging: ["ev charging", "charging station"],
   atm: ["atm", "bank"],
-  pharmacy: ["pharmacy", "medical store"],
-  hospital: ["hospital", "clinic"],
+  pharmacy: ["pharmacy", "chemist", "medical store"],
+  hospital: ["hospital", "clinic", "nursing home"],
   luggage_storage: ["luggage storage"],
   baby_changing: ["baby changing"],
   rest_area: ["rest area"],
@@ -45,65 +44,190 @@ const NOMINATIM_CATEGORY_TERMS: Partial<Record<PitstopCategory, string[]>> = {
   convenience: ["convenience store", "supermarket"],
 };
 
+async function fetchNominatimTerm(
+  term: string,
+  category: PitstopCategory,
+  lat: number,
+  lng: number,
+  radiusMeters: number,
+  viewbox: string
+): Promise<PitstopFacility[]> {
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/search?format=json&limit=25&bounded=1&viewbox=${encodeURIComponent(
+      viewbox
+    )}&q=${encodeURIComponent(term)}`,
+    {
+      headers: { "User-Agent": "AERO-Adaptive-Travel-OS/1.0" },
+      signal: AbortSignal.timeout(5000),
+    }
+  );
+  if (!res.ok) return [];
+  const list = await res.json();
+  if (!Array.isArray(list)) return [];
+
+  const found: PitstopFacility[] = [];
+  for (const item of list) {
+    const elLat = Number(item.lat);
+    const elLng = Number(item.lon);
+    if (Number.isNaN(elLat) || Number.isNaN(elLng)) continue;
+    const dist = haversineDistanceMeters(lat, lng, elLat, elLng);
+    if (dist > radiusMeters) continue;
+
+    found.push({
+      id: `nom_${item.osm_type || "poi"}_${item.osm_id || item.place_id}`,
+      name:
+        item.name ||
+        String(item.display_name || "").split(",")[0] ||
+        term.replace(/\b\w/g, (c) => c.toUpperCase()),
+      category,
+      lat: elLat,
+      lng: elLng,
+      distanceMeters: dist,
+      estimatedDetourMinutes: estimateDetourMinutes(dist),
+      address: String(item.display_name || ""),
+      accessible: null,
+      costType: "unknown",
+      sourceAttribution: "OpenStreetMap Nominatim",
+      verificationStatus: "osm_reported",
+    });
+  }
+  return found;
+}
+
 async function fetchNominatimBoundedPois(
   category: PitstopCategory | "all",
   lat: number,
   lng: number,
   radiusMeters: number
 ): Promise<PitstopFacility[]> {
-  if (category === "all") return [];
-  const terms = NOMINATIM_CATEGORY_TERMS[category] || [];
-  if (terms.length === 0) return [];
-
   const degDelta = (radiusMeters / 111_000) * 1.15;
   const viewbox = `${lng - degDelta},${lat + degDelta},${lng + degDelta},${lat - degDelta}`;
-  const results: PitstopFacility[] = [];
 
-  for (const term of terms.slice(0, 2)) {
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=25&bounded=1&viewbox=${encodeURIComponent(
-          viewbox
-        )}&q=${encodeURIComponent(term)}`,
-        {
-          headers: { "User-Agent": "AERO-Adaptive-Travel-OS/1.0" },
-          signal: AbortSignal.timeout(6000),
-        }
-      );
-      if (!res.ok) continue;
-      const list = await res.json();
-      if (!Array.isArray(list)) continue;
-      for (const item of list) {
-        const elLat = Number(item.lat);
-        const elLng = Number(item.lon);
-        if (Number.isNaN(elLat) || Number.isNaN(elLng)) continue;
-        const dist = haversineDistanceMeters(lat, lng, elLat, elLng);
-        if (dist > radiusMeters) continue;
+  const queries: Array<{ term: string; cat: PitstopCategory }> =
+    category === "all"
+      ? [
+          { term: "hospital", cat: "hospital" },
+          { term: "fuel", cat: "fuel" },
+          { term: "atm", cat: "atm" },
+          { term: "pharmacy", cat: "pharmacy" },
+          { term: "toilets", cat: "toilet" },
+        ]
+      : (NOMINATIM_CATEGORY_TERMS[category] || []).map((term) => ({
+          term,
+          cat: category,
+        }));
 
-        results.push({
-          id: `nom_${item.osm_type || "poi"}_${item.osm_id || item.place_id}`,
-          name:
-            item.name ||
-            String(item.display_name || "").split(",")[0] ||
-            term.replace(/\b\w/g, (c) => c.toUpperCase()),
-          category,
-          lat: elLat,
-          lng: elLng,
-          distanceMeters: dist,
-          estimatedDetourMinutes: estimateDetourMinutes(dist),
-          address: String(item.display_name || ""),
-          accessible: null,
-          costType: "unknown",
-          sourceAttribution: "OpenStreetMap Nominatim",
-          verificationStatus: "osm_reported",
-        });
+  if (queries.length === 0) return [];
+
+  const settled = await Promise.allSettled(
+    queries.map((q) =>
+      fetchNominatimTerm(q.term, q.cat, lat, lng, radiusMeters, viewbox)
+    )
+  );
+
+  const combined: PitstopFacility[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled") {
+      for (const item of res.value) {
+        const dup = combined.some(
+          (c) => haversineDistanceMeters(c.lat, c.lng, item.lat, item.lng) < 40
+        );
+        if (!dup) combined.push(item);
       }
-      if (results.length > 0) break;
-    } catch {
-      // Try next term
     }
   }
-  return results;
+  return combined;
+}
+
+async function fetchOverpassFast(
+  categoryFilter: PitstopCategory | "all",
+  lat: number,
+  lng: number,
+  radiusMeters: number
+): Promise<PitstopFacility[] | null> {
+  const bodyFilter = buildOverpassFilter(categoryFilter, radiusMeters, lat, lng);
+  const overpassQuery = `[out:json][timeout:6];(${bodyFilter});out center 80;`;
+
+  try {
+    return await Promise.any(
+      OVERPASS_ENDPOINTS.map(async (endpoint) => {
+        const osmRes = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "AERO-Adaptive-Travel-OS/1.0",
+          },
+          body: `data=${encodeURIComponent(overpassQuery)}`,
+          signal: AbortSignal.timeout(4800),
+        });
+        if (!osmRes.ok) throw new Error(`HTTP ${osmRes.status}`);
+        const rawText = await osmRes.text();
+        if (rawText.trim().startsWith("<")) {
+          throw new Error("HTML mirror page returned");
+        }
+        const osmJson = JSON.parse(rawText);
+        const elements = Array.isArray(osmJson?.elements) ? osmJson.elements : [];
+
+        return elements
+          .map(
+            (el: {
+              id: number;
+              type?: string;
+              lat?: number;
+              lon?: number;
+              center?: { lat?: number; lon?: number };
+              tags?: Record<string, string>;
+            }) => {
+              const elLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
+              const elLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
+              if (typeof elLat !== "number" || typeof elLng !== "number") return null;
+
+              const tags = el.tags || {};
+              const detectedCat =
+                categoryFilter !== "all"
+                  ? categoryFilter
+                  : mapOsmTagsToCategory(tags);
+              const dist = haversineDistanceMeters(lat, lng, elLat, elLng);
+              if (dist > radiusMeters) return null;
+
+              const feeRaw = (tags.fee || "").toLowerCase();
+              return {
+                id: `osm_${el.type || "node"}_${el.id}`,
+                name:
+                  tags.name ||
+                  tags.brand ||
+                  tags.operator ||
+                  `${detectedCat.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`,
+                category: detectedCat,
+                lat: elLat,
+                lng: elLng,
+                distanceMeters: dist,
+                estimatedDetourMinutes: estimateDetourMinutes(dist),
+                address: tags["addr:street"] || tags["addr:full"] || "",
+                openingHours: tags.opening_hours || undefined,
+                accessible:
+                  tags.wheelchair === "yes"
+                    ? true
+                    : tags.wheelchair === "no"
+                    ? false
+                    : null,
+                costType:
+                  feeRaw === "no" ? "free" : feeRaw === "yes" ? "paid" : "unknown",
+                amenities: [
+                  tags.changing_table === "yes" ? "Baby Changing" : "",
+                  tags.drinking_water === "yes" ? "Drinking Water" : "",
+                ].filter(Boolean),
+                sourceAttribution: "OpenStreetMap Overpass",
+                verificationStatus: "osm_reported" as const,
+              } as PitstopFacility;
+            }
+          )
+          .filter(Boolean) as PitstopFacility[];
+      })
+    );
+  } catch {
+    return null;
+  }
 }
 
 export async function GET(req: Request) {
@@ -117,7 +241,7 @@ export async function GET(req: Request) {
     const placeQuery = (searchParams.get("query") || "").trim();
     const rawLat = searchParams.get("lat");
     const rawLng = searchParams.get("lng");
-    const radiusKm = Math.min(20, Math.max(0.5, Number(searchParams.get("radiusKm") || 5)));
+    const radiusKm = Math.min(25, Math.max(0.5, Number(searchParams.get("radiusKm") || 5)));
     const categoryFilter = (searchParams.get("category") || "all") as PitstopCategory | "all";
     const accessibleOnly = searchParams.get("accessibleOnly") === "1";
 
@@ -129,12 +253,12 @@ export async function GET(req: Request) {
     if ((Number.isNaN(lat) || Number.isNaN(lng)) && placeQuery) {
       try {
         const nomRes = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=3&q=${encodeURIComponent(
             placeQuery
           )}`,
           {
             headers: { "User-Agent": "AERO-Adaptive-Travel-OS/1.0" },
-            signal: AbortSignal.timeout(6000),
+            signal: AbortSignal.timeout(5000),
           }
         );
         if (nomRes.ok) {
@@ -167,110 +291,27 @@ export async function GET(req: Request) {
       baseFacilities = cached.facilities;
       externalProviderAvailable = cached.externalProviderAvailable;
     } else {
-      const bodyFilter = buildOverpassFilter(categoryFilter, radiusMeters, lat, lng);
-      const overpassQuery = `[out:json][timeout:10];(${bodyFilter});out center 80;`;
+      // Run Overpass race AND Nominatim bounded POIs IN PARALLEL (~1.5-4.8s total!)
+      const [overpassRes, nominatimRes] = await Promise.all([
+        fetchOverpassFast(categoryFilter, lat, lng, radiusMeters),
+        fetchNominatimBoundedPois(categoryFilter, lat, lng, radiusMeters),
+      ]);
 
-      let fetchedOverpass = false;
-      for (const endpoint of OVERPASS_ENDPOINTS) {
-        try {
-          const osmRes = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/x-www-form-urlencoded",
-              "User-Agent": "AERO-Adaptive-Travel-OS/1.0",
-            },
-            body: `data=${encodeURIComponent(overpassQuery)}`,
-            signal: AbortSignal.timeout(8500),
-          });
-
-          if (!osmRes.ok) continue;
-          const rawText = await osmRes.text();
-          if (rawText.trim().startsWith("<")) continue; // Reject HTML error/rate-limit pages
-          const osmJson = JSON.parse(rawText);
-          const elements = Array.isArray(osmJson?.elements) ? osmJson.elements : [];
-
-          baseFacilities = elements
-            .map(
-              (el: {
-                id: number;
-                type?: string;
-                lat?: number;
-                lon?: number;
-                center?: { lat?: number; lon?: number };
-                tags?: Record<string, string>;
-              }) => {
-                const elLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
-                const elLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
-                if (typeof elLat !== "number" || typeof elLng !== "number") return null;
-
-                const tags = el.tags || {};
-                const detectedCat =
-                  categoryFilter !== "all"
-                    ? categoryFilter
-                    : mapOsmTagsToCategory(tags);
-                const dist = haversineDistanceMeters(lat, lng, elLat, elLng);
-                if (dist > radiusMeters) return null;
-
-                const feeRaw = (tags.fee || "").toLowerCase();
-                return {
-                  id: `osm_${el.type || "node"}_${el.id}`,
-                  name:
-                    tags.name ||
-                    tags.brand ||
-                    tags.operator ||
-                    `${detectedCat.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`,
-                  category: detectedCat,
-                  lat: elLat,
-                  lng: elLng,
-                  distanceMeters: dist,
-                  estimatedDetourMinutes: estimateDetourMinutes(dist),
-                  address: tags["addr:street"] || tags["addr:full"] || "",
-                  openingHours: tags.opening_hours || undefined,
-                  accessible:
-                    tags.wheelchair === "yes"
-                      ? true
-                      : tags.wheelchair === "no"
-                      ? false
-                      : null,
-                  costType:
-                    feeRaw === "no" ? "free" : feeRaw === "yes" ? "paid" : "unknown",
-                  amenities: [
-                    tags.changing_table === "yes" ? "Baby Changing" : "",
-                    tags.drinking_water === "yes" ? "Drinking Water" : "",
-                  ].filter(Boolean),
-                  sourceAttribution: "OpenStreetMap",
-                  verificationStatus: "osm_reported" as const,
-                } as PitstopFacility;
-              }
-            )
-            .filter(Boolean) as PitstopFacility[];
-
-          fetchedOverpass = true;
-          break;
-        } catch {
-          // Try next endpoint
-        }
+      const mergedExternal: PitstopFacility[] = [];
+      if (Array.isArray(overpassRes)) {
+        mergedExternal.push(...overpassRes);
       }
-
-      // Bounded Nominatim POI supplement/fallback guarantees local Indian POIs even if Overpass returns empty/504
-      if (categoryFilter !== "all" && baseFacilities.length < 3) {
-        const nomPois = await fetchNominatimBoundedPois(
-          categoryFilter,
-          lat,
-          lng,
-          radiusMeters
+      for (const np of nominatimRes) {
+        const dup = mergedExternal.some(
+          (existing) =>
+            haversineDistanceMeters(existing.lat, existing.lng, np.lat, np.lng) < 55
         );
-        for (const np of nomPois) {
-          const dup = baseFacilities.some(
-            (existing) =>
-              haversineDistanceMeters(existing.lat, existing.lng, np.lat, np.lng) < 60
-          );
-          if (!dup) baseFacilities.push(np);
-        }
-        if (nomPois.length > 0) fetchedOverpass = true;
+        if (!dup) mergedExternal.push(np);
       }
 
-      externalProviderAvailable = fetchedOverpass;
+      baseFacilities = mergedExternal;
+      externalProviderAvailable = overpassRes !== null || nominatimRes.length > 0;
+
       searchCache.set(cacheKey, {
         expiresAt: Date.now() + 10 * 60 * 1000,
         center: { lat, lng, label: centerLabel },
