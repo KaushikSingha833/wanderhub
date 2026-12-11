@@ -7,11 +7,11 @@ import "leaflet/dist/leaflet.css";
 import { PitstopCategory, PitstopFacility } from "../lib/adaptiveTypes";
 import { PITSTOP_CATEGORY_META } from "../lib/pitstopMeta";
 
-function RecenterMap({ center }: { center: [number, number] }) {
+function RecenterMap({ center, zoom }: { center: [number, number]; zoom: number }) {
   const map = useMap();
   useEffect(() => {
-    map.setView(center, 14);
-  }, [center, map]);
+    map.setView(center, zoom);
+  }, [center, zoom, map]);
   return null;
 }
 
@@ -34,11 +34,23 @@ const createCategoryPinIcon = (category: PitstopCategory, accessible?: boolean |
   });
 };
 
+const USER_CENTER_ICON = L.divIcon({
+  className: "bg-transparent border-none",
+  html: `<div style="position:relative;height:20px;width:20px;transform:translate(-50%,-50%);">
+    <span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(14,165,233,0.3);"></span>
+    <span style="position:absolute;inset:0;border-radius:9999px;background:#0ea5e9;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></span>
+  </div>`,
+  iconSize: [20, 20],
+  iconAnchor: [10, 10],
+});
+
 export default function PitstopLeafletMap({
   center,
+  hasActiveLocation,
   facilities,
 }: {
   center: [number, number];
+  hasActiveLocation: boolean;
   facilities: PitstopFacility[];
 }) {
   useEffect(() => {
@@ -52,17 +64,28 @@ export default function PitstopLeafletMap({
     });
   }, []);
 
+  const zoom = hasActiveLocation ? 14 : 5;
+
   return (
     <MapContainer
       center={center}
-      zoom={14}
-      style={{ height: "380px", width: "100%", borderRadius: "1.5rem", zIndex: 0 }}
+      zoom={zoom}
+      style={{ height: "400px", width: "100%", borderRadius: "1.5rem", zIndex: 0 }}
     >
       <TileLayer
         attribution="&copy; OpenStreetMap contributors"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <RecenterMap center={center} />
+      <RecenterMap center={center} zoom={zoom} />
+      {hasActiveLocation && (
+        <Marker position={center} icon={USER_CENTER_ICON}>
+          <Popup>
+            <div className="text-xs font-sans font-bold text-zinc-900">
+              Search Center
+            </div>
+          </Popup>
+        </Marker>
+      )}
       {facilities.map((f) => {
         const meta =
           PITSTOP_CATEGORY_META[f.category] || PITSTOP_CATEGORY_META.rest_area;

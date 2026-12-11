@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { User as FirebaseUser } from "firebase/auth";
 import { addDoc, collection } from "firebase/firestore";
@@ -25,15 +25,15 @@ import {
 const PitstopLeafletMap = dynamic(() => import("./PitstopLeafletMap"), {
   ssr: false,
   loading: () => (
-    <div className="h-[380px] rounded-3xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-xs text-zinc-500">
-      Loading facility map...
+    <div className="h-[400px] rounded-3xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-xs text-zinc-500">
+      Loading interactive map...
     </div>
   ),
 });
 
 const HERO_CATEGORIES: Array<{ id: PitstopCategory; title: string }> = [
   { id: "toilet", title: "Restrooms" },
-  { id: "pharmacy", title: "Pharmacy" },
+  { id: "pharmacy", title: "Pharmacies" },
   { id: "atm", title: "ATMs & Cash" },
   { id: "drinking_water", title: "Drinking Water" },
 ];
@@ -53,6 +53,8 @@ const SECONDARY_CATEGORIES: PitstopCategory[] = [
   "convenience",
 ];
 
+const DEFAULT_MAP_CENTER: [number, number] = [20.5937, 78.9629];
+
 export default function AeroPitstopPanel({
   user,
   tripTitle,
@@ -66,18 +68,22 @@ export default function AeroPitstopPanel({
   defaultAccessibleOnly?: boolean;
   initialCategory?: PitstopCategory | "all";
 }) {
-  const [queryText, setQueryText] = useState(
-    itineraryLocations[0] || tripTitle || ""
-  );
+  const cleanedInitial = (itineraryLocations[0] || tripTitle || "")
+    .replace(/\b(trip|tour|vacation|holiday|boys|girls|family|adventure|202\d)\b/gi, "")
+    .trim();
+
+  const [queryText, setQueryText] = useState(cleanedInitial);
   const [category, setCategory] = useState<PitstopCategory | "all">(
     initialCategory
   );
-  const [radiusKm, setRadiusKm] = useState("3");
+  const [radiusKm, setRadiusKm] = useState("5");
   const [accessibleOnly, setAccessibleOnly] = useState(defaultAccessibleOnly);
   const [viewMode, setViewMode] = useState<"both" | "list" | "map">("both");
 
   const [isSearching, setIsSearching] = useState(false);
+  const [hasSearchedOnce, setHasSearchedOnce] = useState(false);
   const [center, setCenter] = useState<[number, number] | null>(null);
+  const [centerLabel, setCenterLabel] = useState<string>("");
   const [facilities, setFacilities] = useState<PitstopFacility[]>([]);
   const [providerWarning, setProviderWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,15 +95,21 @@ export default function AeroPitstopPanel({
   const [commAccessible, setCommAccessible] = useState(false);
   const [commFree, setCommFree] = useState(true);
 
+  const didAutoLocateRef = useRef(false);
+
   const executeSearch = async (options?: {
     coords?: { lat: number; lng: number };
+    queryOverride?: string;
     overrideCategory?: PitstopCategory | "all";
+    overrideRadiusKm?: string;
   }) => {
-    if (isSearching) return;
     const catToUse = options?.overrideCategory ?? category;
+    const radToUse = options?.overrideRadiusKm ?? radiusKm;
     const coords = options?.coords;
-    if (!coords && !queryText.trim()) {
-      setError("Enter a city, hotel, or tap Use My GPS to view nearby stops.");
+    const textToUse = (options?.queryOverride ?? queryText).trim();
+
+    if (!coords && !textToUse) {
+      setError("Allow location access or type a city/area name above to load stops.");
       return;
     }
 
@@ -107,7 +119,7 @@ export default function AeroPitstopPanel({
     try {
       const token = await user.getIdToken();
       const params = new URLSearchParams({
-        radiusKm,
+        radiusKm: radToUse,
         category: catToUse,
         accessibleOnly: accessibleOnly ? "1" : "0",
       });
@@ -115,21 +127,23 @@ export default function AeroPitstopPanel({
         params.set("lat", String(coords.lat));
         params.set("lng", String(coords.lng));
       } else {
-        params.set("query", queryText.trim());
+        params.set("query", textToUse);
       }
 
       const res = await fetch(`/api/pitstop/search?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
+      setHasSearchedOnce(true);
       if (!res.ok) {
         setError(data.error || "Unable to search nearby facilities.");
       } else {
         setCenter([data.center.lat, data.center.lng]);
+        setCenterLabel(data.center.label || textToUse || "Your Area");
         setFacilities(data.facilities || []);
         if (!data.externalProviderAvailable) {
           setProviderWarning(
-            "OpenStreetMap Overpass is temporarily unreachable — showing community-verified stops."
+            "OpenStreetMap Overpass is busy right now — try again shortly or expand radius."
           );
         }
       }
@@ -140,12 +154,55 @@ export default function AeroPitstopPanel({
     }
   };
 
+  // Auto-locate user's GPS on mount so clicking Restrooms / Fuel Pumps from Dashboard immediately opens centered map!
   useEffect(() => {
-    if (initialCategory !== "all" && queryText.trim()) {
-      void executeSearch({ overrideCategory: initialCategory });
+    if (didAutoLocateRef.current) return;
+    didAutoLocateRef.current = true;
+
+    const fallbackCity = cleanedInitial;
+    if (typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          };
+          setCenter([coords.lat, coords.lng]);
+          setCenterLabel("Your Current Location");
+          void executeSearch({ coords, overrideCategory: initialCategory });
+        },
+        () => {
+          if (fallbackCity) {
+            void executeSearch({
+              queryOverride: fallbackCity,
+              overrideCategory: initialCategory,
+            });
+          }
+        },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
+      );
+    } else if (fallbackCity) {
+      void executeSearch({
+        queryOverride: fallbackCity,
+        overrideCategory: initialCategory,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialCategory]);
+  }, []);
+
+  // Also sync trip city later if user hadn't entered one yet and GPS wasn't centered
+  useEffect(() => {
+    if (!queryText && cleanedInitial) {
+      setQueryText(cleanedInitial);
+      if (!center && !isSearching) {
+        void executeSearch({
+          queryOverride: cleanedInitial,
+          overrideCategory: category,
+        });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cleanedInitial]);
 
   const handleUseCurrentGps = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -159,9 +216,10 @@ export default function AeroPitstopPanel({
           lng: pos.coords.longitude,
         };
         setCenter([coords.lat, coords.lng]);
+        setCenterLabel("Your Current Location");
         void executeSearch({ coords });
       },
-      () => setError("Location permission declined. Search manually by area name.")
+      () => setError("Location permission declined. Type your city or area name to search.")
     );
   };
 
@@ -174,6 +232,8 @@ export default function AeroPitstopPanel({
       });
     } else if (queryText.trim()) {
       void executeSearch({ overrideCategory: nextCat });
+    } else {
+      handleUseCurrentGps();
     }
   };
 
@@ -223,6 +283,11 @@ export default function AeroPitstopPanel({
     }
   };
 
+  const activeCategoryLabel =
+    category === "all"
+      ? "Essential Stops"
+      : PITSTOP_CATEGORY_META[category]?.label || "Essential Stops";
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Clean Search Bar + View Switcher */}
@@ -230,10 +295,10 @@ export default function AeroPitstopPanel({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">
-              Essential Travel Stops
+              {activeCategoryLabel} {centerLabel ? `near ${centerLabel}` : "Nearby"}
             </h2>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Tap any category icon below to spot restrooms, water, pharmacies, ATMs, charging, or medical care on the map.
+              Tap any category icon below to view verified nearby stops and walking directions on the map.
             </p>
           </div>
           <div className="inline-flex rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1 self-start">
@@ -254,14 +319,20 @@ export default function AeroPitstopPanel({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void executeSearch();
+          }}
+          className="flex flex-col sm:flex-row gap-2.5"
+        >
           <div className="relative flex-1">
             <Search className="h-4 w-4 text-zinc-400 absolute left-3.5 top-3" />
             <input
               type="text"
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
-              placeholder="Search city, hotel, station, or landmark..."
+              placeholder="Search city, area, station, or landmark (e.g. Connaught Place, Delhi)..."
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-sm outline-none focus:border-emerald-500"
             />
           </div>
@@ -271,27 +342,26 @@ export default function AeroPitstopPanel({
             aria-label="Search detour radius"
             className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm font-medium"
           >
-            <option value="1">Within 1 km</option>
-            <option value="3">Within 3 km</option>
+            <option value="2">Within 2 km</option>
             <option value="5">Within 5 km</option>
             <option value="10">Within 10 km</option>
+            <option value="15">Within 15 km</option>
           </select>
           <button
             type="button"
             onClick={handleUseCurrentGps}
             className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-sm font-medium flex items-center justify-center gap-1.5 hover:border-emerald-500/40"
           >
-            <MapPin className="h-4 w-4 text-emerald-500" /> Use GPS
+            <MapPin className="h-4 w-4 text-emerald-500" /> Use My GPS
           </button>
           <button
-            type="button"
-            onClick={() => executeSearch()}
+            type="submit"
             disabled={isSearching || !queryText.trim()}
             className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
           </button>
-        </div>
+        </form>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
           <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-zinc-700 dark:text-zinc-300">
@@ -328,134 +398,67 @@ export default function AeroPitstopPanel({
         )}
       </div>
 
-      {/* MakeMyTrip-Inspired 4 Hero Tiles + Clean 4-Column Services Card */}
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-          {HERO_CATEGORIES.map((item) => {
-            const active = category === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectCategory(item.id)}
-                className={`group rounded-2xl p-5 flex flex-col items-center justify-center gap-2.5 border transition-all text-center ${
-                  active
-                    ? "bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-500 shadow-md"
-                    : "bg-white dark:bg-zinc-950/90 border-zinc-200 dark:border-white/10 hover:border-emerald-500/40 hover:-translate-y-0.5 shadow-sm"
-                }`}
-              >
-                <PitstopVectorIcon
-                  category={item.id}
-                  className="h-12 w-12 text-zinc-800 dark:text-zinc-100 group-hover:scale-105 transition-transform"
-                />
-                <span className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
-                  {item.title}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="rounded-3xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-5 sm:p-6 shadow-sm">
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
-            {SECONDARY_CATEGORIES.map((catId) => {
-              const meta = PITSTOP_CATEGORY_META[catId];
-              const active = category === catId;
-              return (
-                <button
-                  key={catId}
-                  type="button"
-                  onClick={() => handleSelectCategory(catId)}
-                  className={`group flex flex-col items-center text-center gap-2 rounded-2xl p-2.5 transition-all ${
-                    active
-                      ? "bg-emerald-500/10 ring-1 ring-emerald-500/50"
-                      : "hover:bg-zinc-50 dark:hover:bg-white/5"
-                  }`}
-                >
-                  <PitstopVectorIcon
-                    category={catId}
-                    className="h-9 w-9 text-zinc-800 dark:text-zinc-100 group-hover:scale-105 transition-transform"
-                  />
-                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 leading-tight">
-                    {meta.shortLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Community Verification Action */}
-      {center && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => setShowAddCommunity((v) => !v)}
-            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-          >
-            {showAddCommunity
-              ? "Cancel"
-              : "+ Report a stop near this location"}
-          </button>
-        </div>
-      )}
-
-      {showAddCommunity && center && (
-        <form
-          onSubmit={handleAddCommunityReport}
-          className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950 p-4 flex flex-wrap gap-2 items-center"
-        >
-          <input
-            type="text"
-            required
-            placeholder="Facility name (e.g. Clean drinking fountain Gate 2)"
-            value={commName}
-            onChange={(e) => setCommName(e.target.value)}
-            className="flex-1 min-w-[200px] rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
+      {/* Live Map Always Accessible Right Upfront */}
+      {(viewMode === "map" || viewMode === "both") && (
+        <div className="relative">
+          {isSearching && (
+            <div className="absolute top-3 right-3 z-10 rounded-full bg-zinc-950/90 text-white px-3.5 py-1.5 text-xs font-bold flex items-center gap-2 shadow-lg border border-white/10">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" /> Finding {activeCategoryLabel.toLowerCase()}...
+            </div>
+          )}
+          <PitstopLeafletMap
+            center={center || DEFAULT_MAP_CENTER}
+            hasActiveLocation={Boolean(center)}
+            facilities={facilities}
           />
-          <select
-            value={commCat}
-            onChange={(e) => setCommCat(e.target.value as PitstopCategory)}
-            className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
-          >
-            {PITSTOP_CATEGORIES_LIST.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <label className="text-xs flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={commAccessible}
-              onChange={(e) => setCommAccessible(e.target.checked)}
-            />
-            Accessible
-          </label>
-          <label className="text-xs flex items-center gap-1">
-            <input
-              type="checkbox"
-              checked={commFree}
-              onChange={(e) => setCommFree(e.target.checked)}
-            />
-            Free
-          </label>
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold"
-          >
-            Submit
-          </button>
-        </form>
+        </div>
       )}
 
-      {(viewMode === "map" || viewMode === "both") && center && (
-        <PitstopLeafletMap center={center} facilities={facilities} />
+      {/* Empty Search Fallback Helper */}
+      {hasSearchedOnce && !isSearching && facilities.length === 0 && center && (
+        <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.03] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
+          <div>
+            <p className="font-bold text-zinc-900 dark:text-white">
+              No {activeCategoryLabel.toLowerCase()} mapped on OpenStreetMap within {radiusKm} km.
+            </p>
+            <p className="text-xs text-zinc-500">
+              Try expanding your search radius or checking another nearby landmark.
+            </p>
+          </div>
+          {Number(radiusKm) < 15 && (
+            <button
+              type="button"
+              onClick={() => {
+                setRadiusKm("15");
+                void executeSearch({
+                  coords: { lat: center[0], lng: center[1] },
+                  overrideRadiusKm: "15",
+                });
+              }}
+              className="px-4 py-2 rounded-full bg-emerald-500 text-zinc-950 text-xs font-bold shrink-0 self-start sm:self-auto"
+            >
+              Expand to 15 km
+            </button>
+          )}
+        </div>
       )}
 
+      {/* Results List */}
       {(viewMode === "list" || viewMode === "both") && facilities.length > 0 && (
         <div className="space-y-3">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-sm font-bold text-zinc-500">
+              {facilities.length} {activeCategoryLabel} Found
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowAddCommunity((v) => !v)}
+              className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+            >
+              {showAddCommunity ? "Cancel" : "+ Add unlisted stop here"}
+            </button>
+          </div>
+
           {facilities.map((fac) => {
             const meta =
               PITSTOP_CATEGORY_META[fac.category] || PITSTOP_CATEGORY_META.rest_area;
@@ -521,6 +524,113 @@ export default function AeroPitstopPanel({
           })}
         </div>
       )}
+
+      {showAddCommunity && center && (
+        <form
+          onSubmit={handleAddCommunityReport}
+          className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950 p-4 flex flex-wrap gap-2 items-center"
+        >
+          <input
+            type="text"
+            required
+            placeholder="Facility name (e.g. IndianOil Petrol Pump)"
+            value={commName}
+            onChange={(e) => setCommName(e.target.value)}
+            className="flex-1 min-w-[200px] rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
+          />
+          <select
+            value={commCat}
+            onChange={(e) => setCommCat(e.target.value as PitstopCategory)}
+            className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
+          >
+            {PITSTOP_CATEGORIES_LIST.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          <label className="text-xs flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={commAccessible}
+              onChange={(e) => setCommAccessible(e.target.checked)}
+            />
+            Accessible
+          </label>
+          <label className="text-xs flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={commFree}
+              onChange={(e) => setCommFree(e.target.checked)}
+            />
+            Free
+          </label>
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold"
+          >
+            Submit
+          </button>
+        </form>
+      )}
+
+      {/* MakeMyTrip-Inspired Category Picker Cards */}
+      <div className="space-y-4 pt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          {HERO_CATEGORIES.map((item) => {
+            const active = category === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectCategory(item.id)}
+                className={`group rounded-2xl p-5 flex flex-col items-center justify-center gap-2.5 border transition-all text-center ${
+                  active
+                    ? "bg-emerald-50/90 dark:bg-emerald-950/30 border-emerald-500 shadow-md"
+                    : "bg-white dark:bg-zinc-950/90 border-zinc-200 dark:border-white/10 hover:border-emerald-500/40 hover:-translate-y-0.5 shadow-sm"
+                }`}
+              >
+                <PitstopVectorIcon
+                  category={item.id}
+                  className="h-12 w-12 text-zinc-800 dark:text-zinc-100 group-hover:scale-105 transition-transform"
+                />
+                <span className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white">
+                  {item.title}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="rounded-3xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-5 sm:p-6 shadow-sm">
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
+            {SECONDARY_CATEGORIES.map((catId) => {
+              const meta = PITSTOP_CATEGORY_META[catId];
+              const active = category === catId;
+              return (
+                <button
+                  key={catId}
+                  type="button"
+                  onClick={() => handleSelectCategory(catId)}
+                  className={`group flex flex-col items-center text-center gap-2 rounded-2xl p-2.5 transition-all ${
+                    active
+                      ? "bg-emerald-500/10 ring-1 ring-emerald-500/50"
+                      : "hover:bg-zinc-50 dark:hover:bg-white/5"
+                  }`}
+                >
+                  <PitstopVectorIcon
+                    category={catId}
+                    className="h-9 w-9 text-zinc-800 dark:text-zinc-100 group-hover:scale-105 transition-transform"
+                  />
+                  <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 leading-tight">
+                    {meta.shortLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

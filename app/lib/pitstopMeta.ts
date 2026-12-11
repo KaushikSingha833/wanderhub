@@ -124,3 +124,72 @@ export const PITSTOP_CATEGORY_META: Record<PitstopCategory, PitstopCategoryMeta>
 };
 
 export const PITSTOP_CATEGORIES_LIST = Object.values(PITSTOP_CATEGORY_META);
+
+export function buildOverpassFilter(
+  category: PitstopCategory | "all",
+  radiusMeters: number,
+  lat: number,
+  lng: number
+): string {
+  const around = `(around:${radiusMeters},${lat},${lng})`;
+  switch (category) {
+    case "toilet":
+      return `nwr["amenity"="toilets"]${around};`;
+    case "accessible_toilet":
+      return `nwr["amenity"="toilets"]["wheelchair"="yes"]${around};`;
+    case "drinking_water":
+      return `nwr["amenity"="drinking_water"]${around};`;
+    case "charging":
+    case "ev_charging":
+      return `nwr["amenity"="charging_station"]${around};`;
+    case "fuel":
+      return `nwr["amenity"="fuel"]${around};`;
+    case "atm":
+      return `nwr["amenity"~"atm|bank"]${around};`;
+    case "pharmacy":
+      return `nwr["amenity"="pharmacy"]${around};`;
+    case "hospital":
+      return `nwr["amenity"~"hospital|clinic|doctors"]${around};`;
+    case "luggage_storage":
+      return `nwr["amenity"="luggage_locker"]${around};nwr["luggage_storage"="yes"]${around};`;
+    case "baby_changing":
+      return `nwr["changing_table"="yes"]${around};`;
+    case "rest_area":
+      return `nwr["amenity"="bench"]${around};nwr["highway"="rest_area"]${around};`;
+    case "vehicle_repair":
+      return `nwr["shop"="car_repair"]${around};nwr["amenity"="car_repair"]${around};`;
+    case "parking":
+      return `nwr["amenity"="parking"]${around};`;
+    case "wifi":
+      return `nwr["internet_access"~"wlan|yes"]${around};`;
+    case "convenience":
+      return `nwr["shop"~"convenience|supermarket"]${around};`;
+    default:
+      return `nwr["amenity"~"toilets|drinking_water|charging_station|fuel|atm|pharmacy|hospital|clinic|parking|bench"]${around};nwr["shop"~"convenience|car_repair"]${around};`;
+  }
+}
+
+export function mapOsmTagsToCategory(tags: Record<string, string>): PitstopCategory {
+  const amenity = tags.amenity || "";
+  if (amenity === "toilets") {
+    return tags.wheelchair === "yes" ? "accessible_toilet" : "toilet";
+  }
+  if (amenity === "drinking_water") return "drinking_water";
+  if (amenity === "charging_station") return "ev_charging";
+  if (amenity === "fuel") return "fuel";
+  if (amenity === "atm" || amenity === "bank") return "atm";
+  if (amenity === "pharmacy") return "pharmacy";
+  if (amenity === "hospital" || amenity === "clinic" || amenity === "doctors")
+    return "hospital";
+  if (amenity === "luggage_locker" || tags.luggage_storage === "yes")
+    return "luggage_storage";
+  if (tags.changing_table === "yes") return "baby_changing";
+  if (amenity === "car_repair" || tags.shop === "car_repair")
+    return "vehicle_repair";
+  if (amenity === "parking") return "parking";
+  if (tags.internet_access === "wlan" || tags.internet_access === "yes")
+    return "wifi";
+  if (tags.shop === "convenience" || tags.shop === "supermarket")
+    return "convenience";
+  return "rest_area";
+}

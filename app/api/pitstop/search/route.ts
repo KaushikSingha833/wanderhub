@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getAdminDb, verifyBearerToken } from "@/app/lib/firebaseAdmin";
 import { PitstopCategory, PitstopFacility } from "@/app/lib/adaptiveTypes";
 import {
+  buildOverpassFilter,
+  mapOsmTagsToCategory,
+} from "@/app/lib/pitstopMeta";
+import {
   estimateDetourMinutes,
   haversineDistanceMeters,
   rankPitstopFacilities,
@@ -16,30 +20,10 @@ interface CacheEntry {
 
 const searchCache = new Map<string, CacheEntry>();
 
-function mapOsmTagsToCategory(tags: Record<string, string>): PitstopCategory {
-  const amenity = tags.amenity || "";
-  if (amenity === "toilets") {
-    return tags.wheelchair === "yes" ? "accessible_toilet" : "toilet";
-  }
-  if (amenity === "drinking_water") return "drinking_water";
-  if (amenity === "charging_station") return "ev_charging";
-  if (amenity === "fuel") return "fuel";
-  if (amenity === "atm" || amenity === "bank") return "atm";
-  if (amenity === "pharmacy") return "pharmacy";
-  if (amenity === "hospital" || amenity === "clinic" || amenity === "doctors")
-    return "hospital";
-  if (amenity === "luggage_locker" || tags.luggage_storage === "yes")
-    return "luggage_storage";
-  if (tags.changing_table === "yes") return "baby_changing";
-  if (amenity === "car_repair" || tags.shop === "car_repair")
-    return "vehicle_repair";
-  if (amenity === "parking") return "parking";
-  if (tags.internet_access === "wlan" || tags.internet_access === "yes")
-    return "wifi";
-  if (tags.shop === "convenience" || tags.shop === "supermarket")
-    return "convenience";
-  return "rest_area";
-}
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
 
 export async function GET(req: Request) {
   try {
@@ -52,15 +36,15 @@ export async function GET(req: Request) {
     const placeQuery = (searchParams.get("query") || "").trim();
     const rawLat = searchParams.get("lat");
     const rawLng = searchParams.get("lng");
-    const radiusKm = Math.min(10, Math.max(0.5, Number(searchParams.get("radiusKm") || 3)));
+    const radiusKm = Math.min(20, Math.max(0.5, Number(searchParams.get("radiusKm") || 5)));
     const categoryFilter = (searchParams.get("category") || "all") as PitstopCategory | "all";
     const accessibleOnly = searchParams.get("accessibleOnly") === "1";
 
     let lat = rawLat ? Number(rawLat) : NaN;
     let lng = rawLng ? Number(rawLng) : NaN;
-    let centerLabel = placeQuery || "Selected Location";
+    let centerLabel = placeQuery || "Your Area";
 
-    // Geocode location name via Nominatim if coordinates aren't explicitly provided
+    // Geocode location name via Nominatim if coordinates aren't provided
     if ((Number.isNaN(lat) || Number.isNaN(lng)) && placeQuery) {
       try {
         const nomRes = await fetch(
@@ -79,19 +63,19 @@ export async function GET(req: Request) {
           }
         }
       } catch {
-        // Fallback below
+        // Handled cleanly below
       }
     }
 
     if (Number.isNaN(lat) || Number.isNaN(lng)) {
       return NextResponse.json(
-        { error: "Provide valid coordinates or a searchable city/area name." },
+        { error: "Provide a city/landmark or enable GPS to search nearby stops." },
         { status: 400 }
       );
     }
 
     const radiusMeters = Math.round(radiusKm * 1000);
-    const cacheKey = `${lat.toFixed(3)},${lng.toFixed(3)}:${radiusMeters}`;
+    const cacheKey = `${lat.toFixed(3)},${lng.toFixed(3)}:${radiusMeters}:${categoryFilter}`;
     const cached = searchCache.get(cacheKey);
     let baseFacilities: PitstopFacility[] = [];
     let externalProviderAvailable = true;
@@ -100,78 +84,89 @@ export async function GET(req: Request) {
       baseFacilities = cached.facilities;
       externalProviderAvailable = cached.externalProviderAvailable;
     } else {
-      try {
-        const overpassQuery = `[out:json][timeout:8];(
-          node["amenity"~"toilets|drinking_water|charging_station|fuel|atm|pharmacy|hospital|clinic|parking|bench"](around:${radiusMeters},${lat},${lng});
-          node["shop"~"convenience|car_repair"](around:${radiusMeters},${lat},${lng});
-        );out body 60;`;
+      const bodyFilter = buildOverpassFilter(categoryFilter, radiusMeters, lat, lng);
+      const overpassQuery = `[out:json][timeout:10];(${bodyFilter});out center 80;`;
 
-        const osmRes = await fetch("https://overpass-api.de/api/interpreter", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "AERO-Adaptive-Travel-OS/1.0",
-          },
-          body: `data=${encodeURIComponent(overpassQuery)}`,
-          signal: AbortSignal.timeout(9000),
-        });
+      let fetchedOk = false;
+      for (const endpoint of OVERPASS_ENDPOINTS) {
+        try {
+          const osmRes = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+              "User-Agent": "AERO-Adaptive-Travel-OS/1.0",
+            },
+            body: `data=${encodeURIComponent(overpassQuery)}`,
+            signal: AbortSignal.timeout(9000),
+          });
 
-        if (osmRes.ok) {
-          const osmJson = await osmRes.json();
-          const elements = Array.isArray(osmJson?.elements) ? osmJson.elements : [];
-          baseFacilities = elements
-            .filter(
-              (el: { lat?: number; lon?: number }) =>
-                typeof el.lat === "number" && typeof el.lon === "number"
-            )
-            .map(
-              (el: {
-                id: number;
-                lat: number;
-                lon: number;
-                tags?: Record<string, string>;
-              }) => {
-                const tags = el.tags || {};
-                const category = mapOsmTagsToCategory(tags);
-                const dist = haversineDistanceMeters(lat, lng, el.lat, el.lon);
-                const feeRaw = (tags.fee || "").toLowerCase();
-                return {
-                  id: `osm_${el.id}`,
-                  name:
-                    tags.name ||
-                    tags.brand ||
-                    `${category.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`,
-                  category,
-                  lat: el.lat,
-                  lng: el.lon,
-                  distanceMeters: dist,
-                  estimatedDetourMinutes: estimateDetourMinutes(dist),
-                  address: tags["addr:street"] || tags["addr:full"] || "",
-                  openingHours: tags.opening_hours || undefined,
-                  accessible:
-                    tags.wheelchair === "yes"
-                      ? true
-                      : tags.wheelchair === "no"
-                      ? false
-                      : null,
-                  costType:
-                    feeRaw === "no" ? "free" : feeRaw === "yes" ? "paid" : "unknown",
-                  amenities: [
-                    tags.changing_table === "yes" ? "Baby Changing" : "",
-                    tags.drinking_water === "yes" ? "Drinking Water" : "",
-                  ].filter(Boolean),
-                  sourceAttribution: "OpenStreetMap Overpass",
-                  verificationStatus: "osm_reported" as const,
-                };
-              }
-            );
-        } else {
-          externalProviderAvailable = false;
+          if (osmRes.ok) {
+            const osmJson = await osmRes.json();
+            const elements = Array.isArray(osmJson?.elements) ? osmJson.elements : [];
+            baseFacilities = elements
+              .map(
+                (el: {
+                  id: number;
+                  type?: string;
+                  lat?: number;
+                  lon?: number;
+                  center?: { lat?: number; lon?: number };
+                  tags?: Record<string, string>;
+                }) => {
+                  const elLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
+                  const elLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
+                  if (typeof elLat !== "number" || typeof elLng !== "number") {
+                    return null;
+                  }
+                  const tags = el.tags || {};
+                  const detectedCat =
+                    categoryFilter !== "all"
+                      ? categoryFilter
+                      : mapOsmTagsToCategory(tags);
+                  const dist = haversineDistanceMeters(lat, lng, elLat, elLng);
+                  const feeRaw = (tags.fee || "").toLowerCase();
+                  return {
+                    id: `osm_${el.type || "node"}_${el.id}`,
+                    name:
+                      tags.name ||
+                      tags.brand ||
+                      tags.operator ||
+                      `${detectedCat.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`,
+                    category: detectedCat,
+                    lat: elLat,
+                    lng: elLng,
+                    distanceMeters: dist,
+                    estimatedDetourMinutes: estimateDetourMinutes(dist),
+                    address: tags["addr:street"] || tags["addr:full"] || "",
+                    openingHours: tags.opening_hours || undefined,
+                    accessible:
+                      tags.wheelchair === "yes"
+                        ? true
+                        : tags.wheelchair === "no"
+                        ? false
+                        : null,
+                    costType:
+                      feeRaw === "no" ? "free" : feeRaw === "yes" ? "paid" : "unknown",
+                    amenities: [
+                      tags.changing_table === "yes" ? "Baby Changing" : "",
+                      tags.drinking_water === "yes" ? "Drinking Water" : "",
+                    ].filter(Boolean),
+                    sourceAttribution: "OpenStreetMap Overpass",
+                    verificationStatus: "osm_reported" as const,
+                  } as PitstopFacility;
+                }
+              )
+              .filter(Boolean) as PitstopFacility[];
+
+            fetchedOk = true;
+            break;
+          }
+        } catch {
+          // Try next Overpass mirror
         }
-      } catch {
-        externalProviderAvailable = false;
       }
 
+      externalProviderAvailable = fetchedOk;
       searchCache.set(cacheKey, {
         expiresAt: Date.now() + 10 * 60 * 1000,
         center: { lat, lng, label: centerLabel },
@@ -255,7 +250,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       center: { lat, lng, label: centerLabel },
       externalProviderAvailable,
-      facilities: merged.slice(0, 50),
+      facilities: merged.slice(0, 60),
     });
   } catch (error) {
     console.error("Pitstop search error:", error);
@@ -265,4 +260,3 @@ export async function GET(req: Request) {
     );
   }
 }
-

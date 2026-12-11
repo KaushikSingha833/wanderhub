@@ -4,6 +4,10 @@ import {
   haversineDistanceMeters,
   rankPitstopFacilities,
 } from "../app/lib/pitstopMath";
+import {
+  buildOverpassFilter,
+  mapOsmTagsToCategory,
+} from "../app/lib/pitstopMeta";
 import { evaluateAccessibilityFit } from "../app/lib/accessEval";
 import {
   buildSanitizedGuardianView,
@@ -80,6 +84,18 @@ describe("Phase 4: AERO Pitstop Essential Facility Discovery", () => {
     expect(ranked[0].id).toBe("f_fresh_toilet");
     const stale = ranked.find((r) => r.id === "f_stale_pharm");
     expect(stale?.staleWarning).toBe(true);
+  });
+
+  it("builds category-scoped Overpass nwr filters and maps OSM tags reliably", () => {
+    const fuelFilter = buildOverpassFilter("fuel", 5000, 20.2961, 85.8245);
+    expect(fuelFilter).toContain(`nwr["amenity"="fuel"]`);
+    expect(fuelFilter).toContain(`5000,20.2961,85.8245`);
+
+    expect(mapOsmTagsToCategory({ amenity: "fuel" })).toBe("fuel");
+    expect(mapOsmTagsToCategory({ amenity: "toilets", wheelchair: "yes" })).toBe(
+      "accessible_toilet"
+    );
+    expect(mapOsmTagsToCategory({ amenity: "pharmacy" })).toBe("pharmacy");
   });
 });
 
