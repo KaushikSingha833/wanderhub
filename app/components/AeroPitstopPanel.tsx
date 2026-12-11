@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { User as FirebaseUser } from "firebase/auth";
-import { addDoc, collection } from "firebase/firestore";
-import { db } from "../lib/firebase";
 import { PitstopCategory, PitstopFacility } from "../lib/adaptiveTypes";
 import {
   PITSTOP_CATEGORIES_LIST,
@@ -99,6 +97,13 @@ export default function AeroPitstopPanel({
   const [providerWarning, setProviderWarning] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [verifiedIdSuccess, setVerifiedIdSuccess] = useState<string | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
+  const [focusedFacility, setFocusedFacility] = useState<{
+    id: string;
+    lat: number;
+    lng: number;
+  } | null>(null);
+  const mapSectionRef = useRef<HTMLDivElement | null>(null);
 
   const [showAddCommunity, setShowAddCommunity] = useState(false);
   const [commName, setCommName] = useState("");
@@ -312,51 +317,83 @@ export default function AeroPitstopPanel({
   };
 
   const handleVerifyFacility = async (fac: PitstopFacility) => {
+    if (verifyingId) return;
+    setVerifyingId(fac.id);
+    setError(null);
     try {
-      await addDoc(collection(db, "pitstop_reports"), {
-        facilityId: fac.id,
-        facilityName: fac.name,
-        category: fac.category,
-        lat: fac.lat,
-        lng: fac.lng,
-        exists: true,
-        isOpen: true,
-        accessibleConfirmed: fac.accessible === true,
-        isFree: fac.costType === "free",
-        reporterUid: user.uid,
-        createdAt: new Date().toISOString(),
+      const token = await user.getIdToken();
+      const res = await fetch("/api/pitstop/report", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          facilityId: fac.id,
+          facilityName: fac.name,
+          category: fac.category,
+          lat: fac.lat,
+          lng: fac.lng,
+          exists: true,
+          isOpen: true,
+          accessibleConfirmed: fac.accessible === true,
+          isFree: fac.costType === "free",
+        }),
       });
-      setVerifiedIdSuccess(fac.id);
-    } catch (err) {
-      console.error("Failed verifying facility:", err);
+      if (res.ok) {
+        setVerifiedIdSuccess(fac.id);
+      } else {
+        const data = await res.json().catch(() => null);
+        setError(data?.error || "Could not submit open verification right now.");
+      }
+    } catch {
+      setError("Network issue confirming facility status.");
+    } finally {
+      setVerifyingId(null);
     }
+  };
+
+  const handleOpenOnMap = (fac: PitstopFacility) => {
+    setFocusedFacility({ id: fac.id, lat: fac.lat, lng: fac.lng });
+    if (viewMode === "list") setViewMode("both");
+    mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const handleAddCommunityReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!commName.trim() || !center) return;
     try {
-      await addDoc(collection(db, "pitstop_reports"), {
-        facilityId: `comm_${Date.now()}`,
-        facilityName: commName.trim(),
-        category: commCat,
-        lat: center[0],
-        lng: center[1],
-        exists: true,
-        isOpen: true,
-        accessibleConfirmed: commAccessible,
-        isFree: commFree,
-        reporterUid: user.uid,
-        createdAt: new Date().toISOString(),
+      const token = await user.getIdToken();
+      const res = await fetch("/api/pitstop/report", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          facilityId: `comm_${Date.now()}`,
+          facilityName: commName.trim(),
+          category: commCat,
+          lat: center[0],
+          lng: center[1],
+          exists: true,
+          isOpen: true,
+          accessibleConfirmed: commAccessible,
+          isFree: commFree,
+        }),
       });
+      if (!res.ok) {
+        setError("Failed saving community stop report.");
+        return;
+      }
       setCommName("");
       setShowAddCommunity(false);
       void executeSearch({
         coords: { lat: center[0], lng: center[1] },
         labelOverride: centerLabel,
       });
-    } catch (err) {
-      console.error("Failed adding community pitstop:", err);
+    } catch {
+      setError("Network issue adding community facility.");
     }
   };
 
@@ -558,7 +595,7 @@ export default function AeroPitstopPanel({
 
       {/* Interactive Map */}
       {(viewMode === "map" || viewMode === "both") && (
-        <div className="relative">
+        <div ref={mapSectionRef} className="relative">
           {isSearching && (
             <div className="absolute top-3 right-3 z-10 rounded-full bg-zinc-950/90 text-white px-3.5 py-1.5 text-xs font-bold flex items-center gap-2 shadow-lg border border-white/10">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" /> Finding {activeCategoryLabel.toLowerCase()}...
@@ -569,6 +606,7 @@ export default function AeroPitstopPanel({
             hasActiveLocation={Boolean(center)}
             radiusKm={Number(radiusKm) || 5}
             facilities={facilities}
+            focusedFacility={focusedFacility}
           />
         </div>
       )}
@@ -624,63 +662,95 @@ export default function AeroPitstopPanel({
           {facilities.map((fac) => {
             const meta =
               PITSTOP_CATEGORY_META[fac.category] || PITSTOP_CATEGORY_META.rest_area;
+            const isSelected = focusedFacility?.id === fac.id;
             return (
               <div
                 key={fac.id}
-                className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                  isSelected
+                    ? "border-emerald-500/60 bg-emerald-500/[0.05] dark:bg-emerald-950/20"
+                    : "border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90"
+                }`}
               >
-                <div className="flex items-start gap-3.5">
-                  <div className="h-11 w-11 rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200/80 dark:border-white/10 flex items-center justify-center shrink-0">
-                    <PitstopVectorIcon
-                      category={
-                        fac.accessible === true && fac.category === "toilet"
-                          ? "accessible_toilet"
-                          : fac.category
-                      }
-                      className="h-8 w-8 text-zinc-800 dark:text-zinc-100"
-                    />
-                  </div>
-                  <div className="space-y-0.5">
-                    <p className="font-bold text-sm text-zinc-900 dark:text-white">
-                      {fac.name}
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      {meta.label} • {(fac.distanceMeters / 1000).toFixed(2)} km (~
-                      {fac.estimatedDetourMinutes}m) • {fac.sourceAttribution}
-                    </p>
-                    {fac.staleWarning && (
-                      <p className="text-[11px] text-amber-500 font-medium">
-                        Reported over 30 days ago — verify on arrival.
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3.5">
+                    <div className="h-11 w-11 rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200/80 dark:border-white/10 flex items-center justify-center shrink-0">
+                      <PitstopVectorIcon
+                        category={
+                          fac.accessible === true && fac.category === "toilet"
+                            ? "accessible_toilet"
+                            : fac.category
+                        }
+                        className="h-8 w-8 text-zinc-800 dark:text-zinc-100"
+                      />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-sm text-zinc-900 dark:text-white">
+                        {fac.name}
                       </p>
-                    )}
+                      <p className="text-xs text-zinc-500">
+                        {meta.label} • {(fac.distanceMeters / 1000).toFixed(2)} km (~
+                        {fac.estimatedDetourMinutes}m) • {fac.sourceAttribution}
+                      </p>
+                      {fac.staleWarning && (
+                        <p className="text-[11px] text-amber-500 font-medium">
+                          Reported over 30 days ago — verify on arrival.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenOnMap(fac)}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 hover:border-emerald-500/50 text-xs font-semibold flex items-center gap-1"
+                    >
+                      <MapPin className="h-3.5 w-3.5 text-emerald-500" /> View on Map
+                    </button>
+                    <button
+                      type="button"
+                      disabled={verifyingId === fac.id}
+                      onClick={() => handleVerifyFacility(fac)}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 hover:border-emerald-500/50 text-xs font-medium flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {verifyingId === fac.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : verifiedIdSuccess === fac.id ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Verified
+                        </>
+                      ) : (
+                        <>
+                          <ThumbsUp className="h-3.5 w-3.5" /> Confirm Open
+                        </>
+                      )}
+                    </button>
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${fac.lat},${fac.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-1.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold flex items-center gap-1"
+                    >
+                      <Navigation className="h-3.5 w-3.5" /> Directions
+                    </a>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleVerifyFacility(fac)}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-medium flex items-center gap-1"
-                  >
-                    {verifiedIdSuccess === fac.id ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Verified
-                      </>
-                    ) : (
-                      <>
-                        <ThumbsUp className="h-3.5 w-3.5" /> Open
-                      </>
+                {isSelected && (
+                  <div className="rounded-xl bg-zinc-50 dark:bg-black/40 border border-zinc-200/80 dark:border-white/10 px-3.5 py-2.5 text-xs text-zinc-600 dark:text-zinc-300 space-y-1">
+                    {fac.address && (
+                      <p>
+                        <span className="font-bold">Address:</span> {fac.address}
+                      </p>
                     )}
-                  </button>
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${fac.lat},${fac.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-1.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold flex items-center gap-1"
-                  >
-                    <Navigation className="h-3.5 w-3.5" /> Directions
-                  </a>
-                </div>
+                    <p>
+                      <span className="font-bold">Coordinates:</span>{" "}
+                      {fac.lat.toFixed(5)}, {fac.lng.toFixed(5)}
+                      {fac.openingHours ? ` • Hours: ${fac.openingHours}` : ""}
+                    </p>
+                  </div>
+                )}
               </div>
             );
           })}

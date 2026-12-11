@@ -7,11 +7,23 @@ import "leaflet/dist/leaflet.css";
 import { PitstopCategory, PitstopFacility } from "../lib/adaptiveTypes";
 import { PITSTOP_CATEGORY_META } from "../lib/pitstopMeta";
 
-function RecenterMap({ center, zoom }: { center: [number, number]; zoom: number }) {
+function RecenterMap({
+  center,
+  zoom,
+  focusedFacility,
+}: {
+  center: [number, number];
+  zoom: number;
+  focusedFacility?: { id: string; lat: number; lng: number } | null;
+}) {
   const map = useMap();
   useEffect(() => {
-    map.flyTo(center, zoom, { duration: 0.9 });
-  }, [center, zoom, map]);
+    if (focusedFacility) {
+      map.flyTo([focusedFacility.lat, focusedFacility.lng], 16, { duration: 0.75 });
+    } else {
+      map.flyTo(center, zoom, { duration: 0.9 });
+    }
+  }, [center, zoom, focusedFacility, map]);
   return null;
 }
 
@@ -49,11 +61,13 @@ export default function PitstopLeafletMap({
   hasActiveLocation,
   radiusKm,
   facilities,
+  focusedFacility,
 }: {
   center: [number, number];
   hasActiveLocation: boolean;
   radiusKm: number;
   facilities: PitstopFacility[];
+  focusedFacility?: { id: string; lat: number; lng: number } | null;
 }) {
   useEffect(() => {
     delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
@@ -84,7 +98,7 @@ export default function PitstopLeafletMap({
         attribution="&copy; OpenStreetMap contributors"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <RecenterMap center={center} zoom={zoom} />
+      <RecenterMap center={center} zoom={zoom} focusedFacility={focusedFacility} />
 
       {hasActiveLocation && (
         <>
