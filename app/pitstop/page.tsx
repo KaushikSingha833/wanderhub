@@ -1,16 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
+import { PitstopCategory } from "../lib/adaptiveTypes";
+import { PITSTOP_CATEGORY_META } from "../lib/pitstopMeta";
 import Sidebar from "../components/Sidebar";
 import AeroPitstopPanel from "../components/AeroPitstopPanel";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
 import { Menu, PlaneTakeoff } from "lucide-react";
 
-export default function PitstopStandalonePage() {
+function PitstopContent() {
+  const searchParams = useSearchParams();
+  const catParam = searchParams.get("category") || "all";
+  const initialCategory: PitstopCategory | "all" =
+    catParam !== "all" && catParam in PITSTOP_CATEGORY_META
+      ? (catParam as PitstopCategory)
+      : "all";
+
   const { user, isAuthLoading } = useTravelerAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [tripTitles, setTripTitles] = useState<string[]>([]);
@@ -65,6 +75,7 @@ export default function PitstopStandalonePage() {
               user={user}
               tripTitle={tripTitles[0] || ""}
               itineraryLocations={tripTitles}
+              initialCategory={initialCategory}
             />
           </div>
         </main>
@@ -73,3 +84,10 @@ export default function PitstopStandalonePage() {
   );
 }
 
+export default function PitstopStandalonePage() {
+  return (
+    <Suspense fallback={<LoadingWidget fullScreen />}>
+      <PitstopContent />
+    </Suspense>
+  );
+}

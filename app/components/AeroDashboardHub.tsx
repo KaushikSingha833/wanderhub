@@ -3,19 +3,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import PitstopVectorIcon from "./PitstopVectorIcon";
+import { PitstopCategory } from "../lib/adaptiveTypes";
+import { PITSTOP_CATEGORY_META } from "../lib/pitstopMeta";
 import {
-  Accessibility,
   ArrowRight,
   CloudOff,
-  Compass,
   GitBranch,
+  HeartPulse,
   LifeBuoy,
   Radio,
-  Scale,
-  Shield,
   ShieldCheck,
-  Sparkles,
-  UserCheck,
   Wallet,
 } from "lucide-react";
 
@@ -25,6 +23,31 @@ interface HubTrip {
   startDate: string;
   endDate: string;
 }
+
+const HERO_PITSTOP_TILES: Array<{ category: PitstopCategory; title: string }> = [
+  { category: "toilet", title: "Restrooms" },
+  { category: "pharmacy", title: "Pharmacies" },
+  { category: "atm", title: "ATMs & Cash" },
+  { category: "drinking_water", title: "Drinking Water" },
+];
+
+const SECONDARY_PITSTOP_ITEMS: Array<{
+  category: PitstopCategory | "all";
+  label: string;
+}> = [
+  { category: "accessible_toilet", label: "Accessible WC" },
+  { category: "charging", label: "Phone Charging" },
+  { category: "ev_charging", label: "EV Stations" },
+  { category: "fuel", label: "Fuel Pumps" },
+  { category: "hospital", label: "Hospitals" },
+  { category: "luggage_storage", label: "Luggage Drop" },
+  { category: "parking", label: "Parking" },
+  { category: "wifi", label: "Public Wi-Fi" },
+  { category: "rest_area", label: "Rest Lounges" },
+  { category: "baby_changing", label: "Baby Care" },
+  { category: "vehicle_repair", label: "Car Repair" },
+  { category: "all", label: "All Stops Map" },
+];
 
 export default function AeroDashboardHub({
   trips,
@@ -47,195 +70,199 @@ export default function AeroDashboardHub({
     router.push(`/trips/${activeTripId}?tab=${tab}`);
   };
 
-  const FEATURE_TILES = [
+  const SIMPLE_TRIP_TOOLS = [
     {
-      name: "AERO Now",
-      desc: "Live trip dashboard, next stop countdown & Low-Power mode",
+      name: "Live Day View",
+      desc: "Up-next schedule, weather, and who is ready to leave",
       tab: "now",
       icon: Radio,
-      accent: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
+      color: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
     },
     {
-      name: "AERO Rescue",
-      desc: "Delay recovery with 3 validated plans & group rollback",
+      name: "Rescue My Plan",
+      desc: "Rebalance schedules smoothly when trains or weather delay you",
       tab: "rescue",
       icon: LifeBuoy,
-      accent: "text-rose-500 bg-rose-500/10 border-rose-500/20",
+      color: "text-rose-500 bg-rose-500/10",
     },
     {
-      name: "AERO Reality Check",
-      desc: "0–100 feasibility audit for overlaps, buffers & opening hours",
+      name: "Trip Health & Comfort",
+      desc: "Check transfer buffers, venue hours, and walking comfort",
       tab: "reality",
-      icon: ShieldCheck,
-      accent: "text-sky-500 bg-sky-500/10 border-sky-500/20",
+      icon: HeartPulse,
+      color: "text-sky-500 bg-sky-500/10",
     },
     {
-      name: "AERO FairTrip",
-      desc: "Private group budget compatibility without sharing limits",
+      name: "Budgets & Free Cancels",
+      desc: "Private spending caps, refund deadlines, and split agreements",
       tab: "fairtrip",
       icon: Wallet,
-      accent: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
+      color: "text-amber-500 bg-amber-500/10",
     },
     {
-      name: "AERO Branch",
-      desc: "Subgroup split tracks, branch splits & reunion timers",
+      name: "Split Into Subgroups",
+      desc: "Let crew explore separate spots and reunite cleanly for dinner",
       tab: "branches",
       icon: GitBranch,
-      accent: "text-violet-500 bg-violet-500/10 border-violet-500/20",
+      color: "text-violet-500 bg-violet-500/10",
     },
     {
-      name: "AERO Ready",
-      desc: "Real-time crew departure status & ETA conflict alerts",
-      tab: "now",
-      icon: UserCheck,
-      accent: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
-    },
-    {
-      name: "AERO RefundGuard",
-      desc: "Cancellation deadlines, extracted policies & money at risk",
-      tab: "refundguard",
-      icon: Shield,
-      accent: "text-amber-500 bg-amber-500/10 border-amber-500/20",
-    },
-    {
-      name: "AERO Commit",
-      desc: "Shared financial agreements & withdrawal impact simulator",
-      tab: "commit",
-      icon: Scale,
-      accent: "text-indigo-500 bg-indigo-500/10 border-indigo-500/20",
-    },
-    {
-      name: "AERO Access",
-      desc: "Private step-free routes, walk limits & allergy disclosures",
-      tab: "access",
-      icon: Accessibility,
-      accent: "text-sky-500 bg-sky-500/10 border-sky-500/20",
-    },
-    {
-      name: "Offline Capsule",
-      desc: "Download trip offline, queue expenses & printable QR card",
+      name: "Offline Travel Pack",
+      desc: "Save tickets, queue offline expenses, and print emergency QR",
       tab: "offline",
       icon: CloudOff,
-      accent: "text-amber-500 bg-amber-500/10 border-amber-500/20",
+      color: "text-teal-500 bg-teal-500/10",
     },
   ];
 
   return (
-    <section className="mb-14 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Header + Target Trip Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-200 dark:border-white/5 pb-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1.5">
-            <Sparkles className="h-3.5 w-3.5" /> Adaptive Travel OS
+    <section className="mb-14 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* 1. MakeMyTrip-Inspired Essential Stops Grid (AERO Pitstop) */}
+      <div className="space-y-3.5">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">
+              Essential Stops Nearby
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+              Tap any essential stop to view verified pins and walking directions.
+            </p>
           </div>
-          <h2 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
-            AERO Control Hub
-          </h2>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Direct 1-tap access to Guardian safety, Pitstop symbols map, and all trip intelligence tools.
-          </p>
+          <Link
+            href="/pitstop"
+            className="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 shrink-0"
+          >
+            Full Map <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
 
-        {trips.length > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-              Active Trip:
-            </span>
+        {/* 4 Prominent Top Category Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          {HERO_PITSTOP_TILES.map((item) => {
+            const meta = PITSTOP_CATEGORY_META[item.category];
+            return (
+              <Link
+                key={item.category}
+                href={`/pitstop?category=${item.category}`}
+                className="group rounded-2xl bg-white dark:bg-zinc-950/85 border border-zinc-200/90 dark:border-white/10 p-5 flex flex-col items-center justify-center gap-2.5 shadow-sm hover:shadow-md hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all text-center"
+              >
+                <PitstopVectorIcon
+                  category={meta.id}
+                  className="h-12 w-12 text-zinc-800 dark:text-zinc-100 group-hover:scale-105 transition-transform"
+                />
+                <span className="text-sm sm:text-base font-bold text-zinc-900 dark:text-white tracking-tight">
+                  {item.title}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Sleek Grouped 4-Column Secondary Stops Card */}
+        <div className="rounded-3xl bg-white dark:bg-zinc-950/85 border border-zinc-200/90 dark:border-white/10 p-5 sm:p-6 shadow-sm">
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-y-5 gap-x-3">
+            {SECONDARY_PITSTOP_ITEMS.map((item) => (
+              <Link
+                key={item.label}
+                href={`/pitstop?category=${item.category}`}
+                className="group flex flex-col items-center text-center gap-2 rounded-2xl p-2 hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors"
+              >
+                <PitstopVectorIcon
+                  category={item.category}
+                  className="h-10 w-10 text-zinc-800 dark:text-zinc-100 group-hover:scale-105 transition-transform"
+                />
+                <span className="text-xs sm:text-[13px] font-medium text-zinc-700 dark:text-zinc-300 leading-snug">
+                  {item.label}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Prominent AERO Guardian Safety Card */}
+      <div className="rounded-3xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/[0.08] via-white to-white dark:from-emerald-950/35 dark:via-zinc-950 dark:to-zinc-950 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-4">
+          <div className="h-12 w-12 rounded-2xl bg-emerald-500 text-zinc-950 flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">
+              AERO Guardian Safety Check-Ins
+            </h3>
+            <p className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
+              Add trusted family contacts, tap to confirm safe arrival, or share a temporary status link you can revoke anytime.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/guardian"
+          className="px-5 py-2.5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold hover:bg-emerald-500 hover:text-zinc-950 transition-colors flex items-center justify-center gap-1.5 shrink-0 self-start sm:self-auto"
+        >
+          Open Guardian <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {/* 3. Simple, Plain-English Trip Tools */}
+      <div className="space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-zinc-900 dark:text-white tracking-tight">
+              Trip Planning &amp; Protection Tools
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+              Jump straight to what you need for your selected trip — no hunting through menus.
+            </p>
+          </div>
+
+          {trips.length > 0 && (
             <select
-              aria-label="Select trip for AERO tools"
+              aria-label="Choose trip for quick tools"
               value={activeTripId}
               onChange={(e) => setSelectedTripId(e.target.value)}
-              className="rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-4 py-2 text-xs font-bold text-zinc-900 dark:text-white outline-none focus:border-emerald-500"
+              className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3.5 py-2 text-xs font-bold text-zinc-900 dark:text-white outline-none focus:border-emerald-500 self-start sm:self-auto"
             >
               {trips.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.title}
+                  For: {t.title}
                 </option>
               ))}
             </select>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
 
-      {/* Prominent Top Cards: AERO Guardian + AERO Pitstop */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <Link
-          href="/guardian"
-          className="group rounded-[2rem] border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-white to-white dark:from-emerald-950/30 dark:via-zinc-950 dark:to-zinc-950 p-6 shadow-lg hover:border-emerald-500/50 transition-all flex flex-col justify-between gap-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="h-12 w-12 rounded-2xl bg-emerald-500 text-zinc-950 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-              Safety &amp; Contacts
-            </span>
-          </div>
-          <div>
-            <h3 className="text-xl font-black text-zinc-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-2">
-              AERO Guardian Safety Center <ArrowRight className="h-4 w-4" />
-            </h3>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-              Manage Trusted Contacts, mark yourself safe, and create temporary encrypted check-in sharing links with instant revoke.
-            </p>
-          </div>
-        </Link>
-
-        <Link
-          href="/pitstop"
-          className="group rounded-[2rem] border border-sky-500/25 bg-gradient-to-br from-sky-500/[0.08] via-white to-white dark:from-sky-950/30 dark:via-zinc-950 dark:to-zinc-950 p-6 shadow-lg hover:border-sky-500/50 transition-all flex flex-col justify-between gap-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="h-12 w-12 rounded-2xl bg-sky-500 text-zinc-950 flex items-center justify-center shadow-lg shadow-sky-500/20">
-              <Compass className="h-6 w-6" />
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-400">
-              Map + Symbols
-            </span>
-          </div>
-          <div>
-            <h3 className="text-xl font-black text-zinc-900 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors flex items-center gap-2">
-              AERO Pitstop Finder <ArrowRight className="h-4 w-4" />
-            </h3>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-              Locate essential stops with clear map symbols: 🚻 Toilets • ♿ Accessible • 💧 Water • 💊 Pharmacy • 🏥 Medical • 🏧 ATM • ⚡ EV • 🧳 Luggage.
-            </p>
-          </div>
-        </Link>
-      </div>
-
-      {/* All 10 Trip-Workspace AERO OS Tools */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {FEATURE_TILES.map((tile) => {
-          const Icon = tile.icon;
-          return (
-            <button
-              key={tile.name}
-              type="button"
-              onClick={() => openTripTool(tile.tab)}
-              className="text-left rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/70 hover:border-emerald-500/40 hover:-translate-y-0.5 p-4 transition-all shadow-sm flex flex-col justify-between gap-3 group"
-            >
-              <div className="flex items-center justify-between">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {SIMPLE_TRIP_TOOLS.map((tool) => {
+            const Icon = tool.icon;
+            return (
+              <button
+                key={tool.name}
+                type="button"
+                onClick={() => openTripTool(tool.tab)}
+                className="text-left rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/75 hover:border-emerald-500/40 hover:-translate-y-0.5 p-4 transition-all shadow-sm flex items-start gap-3.5 group"
+              >
                 <div
-                  className={`h-9 w-9 rounded-xl border flex items-center justify-center ${tile.accent}`}
+                  className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${tool.color}`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-5 w-5" />
                 </div>
-                <ArrowRight className="h-3.5 w-3.5 text-zinc-400 group-hover:text-emerald-500 transition-colors" />
-              </div>
-              <div>
-                <p className="font-black text-sm text-zinc-900 dark:text-white">
-                  {tile.name}
-                </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-2">
-                  {tile.desc}
-                </p>
-              </div>
-            </button>
-          );
-        })}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-sm text-zinc-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                      {tool.name}
+                    </p>
+                    <ArrowRight className="h-3.5 w-3.5 text-zinc-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
+                    {tool.desc}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
 }
-
