@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { PitstopCategory, PitstopFacility } from "../lib/adaptiveTypes";
@@ -10,7 +10,7 @@ import { PITSTOP_CATEGORY_META } from "../lib/pitstopMeta";
 function RecenterMap({ center, zoom }: { center: [number, number]; zoom: number }) {
   const map = useMap();
   useEffect(() => {
-    map.setView(center, zoom);
+    map.flyTo(center, zoom, { duration: 0.9 });
   }, [center, zoom, map]);
   return null;
 }
@@ -37,8 +37,8 @@ const createCategoryPinIcon = (category: PitstopCategory, accessible?: boolean |
 const USER_CENTER_ICON = L.divIcon({
   className: "bg-transparent border-none",
   html: `<div style="position:relative;height:20px;width:20px;transform:translate(-50%,-50%);">
-    <span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(14,165,233,0.3);"></span>
-    <span style="position:absolute;inset:0;border-radius:9999px;background:#0ea5e9;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></span>
+    <span style="position:absolute;inset:-6px;border-radius:9999px;background:rgba(16,185,129,0.32);"></span>
+    <span style="position:absolute;inset:0;border-radius:9999px;background:#10b981;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></span>
   </div>`,
   iconSize: [20, 20],
   iconAnchor: [10, 10],
@@ -47,10 +47,12 @@ const USER_CENTER_ICON = L.divIcon({
 export default function PitstopLeafletMap({
   center,
   hasActiveLocation,
+  radiusKm,
   facilities,
 }: {
   center: [number, number];
   hasActiveLocation: boolean;
+  radiusKm: number;
   facilities: PitstopFacility[];
 }) {
   useEffect(() => {
@@ -64,28 +66,48 @@ export default function PitstopLeafletMap({
     });
   }, []);
 
-  const zoom = hasActiveLocation ? 14 : 5;
+  const zoom = !hasActiveLocation
+    ? 5
+    : radiusKm <= 2
+    ? 14
+    : radiusKm <= 5
+    ? 13
+    : 12;
 
   return (
     <MapContainer
       center={center}
       zoom={zoom}
-      style={{ height: "400px", width: "100%", borderRadius: "1.5rem", zIndex: 0 }}
+      style={{ height: "420px", width: "100%", borderRadius: "1.5rem", zIndex: 0 }}
     >
       <TileLayer
         attribution="&copy; OpenStreetMap contributors"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <RecenterMap center={center} zoom={zoom} />
+
       {hasActiveLocation && (
-        <Marker position={center} icon={USER_CENTER_ICON}>
-          <Popup>
-            <div className="text-xs font-sans font-bold text-zinc-900">
-              Search Center
-            </div>
-          </Popup>
-        </Marker>
+        <>
+          <Circle
+            center={center}
+            radius={radiusKm * 1000}
+            pathOptions={{
+              color: "#10b981",
+              fillColor: "#10b981",
+              fillOpacity: 0.08,
+              weight: 1.5,
+            }}
+          />
+          <Marker position={center} icon={USER_CENTER_ICON}>
+            <Popup>
+              <div className="text-xs font-sans font-bold text-zinc-900">
+                Selected Search Center ({radiusKm} km radius)
+              </div>
+            </Popup>
+          </Marker>
+        </>
       )}
+
       {facilities.map((f) => {
         const meta =
           PITSTOP_CATEGORY_META[f.category] || PITSTOP_CATEGORY_META.rest_area;

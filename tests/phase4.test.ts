@@ -96,6 +96,39 @@ describe("Phase 4: AERO Pitstop Essential Facility Discovery", () => {
       "accessible_toilet"
     );
     expect(mapOsmTagsToCategory({ amenity: "pharmacy" })).toBe("pharmacy");
+
+    const mixed: PitstopFacility[] = [
+      {
+        id: "p1",
+        name: "HP Petrol Pump Jaleswar",
+        category: "fuel",
+        lat: 21.785,
+        lng: 87.224,
+        distanceMeters: 1450,
+        estimatedDetourMinutes: 7,
+        costType: "paid",
+        sourceAttribution: "OpenStreetMap",
+        verificationStatus: "osm_reported",
+      },
+      {
+        id: "t1",
+        name: "Station Restroom",
+        category: "toilet",
+        lat: 21.797,
+        lng: 87.22,
+        distanceMeters: 200,
+        estimatedDetourMinutes: 2,
+        costType: "free",
+        sourceAttribution: "OpenStreetMap",
+        verificationStatus: "osm_reported",
+      },
+    ];
+    const fuelOnly2Km = rankPitstopFacilities(mixed, {
+      categoryFilter: "fuel",
+      maxDetourMeters: 2000,
+    });
+    expect(fuelOnly2Km).toHaveLength(1);
+    expect(fuelOnly2Km[0].id).toBe("p1");
   });
 });
 

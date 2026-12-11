@@ -16,20 +16,30 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  LocateFixed,
   MapPin,
   Navigation,
   Search,
   ThumbsUp,
+  X,
 } from "lucide-react";
 
 const PitstopLeafletMap = dynamic(() => import("./PitstopLeafletMap"), {
   ssr: false,
   loading: () => (
-    <div className="h-[400px] rounded-3xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-xs text-zinc-500">
+    <div className="h-[420px] rounded-3xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center text-xs text-zinc-500">
       Loading interactive map...
     </div>
   ),
 });
+
+interface PlaceSuggestion {
+  id: string;
+  title: string;
+  subtitle: string;
+  lat: number;
+  lng: number;
+}
 
 const HERO_CATEGORIES: Array<{ id: PitstopCategory; title: string }> = [
   { id: "toilet", title: "Restrooms" },
@@ -53,30 +63,31 @@ const SECONDARY_CATEGORIES: PitstopCategory[] = [
   "convenience",
 ];
 
-const DEFAULT_MAP_CENTER: [number, number] = [20.5937, 78.9629];
+const DEFAULT_WORLD_VIEW: [number, number] = [20.5937, 78.9629];
 
 export default function AeroPitstopPanel({
   user,
-  tripTitle,
-  itineraryLocations,
+  itineraryLocations = [],
   defaultAccessibleOnly = false,
   initialCategory = "all",
 }: {
   user: FirebaseUser;
-  tripTitle: string;
-  itineraryLocations: string[];
+  tripTitle?: string;
+  itineraryLocations?: string[];
   defaultAccessibleOnly?: boolean;
   initialCategory?: PitstopCategory | "all";
 }) {
-  const cleanedInitial = (itineraryLocations[0] || tripTitle || "")
-    .replace(/\b(trip|tour|vacation|holiday|boys|girls|family|adventure|202\d)\b/gi, "")
-    .trim();
+  // Always starts clean/empty unless user types a place or accepts live GPS
+  const [queryText, setQueryText] = useState("");
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
+  const suppressNextAutocompleteRef = useRef(false);
 
-  const [queryText, setQueryText] = useState(cleanedInitial);
   const [category, setCategory] = useState<PitstopCategory | "all">(
     initialCategory
   );
-  const [radiusKm, setRadiusKm] = useState("5");
+  const [radiusKm, setRadiusKm] = useState("2");
   const [accessibleOnly, setAccessibleOnly] = useState(defaultAccessibleOnly);
   const [viewMode, setViewMode] = useState<"both" | "list" | "map">("both");
 
@@ -91,14 +102,15 @@ export default function AeroPitstopPanel({
 
   const [showAddCommunity, setShowAddCommunity] = useState(false);
   const [commName, setCommName] = useState("");
-  const [commCat, setCommCat] = useState<PitstopCategory>("toilet");
+  const [commCat, setCommCat] = useState<PitstopCategory>("fuel");
   const [commAccessible, setCommAccessible] = useState(false);
   const [commFree, setCommFree] = useState(true);
 
-  const didAutoLocateRef = useRef(false);
+  const didAutoGpsRef = useRef(false);
 
   const executeSearch = async (options?: {
     coords?: { lat: number; lng: number };
+    labelOverride?: string;
     queryOverride?: string;
     overrideCategory?: PitstopCategory | "all";
     overrideRadiusKm?: string;
@@ -109,7 +121,7 @@ export default function AeroPitstopPanel({
     const textToUse = (options?.queryOverride ?? queryText).trim();
 
     if (!coords && !textToUse) {
-      setError("Allow location access or type a city/area name above to load stops.");
+      setError("Search any street, colony, square, or tap Live GPS to locate nearby stops.");
       return;
     }
 
@@ -139,11 +151,13 @@ export default function AeroPitstopPanel({
         setError(data.error || "Unable to search nearby facilities.");
       } else {
         setCenter([data.center.lat, data.center.lng]);
-        setCenterLabel(data.center.label || textToUse || "Your Area");
+        setCenterLabel(
+          options?.labelOverride || data.center.label || textToUse || "Live Location"
+        );
         setFacilities(data.facilities || []);
         if (!data.externalProviderAvailable) {
           setProviderWarning(
-            "OpenStreetMap Overpass is busy right now — try again shortly or expand radius."
+            "OpenStreetMap Overpass mirrors are busy right now — try again or expand radius."
           );
         }
       }
@@ -154,12 +168,11 @@ export default function AeroPitstopPanel({
     }
   };
 
-  // Auto-locate user's GPS on mount so clicking Restrooms / Fuel Pumps from Dashboard immediately opens centered map!
+  // Auto-detect user's REAL live GPS coordinates on open (never defaults to Delhi!)
   useEffect(() => {
-    if (didAutoLocateRef.current) return;
-    didAutoLocateRef.current = true;
+    if (didAutoGpsRef.current) return;
+    didAutoGpsRef.current = true;
 
-    const fallbackCity = cleanedInitial;
     if (typeof navigator !== "undefined" && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -168,59 +181,97 @@ export default function AeroPitstopPanel({
             lng: pos.coords.longitude,
           };
           setCenter([coords.lat, coords.lng]);
-          setCenterLabel("Your Current Location");
-          void executeSearch({ coords, overrideCategory: initialCategory });
+          setCenterLabel("Your Live Location");
+          void executeSearch({
+            coords,
+            labelOverride: "Your Live Location",
+            overrideCategory: initialCategory,
+          });
         },
         () => {
-          if (fallbackCity) {
-            void executeSearch({
-              queryOverride: fallbackCity,
-              overrideCategory: initialCategory,
-            });
-          }
+          // Wait cleanly for user to search their street/colony/square if GPS is blocked
         },
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
+        { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
       );
-    } else if (fallbackCity) {
-      void executeSearch({
-        queryOverride: fallbackCity,
-        overrideCategory: initialCategory,
-      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Also sync trip city later if user hadn't entered one yet and GPS wasn't centered
+  // Debounced street / colony / square / town place autocomplete
   useEffect(() => {
-    if (!queryText && cleanedInitial) {
-      setQueryText(cleanedInitial);
-      if (!center && !isSearching) {
-        void executeSearch({
-          queryOverride: cleanedInitial,
-          overrideCategory: category,
-        });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cleanedInitial]);
-
-  const handleUseCurrentGps = () => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setError("Location access unavailable; enter a city or landmark manually.");
+    if (suppressNextAutocompleteRef.current) {
+      suppressNextAutocompleteRef.current = false;
       return;
     }
+
+    const q = queryText.trim();
+    if (q.length < 2) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsLoadingSuggestions(true);
+      try {
+        const token = await user.getIdToken();
+        const bias = center
+          ? `&lat=${encodeURIComponent(center[0])}&lng=${encodeURIComponent(center[1])}`
+          : "";
+        const res = await fetch(
+          `/api/pitstop/autocomplete?q=${encodeURIComponent(q)}${bias}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setSuggestions(data.suggestions || []);
+          setShowSuggestions(true);
+        }
+      } catch {
+        // Ignore transient suggestion failures
+      } finally {
+        setIsLoadingSuggestions(false);
+      }
+    }, 260);
+
+    return () => clearTimeout(timer);
+  }, [queryText, user, center]);
+
+  const handleUseLiveGps = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setError("Live GPS unavailable in this browser. Search your street or town above.");
+      return;
+    }
+    setError(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const coords = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         };
+        suppressNextAutocompleteRef.current = true;
+        setQueryText("");
+        setShowSuggestions(false);
         setCenter([coords.lat, coords.lng]);
-        setCenterLabel("Your Current Location");
-        void executeSearch({ coords });
+        setCenterLabel("Your Live Location");
+        void executeSearch({ coords, labelOverride: "Your Live Location" });
       },
-      () => setError("Location permission declined. Type your city or area name to search.")
+      () => setError("GPS permission denied. Type your street, colony, or town above instead.")
     );
+  };
+
+  const handlePickSuggestion = (sug: PlaceSuggestion) => {
+    suppressNextAutocompleteRef.current = true;
+    const label = sug.subtitle ? `${sug.title}, ${sug.subtitle}` : sug.title;
+    setQueryText(label);
+    setShowSuggestions(false);
+    setSuggestions([]);
+    setCenter([sug.lat, sug.lng]);
+    setCenterLabel(sug.title);
+    void executeSearch({
+      coords: { lat: sug.lat, lng: sug.lng },
+      labelOverride: sug.title,
+    });
   };
 
   const handleSelectCategory = (nextCat: PitstopCategory | "all") => {
@@ -228,12 +279,24 @@ export default function AeroPitstopPanel({
     if (center) {
       void executeSearch({
         coords: { lat: center[0], lng: center[1] },
+        labelOverride: centerLabel,
         overrideCategory: nextCat,
       });
     } else if (queryText.trim()) {
       void executeSearch({ overrideCategory: nextCat });
-    } else {
-      handleUseCurrentGps();
+    }
+  };
+
+  const handleSelectRadius = (nextRadiusKm: string) => {
+    setRadiusKm(nextRadiusKm);
+    if (center) {
+      void executeSearch({
+        coords: { lat: center[0], lng: center[1] },
+        labelOverride: centerLabel,
+        overrideRadiusKm: nextRadiusKm,
+      });
+    } else if (queryText.trim()) {
+      void executeSearch({ overrideRadiusKm: nextRadiusKm });
     }
   };
 
@@ -277,7 +340,10 @@ export default function AeroPitstopPanel({
       });
       setCommName("");
       setShowAddCommunity(false);
-      void executeSearch({ coords: { lat: center[0], lng: center[1] } });
+      void executeSearch({
+        coords: { lat: center[0], lng: center[1] },
+        labelOverride: centerLabel,
+      });
     } catch (err) {
       console.error("Failed adding community pitstop:", err);
     }
@@ -290,15 +356,16 @@ export default function AeroPitstopPanel({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Clean Search Bar + View Switcher */}
+      {/* Search Box + Live Street/Colony/Square Autocomplete */}
       <div className="rounded-3xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white tracking-tight">
-              {activeCategoryLabel} {centerLabel ? `near ${centerLabel}` : "Nearby"}
+              {activeCategoryLabel}{" "}
+              {centerLabel ? `near ${centerLabel}` : "Finder"}
             </h2>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              Tap any category icon below to view verified nearby stops and walking directions on the map.
+              Search any street, colony, chhak/square, or town — or tap Live GPS to load stops in your selected radius.
             </p>
           </div>
           <div className="inline-flex rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 p-1 self-start">
@@ -322,38 +389,83 @@ export default function AeroPitstopPanel({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void executeSearch();
+            setShowSuggestions(false);
+            if (suggestions.length > 0 && !center) {
+              handlePickSuggestion(suggestions[0]);
+            } else {
+              void executeSearch();
+            }
           }}
           className="flex flex-col sm:flex-row gap-2.5"
         >
           <div className="relative flex-1">
-            <Search className="h-4 w-4 text-zinc-400 absolute left-3.5 top-3" />
+            <Search className="h-4 w-4 text-zinc-400 absolute left-3.5 top-3.5" />
             <input
               type="text"
               value={queryText}
-              onChange={(e) => setQueryText(e.target.value)}
-              placeholder="Search city, area, station, or landmark (e.g. Connaught Place, Delhi)..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-sm outline-none focus:border-emerald-500"
+              onFocus={() => {
+                if (suggestions.length > 0) setShowSuggestions(true);
+              }}
+              onChange={(e) => {
+                setQueryText(e.target.value);
+              }}
+              placeholder="Search any street, colony, square, or town..."
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-sm outline-none focus:border-emerald-500"
             />
+            {queryText && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setQueryText("");
+                  setSuggestions([]);
+                  setShowSuggestions(false);
+                }}
+                className="absolute right-2.5 top-2.5 p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+
+            {/* Autocomplete Suggestions Dropdown */}
+            {showSuggestions && (suggestions.length > 0 || isLoadingSuggestions) && (
+              <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-2xl border border-zinc-200 dark:border-white/15 bg-white dark:bg-zinc-950 shadow-2xl overflow-hidden max-h-72 overflow-y-auto">
+                {isLoadingSuggestions && suggestions.length === 0 ? (
+                  <div className="p-3 text-xs text-zinc-500 flex items-center gap-2">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Finding streets &amp; landmarks...
+                  </div>
+                ) : (
+                  suggestions.map((sug) => (
+                    <button
+                      key={sug.id}
+                      type="button"
+                      onClick={() => handlePickSuggestion(sug)}
+                      className="w-full text-left px-4 py-2.5 hover:bg-emerald-500/10 border-b last:border-b-0 border-zinc-100 dark:border-white/5 flex items-start gap-2.5 transition-colors"
+                    >
+                      <MapPin className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                          {sug.title}
+                        </p>
+                        {sug.subtitle && (
+                          <p className="text-xs text-zinc-500 truncate">{sug.subtitle}</p>
+                        )}
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
-          <select
-            value={radiusKm}
-            onChange={(e) => setRadiusKm(e.target.value)}
-            aria-label="Search detour radius"
-            className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm font-medium"
-          >
-            <option value="2">Within 2 km</option>
-            <option value="5">Within 5 km</option>
-            <option value="10">Within 10 km</option>
-            <option value="15">Within 15 km</option>
-          </select>
+
           <button
             type="button"
-            onClick={handleUseCurrentGps}
-            className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-sm font-medium flex items-center justify-center gap-1.5 hover:border-emerald-500/40"
+            onClick={handleUseLiveGps}
+            className="px-4 py-2.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 text-sm font-bold flex items-center justify-center gap-1.5 hover:bg-emerald-500/20"
           >
-            <MapPin className="h-4 w-4 text-emerald-500" /> Use My GPS
+            <LocateFixed className="h-4 w-4" /> Live GPS
           </button>
+
           <button
             type="submit"
             disabled={isSearching || !queryText.trim()}
@@ -363,27 +475,62 @@ export default function AeroPitstopPanel({
           </button>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
-          <label className="inline-flex items-center gap-2 cursor-pointer font-medium text-zinc-700 dark:text-zinc-300">
-            <input
-              type="checkbox"
-              checked={accessibleOnly}
-              onChange={(e) => setAccessibleOnly(e.target.checked)}
-              className="rounded text-emerald-500"
-            />
-            <Accessibility className="h-4 w-4 text-sky-500" /> Wheelchair / accessible friendly only
-          </label>
-          <button
-            type="button"
-            onClick={() => handleSelectCategory("all")}
-            className={`font-semibold ${
-              category === "all"
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-            }`}
-          >
-            Show all stop categories
-          </button>
+        {/* Quick Radius Chips + Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-zinc-500 mr-1">Radius:</span>
+            {["1", "2", "5", "10", "15"].map((km) => (
+              <button
+                key={km}
+                type="button"
+                onClick={() => handleSelectRadius(km)}
+                className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors ${
+                  radiusKm === km
+                    ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 border-transparent"
+                    : "bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300"
+                }`}
+              >
+                {km} km
+              </button>
+            ))}
+
+            {itineraryLocations.slice(0, 2).map((loc) => (
+              <button
+                key={loc}
+                type="button"
+                onClick={() => {
+                  setQueryText(loc);
+                  void executeSearch({ queryOverride: loc });
+                }}
+                className="ml-1 px-3 py-1 rounded-full text-xs font-medium bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-400 hover:border-emerald-500/40"
+              >
+                {loc}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-500">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer font-medium text-zinc-700 dark:text-zinc-300">
+              <input
+                type="checkbox"
+                checked={accessibleOnly}
+                onChange={(e) => setAccessibleOnly(e.target.checked)}
+                className="rounded text-emerald-500"
+              />
+              <Accessibility className="h-4 w-4 text-sky-500" /> Wheelchair accessible only
+            </label>
+            <button
+              type="button"
+              onClick={() => handleSelectCategory("all")}
+              className={`font-semibold ${
+                category === "all"
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+              }`}
+            >
+              Show all stop types
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -398,7 +545,7 @@ export default function AeroPitstopPanel({
         )}
       </div>
 
-      {/* Live Map Always Accessible Right Upfront */}
+      {/* Interactive Map */}
       {(viewMode === "map" || viewMode === "both") && (
         <div className="relative">
           {isSearching && (
@@ -407,39 +554,43 @@ export default function AeroPitstopPanel({
             </div>
           )}
           <PitstopLeafletMap
-            center={center || DEFAULT_MAP_CENTER}
+            center={center || DEFAULT_WORLD_VIEW}
             hasActiveLocation={Boolean(center)}
+            radiusKm={Number(radiusKm) || 5}
             facilities={facilities}
           />
         </div>
       )}
 
-      {/* Empty Search Fallback Helper */}
+      {/* Helpful empty helper if selected radius returned 0 */}
       {hasSearchedOnce && !isSearching && facilities.length === 0 && center && (
         <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.03] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
           <div>
             <p className="font-bold text-zinc-900 dark:text-white">
-              No {activeCategoryLabel.toLowerCase()} mapped on OpenStreetMap within {radiusKm} km.
+              No {activeCategoryLabel.toLowerCase()} mapped within {radiusKm} km of {centerLabel}.
             </p>
             <p className="text-xs text-zinc-500">
-              Try expanding your search radius or checking another nearby landmark.
+              Try expanding radius to 10 km or add a community stop so other travelers can see it.
             </p>
           </div>
-          {Number(radiusKm) < 15 && (
+          <div className="flex gap-2 shrink-0 self-start sm:self-auto">
+            {Number(radiusKm) < 10 && (
+              <button
+                type="button"
+                onClick={() => handleSelectRadius("10")}
+                className="px-4 py-2 rounded-full bg-emerald-500 text-zinc-950 text-xs font-bold"
+              >
+                Search 10 km
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                setRadiusKm("15");
-                void executeSearch({
-                  coords: { lat: center[0], lng: center[1] },
-                  overrideRadiusKm: "15",
-                });
-              }}
-              className="px-4 py-2 rounded-full bg-emerald-500 text-zinc-950 text-xs font-bold shrink-0 self-start sm:self-auto"
+              onClick={() => setShowAddCommunity(true)}
+              className="px-4 py-2 rounded-full border border-zinc-300 dark:border-white/15 text-xs font-bold"
             >
-              Expand to 15 km
+              + Add Missing Stop
             </button>
-          )}
+          </div>
         </div>
       )}
 
@@ -448,14 +599,14 @@ export default function AeroPitstopPanel({
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <h3 className="text-sm font-bold text-zinc-500">
-              {facilities.length} {activeCategoryLabel} Found
+              {facilities.length} {activeCategoryLabel} within {radiusKm} km
             </h3>
             <button
               type="button"
               onClick={() => setShowAddCommunity((v) => !v)}
               className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
             >
-              {showAddCommunity ? "Cancel" : "+ Add unlisted stop here"}
+              {showAddCommunity ? "Cancel" : "+ Report a missing stop here"}
             </button>
           </div>
 
@@ -484,7 +635,7 @@ export default function AeroPitstopPanel({
                     </p>
                     <p className="text-xs text-zinc-500">
                       {meta.label} • {(fac.distanceMeters / 1000).toFixed(2)} km (~
-                      {fac.estimatedDetourMinutes}m detour) • {fac.sourceAttribution}
+                      {fac.estimatedDetourMinutes}m) • {fac.sourceAttribution}
                     </p>
                     {fac.staleWarning && (
                       <p className="text-[11px] text-amber-500 font-medium">
