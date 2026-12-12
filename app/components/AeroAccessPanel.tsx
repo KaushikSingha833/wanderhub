@@ -138,16 +138,18 @@ export default function AeroAccessPanel({
       );
 
       // Consent-based shared comfort summary only (never shares raw health/allergy fields unless explicitly allowed)
-      const sharedRef = doc(db, "trips", tripId, "shared_access", user.uid);
-      if (updated.shareWithGroupConsent) {
-        await setDoc(sharedRef, {
-          uid: user.uid,
-          firstName: user.displayName?.split(" ")[0] || "Traveler",
-          comfortNotes: sharedSummary,
-          updatedAt: updated.updatedAt,
-        });
-      } else {
-        await deleteDoc(sharedRef).catch(() => {});
+      if (tripId && tripId !== "global") {
+        const sharedRef = doc(db, "trips", tripId, "shared_access", user.uid);
+        if (updated.shareWithGroupConsent) {
+          await setDoc(sharedRef, {
+            uid: user.uid,
+            firstName: user.displayName?.split(" ")[0] || "Traveler",
+            comfortNotes: sharedSummary,
+            updatedAt: updated.updatedAt,
+          });
+        } else {
+          await deleteDoc(sharedRef).catch(() => {});
+        }
       }
 
       setProfile(updated);
@@ -165,9 +167,11 @@ export default function AeroAccessPanel({
       await deleteDoc(
         doc(db, "users", user.uid, "private_accessibility", tripId)
       );
-      await deleteDoc(doc(db, "trips", tripId, "shared_access", user.uid)).catch(
-        () => {}
-      );
+      if (tripId && tripId !== "global") {
+        await deleteDoc(doc(db, "trips", tripId, "shared_access", user.uid)).catch(
+          () => {}
+        );
+      }
       const reset = DEFAULT_PROFILE(user.uid, tripId);
       setProfile(reset);
       setDietaryDraft("");
@@ -334,6 +338,7 @@ export default function AeroAccessPanel({
       </div>
 
       {/* Accessibility Itinerary Evaluation & Unknown Info Disclosure */}
+      {activities.length > 0 && (
       <div className="rounded-[2rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-6 shadow-xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-base font-black text-zinc-900 dark:text-white">
@@ -404,6 +409,7 @@ export default function AeroAccessPanel({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

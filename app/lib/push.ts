@@ -20,7 +20,7 @@ export const requestPushPermission = async (userId: string) => {
       console.log("🔥 Push Token Generated:", token);
 
       // 3. Save this token to the user's Firestore profile so we know where to send alerts
-      await setDoc(doc(db, "users", userId, "pushTokens"), {
+      await setDoc(doc(db, "users", userId, "pushTokens", "web"), {
         [token]: true 
       }, { merge: true });
 

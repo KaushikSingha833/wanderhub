@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AeroBrandWordmark from "./AeroBrandWordmark";
+import MobileBottomNav from "./MobileBottomNav";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BedDouble,
@@ -11,6 +12,7 @@ import {
   ChevronRight,
   Compass,
   CreditCard,
+  FolderLock,
   History,
   Info,
   Map,
@@ -28,6 +30,7 @@ const PRIMARY_NAV = [
   { href: "/guardian", label: "Guardian Safety", icon: ShieldCheck },
   { href: "/itineraries", label: "Itineraries", icon: Calendar },
   { href: "/chat", label: "Group Chat", icon: MessageSquare },
+  { href: "/vault", label: "Travel Vault", icon: FolderLock },
   { href: "/expenses", label: "Expenses", icon: CreditCard },
   { href: "/flights", label: "Book Flights", icon: Plane },
   { href: "/hotels", label: "Book Hotels", icon: BedDouble },
@@ -176,6 +179,8 @@ export default function Sidebar({
           </div>
         )}
       </AnimatePresence>
+
+      <MobileBottomNav />
     </>
   );
 }

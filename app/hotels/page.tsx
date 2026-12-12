@@ -491,7 +491,7 @@ export default function HotelsPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6 md:p-12 custom-scrollbar relative z-10">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 pb-28 sm:p-6 sm:pb-28 md:p-12 custom-scrollbar relative z-10">
           <div className="max-w-6xl mx-auto pb-24">
             
             <div className="relative rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 md:p-14 mb-8 sm:mb-14 shadow-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950">

@@ -220,7 +220,7 @@ export default function MyBookingsPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-12 custom-scrollbar relative z-10">
+        <main className="flex-1 overflow-y-auto p-4 pb-28 md:p-12 custom-scrollbar relative z-10">
           <div className="max-w-5xl mx-auto pb-24">
             
             {bookings.length === 0 ? (

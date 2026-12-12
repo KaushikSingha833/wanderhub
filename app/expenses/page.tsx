@@ -294,7 +294,7 @@ export default function ExpensesPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6 md:p-12 custom-scrollbar relative z-10">
+        <main className="flex-1 overflow-y-auto p-6 pb-28 md:p-12 custom-scrollbar relative z-10">
           <div className="max-w-[1200px] mx-auto space-y-8 md:space-y-12 pb-24">
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">

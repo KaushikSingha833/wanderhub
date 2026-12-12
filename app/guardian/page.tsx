@@ -5,6 +5,7 @@ import Link from "next/link";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
+import { isTripExpired } from "../lib/tripCleanup";
 import Sidebar from "../components/Sidebar";
 import AeroGuardianPanel from "../components/AeroGuardianPanel";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
@@ -26,21 +27,22 @@ export default function GuardianStandalonePage() {
     if (!user) return;
     const q = query(
       collection(db, "trips"),
-      where("members", "array-contains", user.uid),
-      where("status", "==", "active")
+      where("members", "array-contains", user.uid)
     );
     const unsub = onSnapshot(q, (snap) => {
-      const list = snap.docs.map((d) => ({
-        id: d.id,
-        title: String(d.data().title || "Trip"),
-      }));
+      const list = snap.docs
+        .filter((d) => !isTripExpired(d.data().endDate ? String(d.data().endDate) : undefined))
+        .map((d) => ({
+          id: d.id,
+          title: String(d.data().title || "Trip"),
+        }));
       setTrips(list);
-      if (list.length > 0 && !selectedTripId) {
-        setSelectedTripId(list[0].id);
-      }
+      setSelectedTripId((prev) =>
+        prev && list.some((t) => t.id === prev) ? prev : list[0]?.id || ""
+      );
     });
     return () => unsub();
-  }, [user, selectedTripId]);
+  }, [user]);
 
   if (isAuthLoading || !user) {
     return <LoadingWidget fullScreen />;
@@ -73,28 +75,28 @@ export default function GuardianStandalonePage() {
           </button>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 sm:p-8 lg:p-12">
+        <main className="flex-1 overflow-y-auto p-4 pb-28 sm:p-8 sm:pb-28 lg:p-12">
           <div className="max-w-5xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-3xl font-black tracking-tight flex items-center gap-2">
-                  <ShieldCheck className="h-7 w-7 text-emerald-500" /> AERO Guardian
+                <h1 className="text-3xl font-black tracking-tight flex items-center gap-2.5">
+                  <ShieldCheck className="h-7 w-7 text-emerald-500" /> Guardian Safety
                 </h1>
-                <p className="text-xs sm:text-sm text-zinc-500 mt-1">
-                  Trusted safety check-ins, temporary share links, and emergency contacts.
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                  Quick safety check-ins, live temporary links, and trusted contacts.
                 </p>
               </div>
 
               {trips.length > 0 && (
                 <select
-                  aria-label="Select active trip for Guardian session"
+                  aria-label="Select trip for Guardian session"
                   value={activeTrip?.id || ""}
                   onChange={(e) => setSelectedTripId(e.target.value)}
-                  className="rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-4 py-2 text-xs font-bold"
+                  className="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-4 py-2.5 text-xs font-bold shadow-sm focus:outline-none focus:border-emerald-500"
                 >
                   {trips.map((t) => (
                     <option key={t.id} value={t.id}>
-                      Trip: {t.title}
+                      {t.title}
                     </option>
                   ))}
                 </select>
@@ -111,7 +113,7 @@ export default function GuardianStandalonePage() {
               <div className="rounded-[2rem] border border-dashed border-zinc-300 dark:border-white/10 p-10 text-center space-y-3">
                 <ShieldCheck className="h-10 w-10 text-emerald-500 mx-auto" />
                 <p className="text-sm font-bold">
-                  Create or join an active trip on the Dashboard to start a live Guardian safety check-in session.
+                  Create or join a trip on the Dashboard to start a Guardian safety session.
                 </p>
                 <Link
                   href="/"

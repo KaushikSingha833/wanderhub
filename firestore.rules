@@ -15,7 +15,8 @@ service cloud.firestore {
 
     function isTripMember(tripId) {
       return isAuthenticated() && (
-        request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.members ||
+        (exists(/databases/$(database)/documents/trips/$(tripId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.get('members', [])) ||
         isAdmin()
       );
     }
@@ -55,7 +56,15 @@ service cloud.firestore {
         allow read, write: if isAuthenticated() && request.auth.uid == userId;
       }
 
+      match /personal_vault/{docId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+
       match /trusted_contacts/{contactId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+
+      match /pushTokens/{tokenId} {
         allow read, write: if isAuthenticated() && request.auth.uid == userId;
       }
 
@@ -69,7 +78,7 @@ service cloud.firestore {
     match /rooms/{roomId} {
       allow read: if true;
       allow create: if isAuthenticated();
-      allow update, delete: if isAuthenticated() && (resource.data.hotelOwnerId == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (resource.data.get('hotelOwnerId', '') == request.auth.uid || isAdmin());
     }
 
     match /hotelReviews/{reviewId} {
@@ -82,8 +91,8 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated();
       allow update, delete: if isAuthenticated() && (
-        resource.data.customerId == request.auth.uid ||
-        resource.data.partnerId == request.auth.uid ||
+        resource.data.get('customerId', '') == request.auth.uid ||
+        resource.data.get('partnerId', '') == request.auth.uid ||
         isAdmin()
       );
     }
@@ -110,14 +119,14 @@ service cloud.firestore {
     match /pitstop_reports/{reportId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.resource.data.reporterUid == request.auth.uid;
-      allow update, delete: if isAuthenticated() && (resource.data.reporterUid == request.auth.uid || isAdmin());
+      allow update, delete: if isAuthenticated() && (resource.data.get('reporterUid', '') == request.auth.uid || isAdmin());
     }
 
-    // Trips & Trip-Scoped Subcollections (Chats, Vault, Polls, Readiness, Commitments, Branches, RefundGuard, Versions, Rescue)
+    // Trips & Trip-Scoped Subcollections (Chats, Vault, Polls, Readiness, RefundGuard, etc.)
     match /trips/{tripId} {
       allow create: if isAuthenticated();
       allow read, update: if isAuthenticated();
-      allow delete: if isAuthenticated() && (request.auth.uid in resource.data.members || isAdmin());
+      allow delete: if isAuthenticated() && (request.auth.uid in resource.data.get('members', []) || isAdmin());
 
       match /{document=**} {
         allow read, write: if isTripMember(tripId);

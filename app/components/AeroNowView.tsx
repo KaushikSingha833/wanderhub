@@ -75,11 +75,11 @@ export default function AeroNowView({
   activities: NowActivity[];
   vaultDocCount: number;
   uncheckedPackingCount: number;
-  realityReport: FeasibilityReport;
+  realityReport?: FeasibilityReport;
   lowPowerMode: boolean;
   onToggleLowPower: () => void;
   onOpenVault: () => void;
-  onOpenRealityCheck: () => void;
+  onOpenRealityCheck?: () => void;
   onOpenAddActivity: () => void;
   onOpenRescue?: () => void;
   onOpenOfflineCapsule?: () => void;
@@ -269,9 +269,9 @@ export default function AeroNowView({
     );
   };
 
-  const criticalCount = realityReport.issues.filter(
-    (i) => i.severity === "critical"
-  ).length;
+  const criticalCount = realityReport
+    ? realityReport.issues.filter((i) => i.severity === "critical").length
+    : 0;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -450,6 +450,7 @@ export default function AeroNowView({
           </p>
         </div>
 
+        {realityReport && onOpenRealityCheck && (
         <button
           type="button"
           onClick={onOpenRealityCheck}
@@ -465,6 +466,7 @@ export default function AeroNowView({
             )}
           </p>
         </button>
+        )}
 
         <button
           type="button"

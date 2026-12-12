@@ -20,12 +20,21 @@ import {
 } from "firebase/auth";
 import { auth, db } from "../lib/firebase";
 import { uploadFileToCloudinary } from "../lib/cloudinaryClient";
-import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, User, Globe, Bell, Shield, LogOut, Save, CheckCircle2, BedDouble, Menu, X, Smartphone, Moon, Languages, Clock, Lock, Loader2, Camera, Plane, AlertTriangle, Info, KeyRound, MessageSquare, History, Trash2, UploadCloud } from "lucide-react";
+import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, User, Globe, Bell, Shield, LogOut, Save, CheckCircle2, BedDouble, Menu, X, Smartphone, Moon, Languages, Clock, Lock, Loader2, Camera, Plane, AlertTriangle, Info, KeyRound, MessageSquare, History, Trash2, UploadCloud, Accessibility } from "lucide-react";
+import AeroAccessPanel from "../components/AeroAccessPanel";
 
 export default function SettingsPage() {
   const router = useRouter();
   const { user, isAuthLoading } = useTravelerAuth({ redirectIfPartner: false });
   const [activeTab, setActiveTab] = useState("profile");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "profile" || tab === "preferences" || tab === "accessibility" || tab === "notifications" || tab === "security") {
+      setActiveTab(tab);
+    }
+  }, []);
   
   // Mobile Menu State
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -454,7 +463,7 @@ export default function SettingsPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-6 md:p-12 custom-scrollbar">
+        <main className="flex-1 overflow-y-auto p-6 pb-28 md:p-12 custom-scrollbar">
           <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-10 lg:gap-14 pb-24 relative z-10">
             
             {/* SETTINGS NAVIGATION TABS */}
@@ -464,6 +473,9 @@ export default function SettingsPage() {
               </button>
               <button onClick={() => setActiveTab("preferences")} className={`w-full flex items-center px-6 py-4 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${activeTab === "preferences" ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}>
                 <Globe className="h-4 w-4 mr-3" /> Preferences
+              </button>
+              <button onClick={() => setActiveTab("accessibility")} className={`w-full flex items-center px-6 py-4 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${activeTab === "accessibility" ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}>
+                <Accessibility className="h-4 w-4 mr-3" /> Accessibility
               </button>
               <button onClick={() => setActiveTab("notifications")} className={`w-full flex items-center px-6 py-4 rounded-full text-xs font-bold uppercase tracking-widest transition-all ${activeTab === "notifications" ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"}`}>
                 <Bell className="h-4 w-4 mr-3" /> Notifications
@@ -724,6 +736,17 @@ export default function SettingsPage() {
                         </label>
                       </div>
                     </div>
+                  </div>
+                )}
+
+                {/* ACCESSIBILITY TAB */}
+                {activeTab === "accessibility" && user && (
+                  <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="border-b border-zinc-100 dark:border-zinc-800 pb-6">
+                      <h3 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tighter">Accessibility &amp; Comfort</h3>
+                      <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 mt-1">Set your mobility, walking pace, and dietary preferences once. Trips will automatically flag conflicts on your itinerary.</p>
+                    </div>
+                    <AeroAccessPanel tripId="global" user={user} activities={[]} />
                   </div>
                 )}
 

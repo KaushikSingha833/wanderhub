@@ -52,7 +52,8 @@ async function collectTripCloudinaryAssets(tripId: string) {
 
   vaultSnap.docs.forEach((d) => {
     const data = d.data();
-    if (data?.publicId) {
+    // Preserve assets shared from a user's permanent Personal Vault when trips expire or get deleted.
+    if (data?.publicId && data?.fromPersonalVault !== true) {
       assetsMap.set(data.publicId, {
         publicId: data.publicId,
         resourceType: data.resourceType || "image",
@@ -93,6 +94,16 @@ export async function deleteCloudinaryAssetIfUnused(
     getDocs(collection(db, "trips", tripId, "vault")),
     getDocs(collection(db, "trips", tripId, "messages")),
   ]);
+
+  const isFromPersonalVault =
+    excluding.collection === "vault" &&
+    vaultSnap.docs.some(
+      (d) => d.id === excluding.docId && d.data()?.fromPersonalVault === true
+    );
+
+  if (isFromPersonalVault) {
+    return;
+  }
 
   const referencedInVault = vaultSnap.docs.some(
     (d) =>

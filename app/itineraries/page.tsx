@@ -490,7 +490,7 @@ export default function ItinerariesPage() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-12 print:p-0 print:bg-white bg-transparent custom-scrollbar relative z-10">
+        <main className="flex-1 overflow-y-auto p-4 pb-28 md:p-12 print:p-0 print:bg-white bg-transparent custom-scrollbar relative z-10">
           <div className="max-w-[1000px] mx-auto pb-24">
             
             {selectedTripId && (

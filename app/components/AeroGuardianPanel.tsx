@@ -18,18 +18,23 @@ import {
 import { evaluateCheckinGraceState } from "../lib/guardianCrypto";
 import { emitAeroEvent } from "../lib/events";
 import {
-  AlertTriangle,
+  Check,
   CheckCircle2,
   Clock,
   Copy,
+  ExternalLink,
+  Link2,
   Loader2,
+  Mail,
   MapPin,
+  MessageCircle,
   Phone,
   Plus,
   ShieldCheck,
   ShieldOff,
   Trash2,
   UserPlus,
+  X,
 } from "lucide-react";
 
 export default function AeroGuardianPanel({
@@ -67,15 +72,18 @@ export default function AeroGuardianPanel({
     updatedAt: new Date().toISOString(),
   });
 
+  const [showAddContact, setShowAddContact] = useState(false);
   const [contactName, setContactName] = useState("");
   const [contactMethod, setContactMethod] = useState<"phone" | "email" | "whatsapp">("phone");
   const [contactValue, setContactValue] = useState("");
 
   const [ttlHours, setTtlHours] = useState("24");
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isRevoking, setIsRevoking] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
 
   useEffect(() => {
     const unsubContacts = onSnapshot(
@@ -151,9 +159,11 @@ export default function AeroGuardianPanel({
     });
     setContactName("");
     setContactValue("");
+    setShowAddContact(false);
+    setStatusMsg({ text: "Trusted contact saved.", tone: "ok" });
   };
 
-  const handleCheckInNow = async (status: "safe" | "delayed" | "help_requested") => {
+  const handleCheckInNow = async (status: "safe" | "delayed") => {
     const nextDue = new Date(
       Date.now() + (session.checkinIntervalHours || 6) * 3600_000
     ).toISOString();
@@ -165,35 +175,40 @@ export default function AeroGuardianPanel({
       lastCheckinStatus: status,
       updatedAt: new Date().toISOString(),
     });
-    setStatusMsg(
-      status === "safe"
-        ? "Safety check-in recorded."
-        : status === "delayed"
-        ? "Check-in extended cleanly."
-        : "Help status noted for your active share link."
-    );
+    setStatusMsg({
+      text: status === "safe" ? "Marked safe — next check-in scheduled." : "Check-in extended.",
+      tone: "ok",
+    });
   };
 
-  const handleShareVoluntaryLocation = () => {
+  const handleShareLocation = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setStatusMsg("Browser geolocation unavailable.");
+      setStatusMsg({ text: "Location isn't supported in this browser.", tone: "warn" });
       return;
     }
+    setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        await persistSession({
-          ...session,
-          lastKnownLocation: {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude,
-            label: "Voluntary GPS Check-in",
+        try {
+          await persistSession({
+            ...session,
+            lastKnownLocation: {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              label: "Live Check-in Pin",
+              updatedAt: new Date().toISOString(),
+            },
             updatedAt: new Date().toISOString(),
-          },
-          updatedAt: new Date().toISOString(),
-        });
-        setStatusMsg("Location snapshot updated cleanly.");
+          });
+          setStatusMsg({ text: "Location pin updated.", tone: "ok" });
+        } finally {
+          setIsLocating(false);
+        }
       },
-      () => setStatusMsg("Location permission not granted.")
+      () => {
+        setIsLocating(false);
+        setStatusMsg({ text: "Location permission was denied.", tone: "warn" });
+      }
     );
   };
 
@@ -201,6 +216,7 @@ export default function AeroGuardianPanel({
     if (isGenerating) return;
     setIsGenerating(true);
     setStatusMsg(null);
+    setCopiedLink(false);
     try {
       const token = await user.getIdToken();
       const res = await fetch("/api/guardian/share", {
@@ -222,12 +238,12 @@ export default function AeroGuardianPanel({
             ? `${window.location.origin}${data.sharePath}`
             : data.sharePath;
         setShareUrl(fullUrl);
-        setStatusMsg("Temporary cryptographic Guardian link generated.");
+        setStatusMsg({ text: "Share link ready — valid for the selected duration.", tone: "ok" });
       } else {
-        setStatusMsg(data.error || "Unable to create share link.");
+        setStatusMsg({ text: data.error || "Unable to create share link.", tone: "warn" });
       }
     } catch {
-      setStatusMsg("Network error creating Guardian link.");
+      setStatusMsg({ text: "Network error while creating share link.", tone: "warn" });
     } finally {
       setIsGenerating(false);
     }
@@ -248,260 +264,411 @@ export default function AeroGuardianPanel({
         }
       );
       setShareUrl(null);
-      setStatusMsg("Safety sharing access revoked immediately.");
+      setStatusMsg({ text: "Sharing link revoked.", tone: "ok" });
     } catch {
-      setStatusMsg("Failed revoking link.");
+      setStatusMsg({ text: "Could not revoke link.", tone: "warn" });
     } finally {
       setIsRevoking(false);
     }
   };
 
+  const handleCopyUrl = () => {
+    if (!shareUrl) return;
+    navigator.clipboard.writeText(shareUrl);
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
+  };
+
+  const isGraceElapsed = graceState.stage === "grace_elapsed_notify_authorized_contact";
+  const isSafe = session.sharingActive && session.lastCheckinStatus === "safe";
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Header + Check-In Controls */}
-      <div className="rounded-[2rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-6 sm:p-8 shadow-xl space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full mb-2">
-              <ShieldCheck className="h-3.5 w-3.5" /> Consent-First Safety Coordinator
-            </div>
-            <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">
-              AERO Guardian
-            </h3>
-            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-              Share temporary safety check-ins with trusted contacts without creating accounts or exposing private group chats, docs, or budgets.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => handleCheckInNow("safe")}
-              className="px-4 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black uppercase tracking-widest flex items-center gap-1.5"
-            >
-              <CheckCircle2 className="h-4 w-4" /> Mark Safe
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCheckInNow("delayed")}
-              className="px-4 py-2.5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-bold"
-            >
-              Delay Check-In
-            </button>
-          </div>
-        </div>
-
-        {/* Missed Check-in & Grace Status */}
-        <div
-          className={`rounded-2xl border p-4 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-            graceState.stage === "grace_elapsed_notify_authorized_contact"
-              ? "bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-300"
-              : "bg-zinc-50 dark:bg-white/[0.03] border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300"
-          }`}
-        >
-          <span className="flex items-center gap-2 font-semibold">
-            <Clock className="h-4 w-4 text-emerald-500 shrink-0" />
-            {graceState.message}
-          </span>
-          <button
-            type="button"
-            onClick={handleShareVoluntaryLocation}
-            className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline flex items-center gap-1 self-start sm:self-auto"
-          >
-            <MapPin className="h-3.5 w-3.5" /> Update Voluntary Location Pin
-          </button>
-        </div>
-
-        {statusMsg && (
-          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-            {statusMsg}
-          </p>
-        )}
-      </div>
-
-      {/* Permissions + Share Link Generator */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="rounded-[2rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-6 shadow-xl space-y-4">
-          <h4 className="text-sm font-black uppercase tracking-widest text-zinc-500">
-            Temporary Sharing Link &amp; Data Controls
-          </h4>
-
-          <div className="space-y-2 text-xs">
-            {[
-              { key: "shareLocation", label: "Share last voluntarily updated GPS pin" },
-              { key: "shareDestination", label: "Share next planned destination & ETA" },
-              { key: "shareCheckinStatus", label: "Share current safe / check-in state" },
-              { key: "shareStayContact", label: "Share stay / group organizer phone" },
-              { key: "shareMedicalNote", label: "Include optional emergency medical note" },
-            ].map((item) => {
-              const k = item.key as keyof GuardianSession["sharePermissions"];
-              return (
-                <label key={item.key} className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={session.sharePermissions[k]}
-                    onChange={(e) =>
-                      void persistSession({
-                        ...session,
-                        sharePermissions: {
-                          ...session.sharePermissions,
-                          [k]: e.target.checked,
-                        },
-                      })
-                    }
-                    className="rounded text-emerald-500"
-                  />
-                  <span>{item.label}</span>
-                </label>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-            <input
-              type="text"
-              placeholder="Next destination"
-              value={session.nextDestination || ""}
-              onChange={(e) =>
-                setSession((s) => ({ ...s, nextDestination: e.target.value }))
-              }
-              className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              placeholder="Stay / Organizer contact"
-              value={session.accommodationContact || ""}
-              onChange={(e) =>
-                setSession((s) => ({ ...s, accommodationContact: e.target.value }))
-              }
-              className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            <select
-              value={ttlHours}
-              onChange={(e) => setTtlHours(e.target.value)}
-              className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs font-bold"
-            >
-              <option value="6">Expires in 6h</option>
-              <option value="12">Expires in 12h</option>
-              <option value="24">Expires in 24h</option>
-              <option value="48">Expires in 48h</option>
-            </select>
-            <button
-              type="button"
-              onClick={handleCreateShareLink}
-              disabled={isGenerating}
-              className="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
-            >
-              {isGenerating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Create Share Link
-            </button>
-            {session.activeShareId && (
-              <button
-                type="button"
-                disabled={isRevoking}
-                onClick={handleRevokeShareLink}
-                className="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 text-xs font-black uppercase flex items-center gap-1"
+      {/* Status & Quick Check-In Card */}
+      <div className="rounded-3xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900/60 p-6 sm:p-8 shadow-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide ${
+                  isGraceElapsed
+                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    : isSafe
+                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                    : "bg-zinc-100 dark:bg-white/10 text-zinc-600 dark:text-zinc-300"
+                }`}
               >
-                <ShieldOff className="h-3.5 w-3.5" /> Revoke Link
-              </button>
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isGraceElapsed
+                      ? "bg-amber-500 animate-pulse"
+                      : isSafe
+                      ? "bg-emerald-500"
+                      : "bg-zinc-400"
+                  }`}
+                />
+                {isGraceElapsed ? "Check-in Overdue" : isSafe ? "Safe & Active" : "Ready"}
+              </span>
+              {session.activeShareId && (
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  Link Active
+                </span>
+              )}
+            </div>
+
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-zinc-900 dark:text-white">
+              Safety Check-In
+            </h2>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-emerald-500 shrink-0" />
+              <span>{graceState.message}</span>
+            </p>
+            {session.lastKnownLocation?.updatedAt && (
+              <p className="text-xs text-zinc-400 dark:text-zinc-500 flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                Last location pin saved at{" "}
+                {new Date(session.lastKnownLocation.updatedAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </p>
             )}
           </div>
 
-          {shareUrl && (
-            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-mono">{shareUrl}</span>
-              <button
-                type="button"
-                onClick={() => navigator.clipboard.writeText(shareUrl)}
-                className="px-2.5 py-1 rounded-lg bg-emerald-500 text-zinc-950 font-black flex items-center gap-1 shrink-0"
-              >
-                <Copy className="h-3 w-3" /> Copy
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleCheckInNow("safe")}
+              className="px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black uppercase tracking-wider flex items-center gap-2 transition-colors shadow-sm"
+            >
+              <CheckCircle2 className="h-4 w-4" /> I&apos;m Safe
+            </button>
 
-          <p className="text-[10px] text-zinc-400 flex items-start gap-1.5 pt-1">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-            Web limitation notice: browser apps only update coordinates when open with network access, never silently in closed OS backgrounds.
-          </p>
+            <button
+              type="button"
+              onClick={handleShareLocation}
+              disabled={isLocating}
+              className="px-4 py-3 rounded-2xl bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 text-zinc-900 dark:text-white text-xs font-bold flex items-center gap-2 transition-colors"
+            >
+              {isLocating ? (
+                <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
+              ) : (
+                <MapPin className="h-4 w-4 text-emerald-500" />
+              )}
+              Update Location
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleCheckInNow("delayed")}
+              className="px-4 py-3 rounded-2xl bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 text-xs font-bold flex items-center gap-2 transition-colors"
+            >
+              <Clock className="h-4 w-4 text-zinc-400" /> Running Late
+            </button>
+          </div>
         </div>
 
-        {/* Trusted Contacts */}
-        <div className="rounded-[2rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/90 p-6 shadow-xl space-y-4">
-          <h4 className="text-sm font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-emerald-500" /> Trusted Contacts ({contacts.length})
-          </h4>
+        {statusMsg && (
+          <div
+            className={`mt-5 rounded-2xl px-4 py-2.5 text-xs font-semibold flex items-center justify-between ${
+              statusMsg.tone === "warn"
+                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+            }`}
+          >
+            <span>{statusMsg.text}</span>
+            <button
+              type="button"
+              onClick={() => setStatusMsg(null)}
+              aria-label="Dismiss status message"
+              className="opacity-70 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
 
-          <form onSubmit={handleAddContact} className="space-y-2">
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="text"
-                required
-                placeholder="Contact name"
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                className="col-span-2 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
-              />
+      {/* Main 2-Column Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left: Live Share Link */}
+        <div className="rounded-3xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900/60 p-6 sm:p-7 shadow-sm flex flex-col justify-between space-y-6">
+          <div className="space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-zinc-900 dark:text-white flex items-center gap-2">
+                  <Link2 className="h-4 w-4 text-emerald-500" />
+                  Share Temporary Link
+                </h3>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                  Anyone with the link can see your check-in status — no account needed. Chats, docs, and expenses stay private.
+                </p>
+              </div>
+            </div>
+
+            {/* Destination & Contact Inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  Next Destination
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Manali Hotel"
+                  value={session.nextDestination || ""}
+                  onChange={(e) =>
+                    setSession((s) => ({ ...s, nextDestination: e.target.value }))
+                  }
+                  className="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm text-zinc-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  Hotel / Stay Phone
+                </label>
+                <input
+                  type="text"
+                  placeholder="+91 98..."
+                  value={session.accommodationContact || ""}
+                  onChange={(e) =>
+                    setSession((s) => ({ ...s, accommodationContact: e.target.value }))
+                  }
+                  className="w-full rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm text-zinc-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            {/* Clean Privacy Pill Toggles */}
+            <div>
+              <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 mb-2">
+                Include in shared link
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { key: "shareLocation", label: "Location Pin" },
+                  { key: "shareDestination", label: "Destination" },
+                  { key: "shareCheckinStatus", label: "Safe Status" },
+                  { key: "shareStayContact", label: "Stay Phone" },
+                  { key: "shareMedicalNote", label: "Medical Note" },
+                ].map((item) => {
+                  const k = item.key as keyof GuardianSession["sharePermissions"];
+                  const enabled = session.sharePermissions[k];
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() =>
+                        void persistSession({
+                          ...session,
+                          sharePermissions: {
+                            ...session.sharePermissions,
+                            [k]: !enabled,
+                          },
+                        })
+                      }
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border transition-colors ${
+                        enabled
+                          ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+                          : "bg-zinc-50 dark:bg-white/5 border-zinc-200 dark:border-white/10 text-zinc-500"
+                      }`}
+                    >
+                      {enabled && <Check className="h-3 w-3" />}
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Link Actions */}
+          <div className="space-y-3 pt-2 border-t border-zinc-100 dark:border-white/5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <select
-                value={contactMethod}
-                onChange={(e) =>
-                  setContactMethod(e.target.value as "phone" | "email" | "whatsapp")
-                }
-                className="rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-2.5 py-2 text-xs"
+                aria-label="Share link expiry"
+                value={ttlHours}
+                onChange={(e) => setTtlHours(e.target.value)}
+                className="rounded-xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:border-emerald-500"
               >
-                <option value="phone">Phone</option>
-                <option value="whatsapp">WhatsApp</option>
-                <option value="email">Email</option>
+                <option value="6">Valid 6 hours</option>
+                <option value="12">Valid 12 hours</option>
+                <option value="24">Valid 24 hours</option>
+                <option value="48">Valid 48 hours</option>
               </select>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                required
-                placeholder="Phone number or email"
-                value={contactValue}
-                onChange={(e) => setContactValue(e.target.value)}
-                className="flex-1 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2 text-xs"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-black uppercase flex items-center gap-1"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add
-              </button>
-            </div>
-          </form>
 
-          <div className="space-y-2 max-h-52 overflow-y-auto">
-            {contacts.map((c) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.03] px-3.5 py-2.5 text-xs"
+              <button
+                type="button"
+                onClick={handleCreateShareLink}
+                disabled={isGenerating}
+                className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-zinc-900 dark:bg-white hover:opacity-90 text-white dark:text-zinc-950 text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-opacity"
               >
-                <div>
-                  <p className="font-bold text-zinc-900 dark:text-white">{c.name}</p>
-                  <p className="text-[11px] text-zinc-500 flex items-center gap-1">
-                    <Phone className="h-3 w-3" /> {c.method.toUpperCase()}: {c.value}
-                  </p>
-                </div>
+                {isGenerating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {shareUrl ? "Regenerate Link" : "Create Share Link"}
+              </button>
+
+              {session.activeShareId && (
                 <button
                   type="button"
-                  onClick={() =>
-                    deleteDoc(doc(db, "users", user.uid, "trusted_contacts", c.id))
-                  }
-                  className="p-1.5 text-zinc-400 hover:text-rose-500"
+                  disabled={isRevoking}
+                  onClick={handleRevokeShareLink}
+                  className="px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold flex items-center gap-1.5 transition-colors"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <ShieldOff className="h-3.5 w-3.5" /> Stop Sharing
+                </button>
+              )}
+            </div>
+
+            {shareUrl && (
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3 flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-xs text-emerald-800 dark:text-emerald-200">
+                  {shareUrl}
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCopyUrl}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-black flex items-center gap-1"
+                  >
+                    {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedLink ? "Copied" : "Copy"}
+                  </button>
+                  <a
+                    href={shareUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Open share preview"
+                    className="p-1.5 rounded-lg bg-white/80 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300 hover:text-emerald-500"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Trusted Contacts */}
+        <div className="rounded-3xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900/60 p-6 sm:p-7 shadow-sm flex flex-col space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-base font-black text-zinc-900 dark:text-white flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                Trusted Contacts ({contacts.length})
+              </h3>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                Emergency family or friends saved to your account.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddContact((v) => !v)}
+              className="px-3.5 py-2 rounded-xl bg-zinc-100 dark:bg-white/5 hover:bg-zinc-200 dark:hover:bg-white/10 border border-zinc-200 dark:border-white/10 text-xs font-bold flex items-center gap-1.5 transition-colors"
+            >
+              {showAddContact ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5 text-emerald-500" />}
+              {showAddContact ? "Cancel" : "Add Contact"}
+            </button>
+          </div>
+
+          {showAddContact && (
+            <form
+              onSubmit={handleAddContact}
+              className="rounded-2xl bg-zinc-50 dark:bg-zinc-950/70 border border-zinc-200 dark:border-white/10 p-4 space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  required
+                  placeholder="Full name (e.g. Mom)"
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  className="sm:col-span-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                />
+                <select
+                  value={contactMethod}
+                  onChange={(e) =>
+                    setContactMethod(e.target.value as "phone" | "email" | "whatsapp")
+                  }
+                  className="rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3 py-2.5 text-sm font-medium focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="phone">Phone</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="email">Email</option>
+                </select>
+              </div>
+              <div className="flex gap-2.5">
+                <input
+                  type="text"
+                  required
+                  placeholder={contactMethod === "email" ? "email@example.com" : "+91 98765 43210"}
+                  value={contactValue}
+                  onChange={(e) => setContactValue(e.target.value)}
+                  className="flex-1 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black uppercase tracking-wider shrink-0"
+                >
+                  Save
                 </button>
               </div>
-            ))}
-          </div>
+            </form>
+          )}
+
+          {contacts.length === 0 ? (
+            <div className="flex-1 rounded-2xl border border-dashed border-zinc-200 dark:border-white/10 p-8 text-center flex flex-col items-center justify-center gap-2">
+              <UserPlus className="h-7 w-7 text-zinc-400" />
+              <p className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
+                No trusted contacts yet
+              </p>
+              <p className="text-xs text-zinc-500 max-w-xs">
+                Add a parent, partner, or close friend so their details stay handy during your trip.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1 custom-scrollbar">
+              {contacts.map((c) => {
+                const MethodIcon =
+                  c.method === "email"
+                    ? Mail
+                    : c.method === "whatsapp"
+                    ? MessageCircle
+                    : Phone;
+                return (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.03] px-4 py-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-9 w-9 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black text-xs flex items-center justify-center shrink-0">
+                        {c.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm text-zinc-900 dark:text-white truncate">
+                          {c.name}
+                        </p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 truncate">
+                          <MethodIcon className="h-3 w-3 text-emerald-500 shrink-0" />
+                          <span className="truncate">{c.value}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${c.name}`}
+                      onClick={() =>
+                        deleteDoc(doc(db, "users", user.uid, "trusted_contacts", c.id))
+                      }
+                      className="p-2 rounded-xl text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors shrink-0"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
-

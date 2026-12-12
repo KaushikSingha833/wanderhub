@@ -8,10 +8,8 @@ import { PitstopCategory } from "../lib/adaptiveTypes";
 import { PITSTOP_CATEGORY_META } from "../lib/pitstopMeta";
 import {
   ArrowRight,
-  CloudOff,
-  GitBranch,
-  HeartPulse,
-  LifeBuoy,
+  Calendar,
+  FolderLock,
   Radio,
   ShieldCheck,
   Wallet,
@@ -62,12 +60,16 @@ export default function AeroDashboardHub({
     ? selectedTripId
     : trips[0]?.id || "";
 
-  const openTripTool = (tab: string) => {
+  const openTripTool = (tool: { tab?: string; route?: string }) => {
+    if (tool.route) {
+      router.push(tool.route);
+      return;
+    }
     if (!activeTripId) {
       onCreateTrip();
       return;
     }
-    router.push(`/trips/${activeTripId}?tab=${tab}`);
+    router.push(`/trips/${activeTripId}?tab=${tool.tab}`);
   };
 
   const SIMPLE_TRIP_TOOLS = [
@@ -79,39 +81,25 @@ export default function AeroDashboardHub({
       color: "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10",
     },
     {
-      name: "Rescue My Plan",
-      desc: "Rebalance schedules smoothly when trains or weather delay you",
-      tab: "rescue",
-      icon: LifeBuoy,
-      color: "text-rose-500 bg-rose-500/10",
-    },
-    {
-      name: "Trip Health & Comfort",
-      desc: "Check transfer buffers, venue hours, and walking comfort",
-      tab: "reality",
-      icon: HeartPulse,
+      name: "Trip Itinerary",
+      desc: "Day-by-day plans, stops, crew invites, and packing list",
+      tab: "itinerary",
+      icon: Calendar,
       color: "text-sky-500 bg-sky-500/10",
     },
     {
       name: "Budgets & Free Cancels",
-      desc: "Private spending caps, refund deadlines, and split agreements",
+      desc: "Private spending limits and hotel refund deadline alerts",
       tab: "fairtrip",
       icon: Wallet,
       color: "text-amber-500 bg-amber-500/10",
     },
     {
-      name: "Split Into Subgroups",
-      desc: "Let crew explore separate spots and reunite cleanly for dinner",
-      tab: "branches",
-      icon: GitBranch,
+      name: "Personal Vault",
+      desc: "Store IDs, PDFs & tickets permanently and share to trips",
+      route: "/vault",
+      icon: FolderLock,
       color: "text-violet-500 bg-violet-500/10",
-    },
-    {
-      name: "Offline Travel Pack",
-      desc: "Save tickets, queue offline expenses, and print emergency QR",
-      tab: "offline",
-      icon: CloudOff,
-      color: "text-teal-500 bg-teal-500/10",
     },
   ];
 
@@ -232,14 +220,14 @@ export default function AeroDashboardHub({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           {SIMPLE_TRIP_TOOLS.map((tool) => {
             const Icon = tool.icon;
             return (
               <button
                 key={tool.name}
                 type="button"
-                onClick={() => openTripTool(tool.tab)}
+                onClick={() => openTripTool(tool)}
                 className="text-left rounded-2xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-950/75 hover:border-emerald-500/40 hover:-translate-y-0.5 p-4 transition-all shadow-sm flex items-start gap-3.5 group"
               >
                 <div
