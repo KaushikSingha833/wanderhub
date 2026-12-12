@@ -5,9 +5,16 @@ import dynamic from "next/dynamic";
 import { User as FirebaseUser } from "firebase/auth";
 import { PitstopCategory, PitstopFacility } from "../lib/adaptiveTypes";
 import {
+  buildOverpassFilter,
+  mapOsmTagsToCategory,
   PITSTOP_CATEGORIES_LIST,
   PITSTOP_CATEGORY_META,
 } from "../lib/pitstopMeta";
+import {
+  estimateDetourMinutes,
+  haversineDistanceMeters,
+  rankPitstopFacilities,
+} from "../lib/pitstopMath";
 import PitstopVectorIcon from "./PitstopVectorIcon";
 import {
   Accessibility,
@@ -152,21 +159,152 @@ export default function AeroPitstopPanel({
         params.set("query", textToUse);
       }
 
-      const res = await fetch(`/api/pitstop/search?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: controller.signal,
-      });
-      const data = await res.json();
+      let resolvedCenter = coords
+        ? { lat: coords.lat, lng: coords.lng, label: options?.labelOverride || textToUse || "Live Location" }
+        : { lat: center?.[0] ?? 20.5937, lng: center?.[1] ?? 78.9629, label: centerLabel };
+      let loadedFacilities: PitstopFacility[] = [];
+      let providerOk = false;
+      let serverFailed = false;
+
+      try {
+        const res = await fetch(`/api/pitstop/search?${params.toString()}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const raw = await res.text();
+        let data: Record<string, unknown> = {};
+        try {
+          data = JSON.parse(raw);
+        } catch {
+          serverFailed = true;
+        }
+        if (!res.ok || serverFailed) {
+          serverFailed = true;
+        } else {
+          const dataCenter = data.center as { lat?: number; lng?: number; label?: string } | undefined;
+          if (typeof dataCenter?.lat === "number" && typeof dataCenter?.lng === "number") {
+            resolvedCenter = {
+              lat: dataCenter.lat,
+              lng: dataCenter.lng,
+              label: options?.labelOverride || dataCenter.label || textToUse || "Live Location",
+            };
+          }
+          loadedFacilities = Array.isArray(data.facilities)
+            ? (data.facilities as PitstopFacility[])
+            : [];
+          providerOk = Boolean(data.externalProviderAvailable);
+        }
+      } catch (fetchErr) {
+        if (fetchErr instanceof Error && fetchErr.name === "AbortError") {
+          throw fetchErr;
+        }
+        serverFailed = true;
+      }
+
+      // Direct browser fallback if Vercel's IP is throttled or hits a 504 timeout
+      if (serverFailed || (!providerOk && loadedFacilities.length === 0)) {
+        let targetLat = coords?.lat ?? resolvedCenter.lat;
+        let targetLng = coords?.lng ?? resolvedCenter.lng;
+        let targetLabel = resolvedCenter.label;
+
+        if (!coords && textToUse) {
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(
+              textToUse
+            )}`,
+            { signal: controller.signal }
+          ).catch(() => null);
+          if (geoRes && geoRes.ok) {
+            const geoList = await geoRes.json().catch(() => []);
+            if (Array.isArray(geoList) && geoList[0]) {
+              const gLat = Number(geoList[0].lat);
+              const gLng = Number(geoList[0].lon);
+              if (!Number.isNaN(gLat) && !Number.isNaN(gLng)) {
+                targetLat = gLat;
+                targetLng = gLng;
+                targetLabel = options?.labelOverride || String(geoList[0].display_name || textToUse).split(",")[0];
+              }
+            }
+          }
+        }
+
+        const radiusMeters = Math.max(1000, Math.min(25000, Number(radToUse) * 1000 || 5000));
+        const bodyFilter = buildOverpassFilter(catToUse, radiusMeters, targetLat, targetLng);
+        const overpassQuery = `[out:json][timeout:8];(${bodyFilter});out center 80;`;
+
+        const browserEndpoints = [
+          "https://overpass-api.de/api/interpreter",
+          "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+        ];
+
+        const osmJson = await Promise.any(
+          browserEndpoints.map(async (endpoint) => {
+            const osmRes = await fetch(endpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: `data=${encodeURIComponent(overpassQuery)}`,
+              signal: controller.signal,
+            });
+            if (!osmRes.ok) throw new Error(`HTTP ${osmRes.status}`);
+            const text = await osmRes.text();
+            if (text.trim().startsWith("<")) throw new Error("HTML mirror returned");
+            return JSON.parse(text);
+          })
+        ).catch(() => null);
+
+        if (osmJson && Array.isArray(osmJson.elements)) {
+          const mapped: PitstopFacility[] = [];
+          for (const el of osmJson.elements) {
+            const elLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
+            const elLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
+            if (typeof elLat !== "number" || typeof elLng !== "number") continue;
+            const tags = el.tags || {};
+            const detectedCat =
+              catToUse !== "all" ? catToUse : mapOsmTagsToCategory(tags);
+            const dist = haversineDistanceMeters(targetLat, targetLng, elLat, elLng);
+            if (dist > radiusMeters) continue;
+            const feeRaw = String(tags.fee || "").toLowerCase();
+            mapped.push({
+              id: `osm_${el.type || "node"}_${el.id}`,
+              name:
+                tags.name ||
+                tags.brand ||
+                tags.operator ||
+                detectedCat.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+              category: detectedCat,
+              lat: elLat,
+              lng: elLng,
+              distanceMeters: dist,
+              estimatedDetourMinutes: estimateDetourMinutes(dist),
+              address: tags["addr:street"] || tags["addr:full"] || "",
+              openingHours: tags.opening_hours || undefined,
+              accessible:
+                tags.wheelchair === "yes" ? true : tags.wheelchair === "no" ? false : null,
+              costType: feeRaw === "no" ? "free" : feeRaw === "yes" ? "paid" : "unknown",
+              amenities: [],
+              sourceAttribution: "OpenStreetMap Overpass",
+              verificationStatus: "osm_reported",
+            });
+          }
+          resolvedCenter = { lat: targetLat, lng: targetLng, label: targetLabel };
+          loadedFacilities = rankPitstopFacilities(mapped, {
+            categoryFilter: catToUse,
+            maxDetourMeters: radiusMeters,
+            accessibleRequired: accessibleOnly,
+          }).slice(0, 60);
+          providerOk = true;
+          serverFailed = false;
+        }
+      }
+
       setHasSearchedOnce(true);
-      if (!res.ok) {
-        setError(data.error || "Unable to search nearby facilities.");
+      if (serverFailed && loadedFacilities.length === 0) {
+        setError("Unable to reach OpenStreetMap right now. Please try again.");
       } else {
-        setCenter([data.center.lat, data.center.lng]);
-        setCenterLabel(
-          options?.labelOverride || data.center.label || textToUse || "Live Location"
-        );
-        setFacilities(data.facilities || []);
-        if (!data.externalProviderAvailable) {
+        setCenter([resolvedCenter.lat, resolvedCenter.lng]);
+        setCenterLabel(resolvedCenter.label);
+        setFacilities(loadedFacilities);
+        if (!providerOk) {
           setProviderWarning(
             "OpenStreetMap providers were slow — try again or expand radius."
           );

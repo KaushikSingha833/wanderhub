@@ -11,6 +11,8 @@ import {
   rankPitstopFacilities,
 } from "@/app/lib/pitstopMath";
 
+export const maxDuration = 30;
+
 interface CacheEntry {
   expiresAt: number;
   center: { lat: number; lng: number; label: string };
@@ -21,8 +23,9 @@ interface CacheEntry {
 const searchCache = new Map<string, CacheEntry>();
 
 const OVERPASS_ENDPOINTS = [
-  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass-api.de/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
 ];
 
 const NOMINATIM_CATEGORY_TERMS: Partial<Record<PitstopCategory, string[]>> = {
@@ -58,7 +61,7 @@ async function fetchNominatimTerm(
     )}&q=${encodeURIComponent(term)}`,
     {
       headers: { "User-Agent": "AERO-Adaptive-Travel-OS/1.0" },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(3800),
     }
   );
   if (!res.ok) return [];
@@ -158,7 +161,7 @@ async function fetchOverpassFast(
             "User-Agent": "AERO-Adaptive-Travel-OS/1.0",
           },
           body: `data=${encodeURIComponent(overpassQuery)}`,
-          signal: AbortSignal.timeout(4800),
+          signal: AbortSignal.timeout(4000),
         });
         if (!osmRes.ok) throw new Error(`HTTP ${osmRes.status}`);
         const rawText = await osmRes.text();
