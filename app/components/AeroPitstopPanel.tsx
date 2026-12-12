@@ -235,25 +235,87 @@ export default function AeroPitstopPanel({
         const browserEndpoints = [
           "https://overpass-api.de/api/interpreter",
           "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+          "https://overpass.kumi.systems/api/interpreter",
         ];
 
-        const osmJson = await Promise.any(
-          browserEndpoints.map(async (endpoint) => {
-            const osmRes = await fetch(endpoint, {
-              method: "POST",
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body: `data=${encodeURIComponent(overpassQuery)}`,
-              signal: controller.signal,
-            });
-            if (!osmRes.ok) throw new Error(`HTTP ${osmRes.status}`);
-            const text = await osmRes.text();
-            if (text.trim().startsWith("<")) throw new Error("HTML mirror returned");
-            return JSON.parse(text);
-          })
-        ).catch(() => null);
+        const nomTerms: Array<{ term: string; cat: PitstopCategory }> =
+          catToUse === "all"
+            ? [
+                { term: "hospital", cat: "hospital" },
+                { term: "fuel", cat: "fuel" },
+                { term: "atm", cat: "atm" },
+                { term: "pharmacy", cat: "pharmacy" },
+                { term: "toilets", cat: "toilet" },
+              ]
+            : [{ term: catToUse.replace(/_/g, " "), cat: catToUse }];
 
+        const degDelta = (radiusMeters / 111_000) * 1.15;
+        const viewbox = `${targetLng - degDelta},${targetLat + degDelta},${
+          targetLng + degDelta
+        },${targetLat - degDelta}`;
+
+        const [osmJson, nomBatches] = await Promise.all([
+          Promise.any(
+            browserEndpoints.map(async (endpoint) => {
+              const osmRes = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: `data=${encodeURIComponent(overpassQuery)}`,
+                signal: controller.signal,
+              });
+              if (!osmRes.ok) throw new Error(`HTTP ${osmRes.status}`);
+              const text = await osmRes.text();
+              if (text.trim().startsWith("<")) throw new Error("HTML mirror returned");
+              const parsed = JSON.parse(text);
+              if (parsed?.error || !Array.isArray(parsed?.elements)) {
+                throw new Error(parsed?.error || "Invalid Overpass payload");
+              }
+              return parsed;
+            })
+          ).catch(() => null),
+          Promise.allSettled(
+            nomTerms.map(async ({ term, cat }) => {
+              const nomRes = await fetch(
+                `https://nominatim.openstreetmap.org/search?format=json&limit=25&bounded=1&viewbox=${encodeURIComponent(
+                  viewbox
+                )}&q=${encodeURIComponent(term)}`,
+                { signal: controller.signal }
+              );
+              if (!nomRes.ok) return [] as PitstopFacility[];
+              const items = await nomRes.json().catch(() => []);
+              if (!Array.isArray(items)) return [] as PitstopFacility[];
+              const out: PitstopFacility[] = [];
+              for (const item of items) {
+                const elLat = Number(item.lat);
+                const elLng = Number(item.lon);
+                if (Number.isNaN(elLat) || Number.isNaN(elLng)) continue;
+                const dist = haversineDistanceMeters(targetLat, targetLng, elLat, elLng);
+                if (dist > radiusMeters) continue;
+                out.push({
+                  id: `nom_${item.osm_type || "poi"}_${item.osm_id || item.place_id}`,
+                  name:
+                    item.name ||
+                    String(item.display_name || "").split(",")[0] ||
+                    term.replace(/\b\w/g, (c) => c.toUpperCase()),
+                  category: cat,
+                  lat: elLat,
+                  lng: elLng,
+                  distanceMeters: dist,
+                  estimatedDetourMinutes: estimateDetourMinutes(dist),
+                  address: String(item.display_name || ""),
+                  accessible: null,
+                  costType: "unknown",
+                  sourceAttribution: "OpenStreetMap Nominatim",
+                  verificationStatus: "osm_reported",
+                });
+              }
+              return out;
+            })
+          ),
+        ]);
+
+        const mapped: PitstopFacility[] = [];
         if (osmJson && Array.isArray(osmJson.elements)) {
-          const mapped: PitstopFacility[] = [];
           for (const el of osmJson.elements) {
             const elLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
             const elLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
@@ -286,6 +348,22 @@ export default function AeroPitstopPanel({
               verificationStatus: "osm_reported",
             });
           }
+        }
+
+        let nomSucceeded = false;
+        for (const res of nomBatches) {
+          if (res.status === "fulfilled") {
+            nomSucceeded = true;
+            for (const item of res.value) {
+              const dup = mapped.some(
+                (m) => haversineDistanceMeters(m.lat, m.lng, item.lat, item.lng) < 55
+              );
+              if (!dup) mapped.push(item);
+            }
+          }
+        }
+
+        if ((osmJson && Array.isArray(osmJson.elements)) || nomSucceeded) {
           resolvedCenter = { lat: targetLat, lng: targetLng, label: targetLabel };
           loadedFacilities = rankPitstopFacilities(mapped, {
             categoryFilter: catToUse,

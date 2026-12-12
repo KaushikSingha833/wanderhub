@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminDb, verifyBearerToken } from "@/app/lib/firebaseAdmin";
+import { getAdminDb, isAdminConfigured, verifyBearerToken } from "@/app/lib/firebaseAdmin";
 import { PitstopCategory, PitstopFacility } from "@/app/lib/adaptiveTypes";
 import {
   buildOverpassFilter,
@@ -169,7 +169,10 @@ async function fetchOverpassFast(
           throw new Error("HTML mirror page returned");
         }
         const osmJson = JSON.parse(rawText);
-        const elements = Array.isArray(osmJson?.elements) ? osmJson.elements : [];
+        if (osmJson?.error || !Array.isArray(osmJson?.elements)) {
+          throw new Error(osmJson?.error || "Invalid Overpass response");
+        }
+        const elements = osmJson.elements;
 
         return elements
           .map(
@@ -235,9 +238,11 @@ async function fetchOverpassFast(
 
 export async function GET(req: Request) {
   try {
-    const authUser = await verifyBearerToken(req);
-    if (!authUser) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (isAdminConfigured() && req.headers.get("authorization")) {
+      const authUser = await verifyBearerToken(req);
+      if (!authUser) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
     }
 
     const { searchParams } = new URL(req.url);
