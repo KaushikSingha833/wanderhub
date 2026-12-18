@@ -1,16 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   addDoc,
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
-  orderBy,
   query,
   serverTimestamp,
+  setDoc,
+  updateDoc,
   where,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -67,6 +69,7 @@ interface PersonalVaultDoc {
   mimeType?: string;
   bytes?: number;
   sharedTrips?: SharedTripRef[];
+  createdAtMs?: number;
   createdAt?: unknown;
 }
 
@@ -125,58 +128,24 @@ export default function PersonalVaultPage() {
   const [docToDelete, setDocToDelete] = useState<PersonalVaultDoc | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchPersonalDocsServer = useCallback(async () => {
-    if (!user) return false;
-    try {
-      const token = await user.getIdToken();
-      const res = await fetch("/api/vault/personal", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.status === 503) return false;
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error || "Failed loading personal vault.");
-      }
-      const data = await res.json();
-      setDocs(Array.isArray(data?.docs) ? data.docs : []);
-      return true;
-    } catch (err) {
-      console.error("Server personal vault fetch error:", err);
-      return false;
-    }
-  }, [user]);
-
   useEffect(() => {
     if (!user) return;
-    let unsubVault: (() => void) | null = null;
-    let cancelled = false;
 
-    const initVault = async () => {
-      const loadedFromServer = await fetchPersonalDocsServer();
-      if (cancelled || loadedFromServer) return;
-
-      const qVault = query(
-        collection(db, "users", user.uid, "personal_vault"),
-        orderBy("createdAt", "desc")
-      );
-      unsubVault = onSnapshot(
-        qVault,
-        (snap) => {
-          setDocs(
-            snap.docs.map((d) => ({
-              id: d.id,
-              ...(d.data() as Omit<PersonalVaultDoc, "id">),
-            }))
-          );
-        },
-        (err) => {
-          console.error("Failed loading personal vault:", err);
-          setErrorMsg("Unable to load Personal Vault. Please check permissions or refresh.");
-        }
-      );
-    };
-
-    void initVault();
+    const unsubVault = onSnapshot(
+      doc(db, "users", user.uid),
+      (snap) => {
+        const raw = snap.exists() ? snap.data()?.personalVaultDocs : [];
+        const list = Array.isArray(raw) ? (raw as PersonalVaultDoc[]) : [];
+        const sorted = [...list].sort(
+          (a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)
+        );
+        setDocs(sorted);
+      },
+      (err) => {
+        console.error("Failed loading personal vault:", err);
+        setErrorMsg("Unable to load Personal Vault. Please check your connection or refresh.");
+      }
+    );
 
     const qTrips = query(
       collection(db, "trips"),
@@ -200,11 +169,10 @@ export default function PersonalVaultPage() {
     });
 
     return () => {
-      cancelled = true;
-      unsubVault?.();
+      unsubVault();
       unsubTrips();
     };
-  }, [user, fetchPersonalDocsServer]);
+  }, [user]);
 
   const filteredDocs = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -239,7 +207,13 @@ export default function PersonalVaultPage() {
 
     setIsUploading(true);
     try {
-      let payload: Record<string, unknown>;
+      const nowMs = Date.now();
+      const newDocId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `pv_${nowMs}_${Math.random().toString(36).slice(2, 8)}`;
+
+      let newRecord: PersonalVaultDoc;
 
       if (entryMode === "file" && selectedFile) {
         if (selectedFile.size > 10 * 1024 * 1024) {
@@ -250,7 +224,8 @@ export default function PersonalVaultPage() {
           `aero-travel/personal/${user.uid}`
         );
 
-        payload = {
+        newRecord = {
+          id: newDocId,
           kind: "file",
           title: docTitle.trim() || selectedFile.name,
           category: docCategory,
@@ -260,56 +235,32 @@ export default function PersonalVaultPage() {
           fileName: uploaded.fileName,
           mimeType: uploaded.mimeType,
           bytes: uploaded.bytes,
+          sharedTrips: [],
+          createdAtMs: nowMs,
+          createdAt: new Date(nowMs).toISOString(),
         };
       } else {
-        payload = {
+        newRecord = {
+          id: newDocId,
           kind: "note",
           title: docTitle.trim() || "Saved Travel Info",
           category: docCategory,
           noteText: noteText.trim(),
+          sharedTrips: [],
+          createdAtMs: nowMs,
+          createdAt: new Date(nowMs).toISOString(),
         };
       }
 
-      let token = await user.getIdToken();
-      let saveRes = await fetch("/api/vault/personal", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+      const userRef = doc(db, "users", user.uid);
+      const userSnap = await getDoc(userRef);
+      const existing = Array.isArray(userSnap.data()?.personalVaultDocs)
+        ? (userSnap.data()?.personalVaultDocs as PersonalVaultDoc[])
+        : docs;
+      const nextDocs = [newRecord, ...existing.filter((d) => d.id !== newDocId)];
 
-      if (saveRes.status === 401) {
-        token = await user.getIdToken(true);
-        saveRes = await fetch("/api/vault/personal", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        });
-      }
-
-      if (saveRes.status === 503 || saveRes.status >= 500) {
-        await addDoc(collection(db, "users", user.uid, "personal_vault"), {
-          ...payload,
-          sharedTrips: [],
-          createdAtMs: Date.now(),
-          createdAt: serverTimestamp(),
-        });
-      } else {
-        const saveData = await saveRes.json().catch(() => ({}));
-        if (!saveRes.ok) {
-          throw new Error(saveData?.error || "Failed saving document record to Firebase.");
-        }
-        if (saveData?.doc) {
-          setDocs((prev) => [saveData.doc as PersonalVaultDoc, ...prev]);
-        } else {
-          await fetchPersonalDocsServer();
-        }
-      }
+      await setDoc(userRef, { personalVaultDocs: nextDocs }, { merge: true });
+      setDocs(nextDocs);
 
       setDocTitle("");
       setSelectedFile(null);
@@ -381,51 +332,40 @@ export default function PersonalVaultPage() {
         };
       }
 
-      const token = await user.getIdToken();
-      const res = await fetch("/api/vault/share", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(sharePayload),
+      const tripDocRef = await addDoc(collection(db, "trips", targetTripId, "vault"), {
+        title: sharePayload.title,
+        category: sharePayload.category,
+        visibility: sharePayload.visibility,
+        url: sharePayload.url,
+        publicId: sharePayload.publicId,
+        resourceType: sharePayload.resourceType,
+        fileName: sharePayload.fileName,
+        mimeType: sharePayload.mimeType,
+        bytes: sharePayload.bytes,
+        uploadedBy: user.uid,
+        uploadedByName: uploaderName,
+        fromPersonalVault: true,
+        personalDocId: shareDocTarget.id,
+        createdAt: serverTimestamp(),
       });
 
-      if (res.status === 503) {
-        await addDoc(collection(db, "trips", targetTripId, "vault"), {
-          title: sharePayload.title,
-          category: sharePayload.category,
-          visibility: sharePayload.visibility,
-          url: sharePayload.url,
-          publicId: sharePayload.publicId,
-          resourceType: sharePayload.resourceType,
-          fileName: sharePayload.fileName,
-          mimeType: sharePayload.mimeType,
-          bytes: sharePayload.bytes,
-          uploadedBy: user.uid,
-          uploadedByName: uploaderName,
-          fromPersonalVault: true,
-          personalDocId: shareDocTarget.id,
-          createdAt: serverTimestamp(),
-        });
-      } else {
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data?.error || "Could not add document to that trip's vault.");
-        }
-        if (data?.sharedEntry) {
-          setDocs((prev) =>
-            prev.map((d) =>
-              d.id === shareDocTarget.id
-                ? {
-                    ...d,
-                    sharedTrips: [...(d.sharedTrips || []), data.sharedEntry as SharedTripRef],
-                  }
-                : d
-            )
-          );
-        }
-      }
+      const sharedEntry: SharedTripRef = {
+        tripId: targetTripId,
+        tripTitle: selectedTrip?.title || "Trip",
+        tripVaultDocId: tripDocRef.id,
+        visibility: shareVisibility,
+      };
+
+      const nextDocs = docs.map((d) =>
+        d.id === shareDocTarget.id
+          ? {
+              ...d,
+              sharedTrips: [...(d.sharedTrips || []), sharedEntry],
+            }
+          : d
+      );
+      await setDoc(doc(db, "users", user.uid), { personalVaultDocs: nextDocs }, { merge: true });
+      setDocs(nextDocs);
 
       setStatusBanner(
         `Added "${shareDocTarget.title}" to ${selectedTrip?.title || "Trip"} Vault (${
@@ -448,35 +388,32 @@ export default function PersonalVaultPage() {
     setIsDeleting(true);
     setErrorMsg(null);
     try {
-      const token = await user.getIdToken();
-      const delRes = await fetch(
-        `/api/vault/personal?id=${encodeURIComponent(docToDelete.id)}&scope=${scope}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
+      const sharedTrips = docToDelete.sharedTrips || [];
+      let hasRemainingTripCopy = false;
 
-      let shouldDestroyAsset = scope === "both" || !(docToDelete.sharedTrips?.length);
-
-      if (delRes.status === 503) {
-        if (scope === "both" && docToDelete.sharedTrips?.length) {
-          await Promise.all(
-            docToDelete.sharedTrips.map((st) =>
-              deleteDoc(doc(db, "trips", st.tripId, "vault", st.tripVaultDocId)).catch(() => {})
-            )
-          );
-        }
-        await deleteDoc(doc(db, "users", user.uid, "personal_vault", docToDelete.id));
-      } else {
-        const delData = await delRes.json().catch(() => ({}));
-        if (!delRes.ok) {
-          throw new Error(delData?.error || "Could not delete document.");
-        }
-        if (typeof delData?.shouldDestroyAsset === "boolean") {
-          shouldDestroyAsset = delData.shouldDestroyAsset;
-        }
+      if (sharedTrips.length > 0) {
+        await Promise.all(
+          sharedTrips.map(async (st) => {
+            if (!st?.tripId || !st?.tripVaultDocId) return;
+            const tripVaultRef = doc(db, "trips", st.tripId, "vault", st.tripVaultDocId);
+            if (scope === "both") {
+              await deleteDoc(tripVaultRef).catch(() => {});
+            } else {
+              hasRemainingTripCopy = true;
+              await updateDoc(tripVaultRef, {
+                fromPersonalVault: false,
+                personalDocId: null,
+              }).catch(() => {});
+            }
+          })
+        );
       }
+
+      const nextDocs = docs.filter((d) => d.id !== docToDelete.id);
+      await setDoc(doc(db, "users", user.uid), { personalVaultDocs: nextDocs }, { merge: true });
+      setDocs(nextDocs);
+
+      const shouldDestroyAsset = scope === "both" || !hasRemainingTripCopy;
 
       if (shouldDestroyAsset && docToDelete.publicId) {
         await fetch("/api/cloudinary/upload", {
