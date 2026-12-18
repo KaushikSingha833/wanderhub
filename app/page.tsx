@@ -319,18 +319,24 @@ export default function Home() {
           mode: isLoginMode ? "login" : "register",
         }),
       });
-      const serverOtpData = await serverOtpRes.json();
+      const serverOtpText = await serverOtpRes.text();
+      let serverOtpData: Record<string, any> | null = null;
+      try {
+        serverOtpData = JSON.parse(serverOtpText);
+      } catch {
+        serverOtpData = null;
+      }
 
-      if (serverOtpRes.ok && serverOtpData.serverVerified) {
+      if (serverOtpRes.ok && serverOtpData?.serverVerified) {
         setShowOtpModal(true);
         return;
       }
 
-      if (!serverOtpData?.fallbackToClient) {
+      if (serverOtpData && !serverOtpData.fallbackToClient && serverOtpRes.status < 500) {
         throw new Error(serverOtpData?.error || "Failed to send verification email.");
       }
 
-      // Safe fallback only when FIREBASE_SERVICE_ACCOUNT_KEY is not configured yet
+      // Safe fallback when server OTP endpoint is unavailable or admin credentials aren't configured
       setUsingClientOtpFallback(true);
       const attemptRef = doc(db, "login_attempts", cleanEmail);
       const attemptSnap = await getDoc(attemptRef);
@@ -356,7 +362,11 @@ export default function Home() {
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
+        const errorText = await res.text();
+        let errorData: Record<string, any> = {};
+        try {
+          errorData = JSON.parse(errorText);
+        } catch {}
         throw new Error(errorData.error || "Failed to send verification email. Please check your configuration.");
       }
 
@@ -387,9 +397,15 @@ export default function Home() {
             code: otpInput,
           }),
         });
-        const verifyData = await verifyRes.json();
+        const verifyText = await verifyRes.text();
+        let verifyData: Record<string, any> | null = null;
+        try {
+          verifyData = JSON.parse(verifyText);
+        } catch {
+          verifyData = null;
+        }
 
-        if (!verifyRes.ok && !verifyData?.fallbackToClient) {
+        if (!verifyRes.ok && verifyData && !verifyData.fallbackToClient && verifyRes.status < 500) {
           if (verifyData?.locked) {
             setTimeout(() => setShowOtpModal(false), 2000);
           }
@@ -397,7 +413,7 @@ export default function Home() {
           return;
         }
 
-        if (!verifyData?.fallbackToClient) {
+        if (verifyRes.ok && verifyData && !verifyData.fallbackToClient) {
           if (isLoginMode) {
             await signInWithEmailAndPassword(auth, cleanEmail, authPassword);
           } else {

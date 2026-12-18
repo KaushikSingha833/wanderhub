@@ -2,6 +2,17 @@ import { App, cert, getApps, initializeApp } from "firebase-admin/app";
 import { Auth, getAuth } from "firebase-admin/auth";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
 
+function normalizePrivateKey(raw: string): string {
+  let trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    trimmed = trimmed.slice(1, -1);
+  }
+  return trimmed.replace(/\\\\n/g, "\n").replace(/\\n/g, "\n");
+}
+
 function getServiceAccountConfig() {
   const jsonEnv = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
   if (jsonEnv) {
@@ -9,9 +20,9 @@ function getServiceAccountConfig() {
       const parsed = JSON.parse(jsonEnv);
       if (parsed.project_id && parsed.client_email && parsed.private_key) {
         return {
-          projectId: parsed.project_id as string,
-          clientEmail: parsed.client_email as string,
-          privateKey: String(parsed.private_key).replace(/\\n/g, "\n"),
+          projectId: String(parsed.project_id).trim(),
+          clientEmail: String(parsed.client_email).trim(),
+          privateKey: normalizePrivateKey(String(parsed.private_key)),
         };
       }
     } catch {
@@ -19,15 +30,15 @@ function getServiceAccountConfig() {
     }
   }
 
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
   if (projectId && clientEmail && privateKey) {
     return {
       projectId,
       clientEmail,
-      privateKey: privateKey.replace(/\\n/g, "\n"),
+      privateKey: normalizePrivateKey(privateKey),
     };
   }
 
@@ -45,10 +56,15 @@ export function getAdminApp(): App | null {
   const config = getServiceAccountConfig();
   if (!config) return null;
 
-  return initializeApp({
-    credential: cert(config),
-    projectId: config.projectId,
-  });
+  try {
+    return initializeApp({
+      credential: cert(config),
+      projectId: config.projectId,
+    });
+  } catch (err) {
+    console.error("Firebase Admin initialization failed:", err);
+    return null;
+  }
 }
 
 export function getAdminDb(): Firestore | null {

@@ -200,7 +200,10 @@ export async function POST(req: Request) {
   } catch (error: unknown) {
     console.error("Server OTP error:", error);
     const msg = error instanceof Error ? error.message : "Authentication error.";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json(
+      { fallbackToClient: true, error: msg },
+      { status: 503 }
+    );
   }
 }
 
