@@ -494,6 +494,53 @@ export async function getLocalPrivateKeyById(
 }
 
 const memoryIdentityCache = new Map<string, Promise<IdentityKeyBundle>>();
+const sessionKeyPromiseCache = new Map<string, Promise<CryptoKey | null>>();
+const refreshedSessionKeys = new Set<string>();
+const syncedIdentityUids = new Set<string>();
+
+function sessionStorageKey(uid: string, scope: "trip" | "hotel", id: string): string {
+  return `aero_e2ee_rk_v1_${uid}_${scope}_${id}`;
+}
+
+async function importAesRawKey(rawKeyB64: string): Promise<CryptoKey> {
+  const raw = decodeBase64(rawKeyB64);
+  return globalThis.crypto.subtle.importKey(
+    "raw",
+    toArrayBuffer(raw),
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"]
+  );
+}
+
+function readLocalCachedAesKey(
+  uid: string,
+  scope: "trip" | "hotel",
+  id: string
+): Promise<CryptoKey | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  try {
+    const rawB64 = window.localStorage.getItem(sessionStorageKey(uid, scope, id));
+    if (!rawB64) return Promise.resolve(null);
+    return importAesRawKey(rawB64).catch(() => null);
+  } catch {
+    return Promise.resolve(null);
+  }
+}
+
+function writeLocalCachedAesKey(
+  uid: string,
+  scope: "trip" | "hotel",
+  id: string,
+  rawKeyB64: string
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(sessionStorageKey(uid, scope, id), rawKeyB64);
+  } catch {
+    // Ignore quota errors
+  }
+}
 
 async function fetchAccountWrapSecret(): Promise<string | null> {
   if (typeof window === "undefined") return null;
@@ -511,38 +558,90 @@ async function fetchAccountWrapSecret(): Promise<string | null> {
   }
 }
 
+async function fetchRemoteSessionKey(
+  scope: "trip" | "hotel",
+  id: string
+): Promise<{ key: CryptoKey; rawKeyB64: string } | null> {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) return null;
+  const queryUrl =
+    scope === "trip"
+      ? `/api/e2ee/session-keys?scope=trip&tripId=${encodeURIComponent(id)}`
+      : `/api/e2ee/session-keys?scope=hotel&chatId=${encodeURIComponent(id)}`;
+  const res = await fetch(queryUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (typeof data?.rawKeyB64 !== "string") return null;
+  const key = await importAesRawKey(data.rawKeyB64);
+  return { key, rawKeyB64: data.rawKeyB64 };
+}
+
+async function getOrProvisionCachedKey(
+  scope: "trip" | "hotel",
+  id: string
+): Promise<CryptoKey | null> {
+  if (typeof window === "undefined" || !id) return null;
+  const uid = auth.currentUser?.uid;
+  if (!uid) return null;
+
+  const cacheKey = `${uid}:${scope}:${id}`;
+  const inMemory = sessionKeyPromiseCache.get(cacheKey);
+  if (inMemory) return inMemory;
+
+  const promise = (async () => {
+    try {
+      const localKey = await readLocalCachedAesKey(uid, scope, id);
+      if (localKey) {
+        if (!refreshedSessionKeys.has(cacheKey)) {
+          refreshedSessionKeys.add(cacheKey);
+          void fetchRemoteSessionKey(scope, id)
+            .then((fresh) => {
+              if (fresh) {
+                writeLocalCachedAesKey(uid, scope, id, fresh.rawKeyB64);
+                sessionKeyPromiseCache.set(cacheKey, Promise.resolve(fresh.key));
+              }
+            })
+            .catch(() => {});
+        }
+        return localKey;
+      }
+
+      const remote = await fetchRemoteSessionKey(scope, id);
+      if (!remote) {
+        sessionKeyPromiseCache.delete(cacheKey);
+        return null;
+      }
+      writeLocalCachedAesKey(uid, scope, id, remote.rawKeyB64);
+      refreshedSessionKeys.add(cacheKey);
+      return remote.key;
+    } catch {
+      sessionKeyPromiseCache.delete(cacheKey);
+      return null;
+    }
+  })();
+
+  sessionKeyPromiseCache.set(cacheKey, promise);
+  return promise;
+}
+
 export async function getOrProvisionTripRoomKey(tripId: string): Promise<CryptoKey | null> {
-  if (typeof window === "undefined" || !tripId) return null;
-  try {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) return null;
-    const res = await fetch(
-      `/api/e2ee/session-keys?scope=trip&tripId=${encodeURIComponent(tripId)}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (typeof data?.rawKeyB64 !== "string") return null;
-    const raw = decodeBase64(data.rawKeyB64);
-    return globalThis.crypto.subtle.importKey(
-      "raw",
-      toArrayBuffer(raw),
-      { name: "AES-GCM", length: 256 },
-      true,
-      ["encrypt", "decrypt"]
-    );
-  } catch {
-    return null;
-  }
+  return getOrProvisionCachedKey("trip", tripId);
 }
 
 export async function escrowTripRoomKey(tripId: string, roomKey: CryptoKey): Promise<void> {
   if (typeof window === "undefined" || !tripId) return;
   try {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) return;
+    const uid = auth.currentUser?.uid;
     const raw = await globalThis.crypto.subtle.exportKey("raw", roomKey);
     const rawKeyB64 = encodeBase64(raw);
+    if (uid) {
+      writeLocalCachedAesKey(uid, "trip", tripId, rawKeyB64);
+      sessionKeyPromiseCache.set(`${uid}:trip:${tripId}`, Promise.resolve(roomKey));
+    }
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) return;
     await fetch("/api/e2ee/session-keys", {
       method: "PUT",
       headers: {
@@ -557,27 +656,54 @@ export async function escrowTripRoomKey(tripId: string, roomKey: CryptoKey): Pro
 }
 
 export async function getOrProvisionHotelChatKey(chatId: string): Promise<CryptoKey | null> {
-  if (typeof window === "undefined" || !chatId) return null;
+  return getOrProvisionCachedKey("hotel", chatId);
+}
+
+async function syncIdentityMetadataInBackground(
+  uid: string,
+  local: IdentityKeyBundle
+): Promise<void> {
+  if (syncedIdentityUids.has(uid)) return;
+  syncedIdentityUids.add(uid);
   try {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) return null;
-    const res = await fetch(
-      `/api/e2ee/session-keys?scope=hotel&chatId=${encodeURIComponent(chatId)}`,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (typeof data?.rawKeyB64 !== "string") return null;
-    const raw = decodeBase64(data.rawKeyB64);
-    return globalThis.crypto.subtle.importKey(
-      "raw",
-      toArrayBuffer(raw),
-      { name: "AES-GCM", length: 256 },
-      true,
-      ["encrypt", "decrypt"]
-    );
+    const [userSnap, accountSecret] = await Promise.all([
+      getDoc(doc(db, "users", uid)).catch(() => null),
+      fetchAccountWrapSecret(),
+    ]);
+    const userData = userSnap?.data();
+    const published = userData?.e2eePublicKey as E2eePublicKeyRecord | undefined;
+    const needsPubUpdate = !published || published.keyId !== local.keyId;
+    const needsAutoBackup = Boolean(accountSecret && !userData?.e2eeAutoBackup);
+
+    if (needsPubUpdate || needsAutoBackup) {
+      const updates: Record<string, unknown> = {};
+      if (needsPubUpdate) {
+        updates.e2eePublicKey = {
+          keyId: local.keyId,
+          jwk: local.publicJwk,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      if (needsAutoBackup && accountSecret) {
+        try {
+          updates.e2eeAutoBackup = await wrapPrivateKeyWithPin(
+            local.privateKey,
+            local.publicJwk,
+            local.keyId,
+            accountSecret
+          );
+        } catch {
+          // Non-fatal
+        }
+      }
+      if (Object.keys(updates).length > 0) {
+        await setDoc(doc(db, "users", uid), updates, { merge: true }).catch((err) =>
+          console.warn("Failed syncing E2EE metadata:", err)
+        );
+      }
+    }
   } catch {
-    return null;
+    // Non-fatal background sync
   }
 }
 
@@ -587,6 +713,11 @@ export async function ensureIdentityKeyPair(uid: string): Promise<IdentityKeyBun
 
   const promise = (async () => {
     let local = await idbGetActiveIdentity(uid).catch(() => null);
+    if (local) {
+      void syncIdentityMetadataInBackground(uid, local);
+      return local;
+    }
+
     const [userSnap, accountSecret] = await Promise.all([
       getDoc(doc(db, "users", uid)).catch(() => null),
       fetchAccountWrapSecret(),
@@ -594,7 +725,7 @@ export async function ensureIdentityKeyPair(uid: string): Promise<IdentityKeyBun
     const userData = userSnap?.data();
 
     // Auto-restore identity key from account escrow if switching devices/browsers
-    if (!local && accountSecret && userData?.e2eeAutoBackup) {
+    if (accountSecret && userData?.e2eeAutoBackup) {
       try {
         const autoBackup = userData.e2eeAutoBackup as E2eeKeyBackupRecord;
         const restored = await unwrapPrivateKeyWithPin(autoBackup, accountSecret);
@@ -656,6 +787,7 @@ export async function ensureIdentityKeyPair(uid: string): Promise<IdentityKeyBun
       }
     }
 
+    syncedIdentityUids.add(uid);
     return local;
   })();
 

@@ -258,12 +258,14 @@ export default function TripChatPage() {
   useEffect(() => {
     if (!tripId || !user) return;
     let active = true;
+    let hasResolvedKey = false;
 
     const resolveRoomKey = async () => {
-      // 1. Check fast server-escrowed room key (works seamlessly across any device/member immediately)
+      // Uses local cache immediately (~1ms on repeat visits) or single deduplicated API call
       const escrowed = await getOrProvisionTripRoomKey(tripId);
       if (!active) return;
       if (escrowed) {
+        hasResolvedKey = true;
         setTripRoomKey(escrowed);
         setKeySyncStatus("ready");
       }
@@ -285,10 +287,13 @@ export default function TripChatPage() {
         });
         if (active) setKeyDocsByUid(byUid);
 
+        if (hasResolvedKey) return;
+
         if (myKeyData && myIdentity) {
           try {
             const unwrapped = await unwrapTripRoomKey(tripId, user.uid, myKeyData);
             if (unwrapped && active) {
+              hasResolvedKey = true;
               setTripRoomKey(unwrapped);
               setKeySyncStatus("ready");
               void escrowTripRoomKey(tripId, unwrapped);
@@ -299,9 +304,9 @@ export default function TripChatPage() {
           }
         }
 
-        // Ensure room key is always provisioned automatically without blocking chat
         const autoKey = await getOrProvisionTripRoomKey(tripId);
         if (autoKey && active) {
+          hasResolvedKey = true;
           setTripRoomKey(autoKey);
           setKeySyncStatus("ready");
           return;
@@ -320,6 +325,7 @@ export default function TripChatPage() {
               newRoomKey,
               1
             );
+            hasResolvedKey = true;
             void escrowTripRoomKey(tripId, newRoomKey);
             setTripRoomKey(newRoomKey);
             setKeySyncStatus("ready");
