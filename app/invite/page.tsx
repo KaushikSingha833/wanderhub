@@ -8,6 +8,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signOut,
   User as FirebaseUser,
 } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
@@ -139,6 +140,19 @@ export default function InviteResponsePage() {
     }
   };
 
+  const handleSwitchAccount = async () => {
+    setAuthLoading(true);
+    setErrorMsg(null);
+    setOutcome(null);
+    try {
+      await signOut(auth);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not sign out.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
   const handleSignInRedirect = () => {
     try {
       sessionStorage.setItem("aero_post_login_redirect", window.location.href);
@@ -219,12 +233,22 @@ export default function InviteResponsePage() {
               <p className="text-sm text-zinc-500">
                 This invitation link is missing a trip reference.
               </p>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold uppercase tracking-widest"
-              >
-                Go to Dashboard
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold uppercase tracking-widest"
+                >
+                  Go to Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  disabled={authLoading}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-zinc-200 dark:border-zinc-700 text-xs font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  Switch Account
+                </button>
+              </div>
             </div>
           ) : !user ? (
             <div className="space-y-6 text-center">
@@ -266,12 +290,22 @@ export default function InviteResponsePage() {
               <XCircle className="h-10 w-10 text-rose-500 mx-auto" />
               <h2 className="text-xl font-black tracking-tight">Invitation Unavailable</h2>
               <p className="text-sm text-zinc-500">{errorMsg}</p>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold uppercase tracking-widest"
-              >
-                Go to Dashboard
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold uppercase tracking-widest"
+                >
+                  Go to Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  disabled={authLoading}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-zinc-200 dark:border-zinc-700 text-xs font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  Switch Account
+                </button>
+              </div>
             </div>
           ) : outcome === "accepted" || outcome === "already_member" ? (
             <div className="text-center py-4 space-y-5">
@@ -283,15 +317,32 @@ export default function InviteResponsePage() {
                   {outcome === "already_member" ? "You're Already In!" : "Invitation Approved!"}
                 </h2>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5">
-                  You are now part of <strong className="text-zinc-900 dark:text-white">{trip?.title}</strong>.
+                  <strong className="text-zinc-900 dark:text-white">{user.displayName || user.email}</strong>{" "}
+                  is now part of <strong className="text-zinc-900 dark:text-white">{trip?.title}</strong>.
+                </p>
+                <p className="text-[11px] text-zinc-400 mt-2">
+                  Signed in as <span className="font-semibold text-zinc-600 dark:text-zinc-300">{user.email}</span>
+                  {outcome === "already_member" && Object.keys(trip?.pendingInvites || {}).length > 0
+                    ? " • Pending invites for other emails still need approval from their own account."
+                    : ""}
                 </p>
               </div>
-              <Link
-                href={`/trips/${tripId}`}
-                className="inline-flex items-center justify-center gap-2 w-full py-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 font-black text-xs uppercase tracking-widest transition-all"
-              >
-                Open Trip Workspace <ArrowRight className="h-4 w-4" />
-              </Link>
+              <div className="space-y-2.5">
+                <Link
+                  href={`/trips/${tripId}`}
+                  className="inline-flex items-center justify-center gap-2 w-full py-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white dark:text-zinc-950 font-black text-xs uppercase tracking-widest transition-all"
+                >
+                  Open Trip Workspace <ArrowRight className="h-4 w-4" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  disabled={authLoading}
+                  className="w-full py-2.5 rounded-full text-[11px] font-bold uppercase tracking-widest text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors"
+                >
+                  Wrong account? Switch Account
+                </button>
+              </div>
             </div>
           ) : outcome === "declined" ? (
             <div className="text-center py-4 space-y-5">
@@ -318,12 +369,22 @@ export default function InviteResponsePage() {
               <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
                 Signed in as <strong>{user.email}</strong>. This invite may have already been responded to, cancelled, or sent to a different email address.
               </p>
-              <Link
-                href="/"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold uppercase tracking-widest"
-              >
-                Go to Dashboard
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 text-xs font-bold uppercase tracking-widest"
+                >
+                  Go to Dashboard
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  disabled={authLoading}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-zinc-200 dark:border-zinc-700 text-xs font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  Switch Account
+                </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-6">

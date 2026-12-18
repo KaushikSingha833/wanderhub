@@ -216,7 +216,10 @@ export default function TripChatPage() {
         );
       }
     };
-    fetchTrip();
+    fetchTrip().catch((err) => {
+      console.error("Failed loading trip chat:", err);
+      if (active) setIsLoading(false);
+    });
 
     const q = query(collection(db, "trips", tripId, "messages"), orderBy("createdAt", "asc"));
     const unsubscribeMessages = onSnapshot(q, (snapshot) => {
@@ -639,14 +642,24 @@ export default function TripChatPage() {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
   };
 
+  const toDateSafe = (timestamp: any): Date | null => {
+    if (!timestamp) return null;
+    if (typeof timestamp?.toDate === "function") return timestamp.toDate();
+    if (timestamp instanceof Date) return timestamp;
+    if (typeof timestamp?.seconds === "number") return new Date(timestamp.seconds * 1000);
+    const parsed = new Date(timestamp);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
   const formatTime = (timestamp: any) => {
-    if (!timestamp) return "";
-    return timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const d = toDateSafe(timestamp);
+    if (!d) return "";
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   const getDateLabel = (timestamp: any) => {
-    if (!timestamp) return "Today";
-    const date = timestamp.toDate();
+    const date = toDateSafe(timestamp);
+    if (!date) return "Today";
     const today = new Date();
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
@@ -854,7 +867,7 @@ export default function TripChatPage() {
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              (memberProfiles[msg.senderId]?.displayName || msg.senderName).charAt(0).toUpperCase()
+                              (memberProfiles[msg.senderId]?.displayName || msg.senderName || "Traveler").charAt(0).toUpperCase()
                             )}
                           </button>
                         )}
@@ -895,7 +908,7 @@ export default function TripChatPage() {
                                       ? "🔒 Sent from an earlier session"
                                       : "Unlocking message...")
                                   : ""
-                                : msg.text;
+                                : msg.text || "";
                             if (!displayBody) return null;
                             return (
                               <p className="text-[15px] font-medium leading-relaxed break-words whitespace-pre-wrap">
@@ -907,7 +920,7 @@ export default function TripChatPage() {
                           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                             <div className={`absolute -bottom-3 ${isMe ? 'right-2' : 'left-2'} flex gap-1 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-white/10 rounded-full px-2 py-0.5 shadow-xl text-xs z-10`}>
                               {Object.entries(msg.reactions).map(([emoji, users]) => (
-                                users.length > 0 && (
+                                Array.isArray(users) && users.length > 0 && (
                                   <span 
                                     key={emoji} 
                                     onClick={(e) => { e.stopPropagation(); handleReact(msg.id, emoji); }}
@@ -1020,7 +1033,7 @@ export default function TripChatPage() {
                       setShowEmojiPicker(false); 
                     }}
                     theme={"auto" as any}
-                    width={isMobile ? window.innerWidth - 16 : 350}
+                    width={isMobile && typeof window !== "undefined" ? window.innerWidth - 16 : 350}
                     height={400}
                   />
                 </div>
