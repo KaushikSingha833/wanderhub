@@ -4,17 +4,17 @@ import { getAdminDb, verifyBearerToken } from "@/app/lib/firebaseAdmin";
 
 export async function POST(req: NextRequest) {
   try {
-    const authUser = await verifyBearerToken(req);
-    if (!authUser) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const adminDb = getAdminDb();
     if (!adminDb) {
       return NextResponse.json(
         { error: "Server storage unavailable" },
         { status: 503 }
       );
+    }
+
+    const authUser = await verifyBearerToken(req);
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await req.json();

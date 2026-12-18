@@ -270,8 +270,8 @@ export default function PersonalVaultPage() {
         };
       }
 
-      const token = await user.getIdToken();
-      const saveRes = await fetch("/api/vault/personal", {
+      let token = await user.getIdToken();
+      let saveRes = await fetch("/api/vault/personal", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -280,7 +280,19 @@ export default function PersonalVaultPage() {
         body: JSON.stringify(payload),
       });
 
-      if (saveRes.status === 503) {
+      if (saveRes.status === 401) {
+        token = await user.getIdToken(true);
+        saveRes = await fetch("/api/vault/personal", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      if (saveRes.status === 503 || saveRes.status >= 500) {
         await addDoc(collection(db, "users", user.uid, "personal_vault"), {
           ...payload,
           sharedTrips: [],
