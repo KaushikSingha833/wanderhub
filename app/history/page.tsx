@@ -1,7 +1,9 @@
 "use client";
+import dynamic from "next/dynamic";
 import Sidebar from "../components/Sidebar";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
+import TopBarUserPill from "../components/TopBarUserPill";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect } from "react";
@@ -11,7 +13,9 @@ import { collection, onSnapshot, query, orderBy, where, doc, updateDoc, getDoc }
 import { onAuthStateChanged, User as FirebaseUser, signOut } from "firebase/auth";
 import { auth, db } from "../lib/firebase";
 import { cleanupTripDocumentsOnExpiry, deleteTripCompletely, isTripExpired } from "../lib/tripCleanup";
-import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Users, LogOut, BedDouble, Menu, X, ArrowRight, Trash2, Archive, Plane, MessageSquare, Info, History, Check, RefreshCcw, Loader2, AlertTriangle } from "lucide-react";
+import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Users, LogOut, BedDouble, Menu, X, ArrowRight, Trash2, Archive, Plane, MessageSquare, Info, History, Check, RefreshCcw, Loader2, AlertTriangle, Play } from "lucide-react";
+
+const TripWrappedModal = dynamic(() => import("../components/TripWrappedModal"), { ssr: false });
 
 interface Trip {
   id: string;
@@ -46,6 +50,7 @@ const getTripImage = (id: string) => {
 export default function HistoryPage() {
   const router = useRouter();
   const { user, isAuthLoading } = useTravelerAuth();
+  const [wrapId, setWrapId] = useState<string | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -239,49 +244,26 @@ export default function HistoryPage() {
       <div className="flex-1 flex flex-col h-screen overflow-hidden">
 
         {/* MOBILE TOP BAR */}
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-16 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-4 shrink-0 z-40 sticky top-0 transition-colors">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
             <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
-          <div className="flex items-center gap-2">
-            {/* ✨ UPDATED MOBILE DP */}
-            <img 
-              src={user.photoURL || fallbackAvatar} 
-              alt="Profile" 
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.onerror = null; 
-                e.currentTarget.src = fallbackAvatar;
-              }}
-              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-sm" 
-            />
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
+          <div className="flex items-center gap-1.5">
+            <TopBarUserPill compact onLogout={() => signOut(auth)} />
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1.5 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors"><Menu className="h-5 w-5" /></button>
           </div>
         </div>
 
-        {/* DESKTOP HEADER (MINIMALIST) */}
-        <header className="hidden md:flex h-24 items-center justify-end px-12 z-20 shrink-0 sticky top-0 transition-all">
-          <div className="flex items-center gap-5">
-            <div className="flex items-center gap-4">
-              {/* ✨ UPDATED DESKTOP DP */}
-              <img 
-                src={user.photoURL || fallbackAvatar} 
-                alt="Profile" 
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.onerror = null; 
-                  e.currentTarget.src = fallbackAvatar;
-                }}
-                className="h-10 w-10 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-inner" 
-              />
-              <button onClick={() => signOut(auth)} className="text-zinc-400 hover:text-red-500 transition-colors p-2 rounded-full hover:bg-red-50 dark:hover:bg-red-500/10" title="Log Out">
-                <LogOut className="h-5 w-5" />
-              </button>
-            </div>
+        {/* DESKTOP HEADER */}
+        <header className="hidden md:flex h-24 items-center justify-between px-10 z-40 shrink-0 sticky top-0 transition-all bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10">
+          <div>
+            <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter">Trip History</h2>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1">Archived journeys &amp; memories</p>
           </div>
+          <TopBarUserPill onLogout={() => signOut(auth)} />
         </header>
 
         <main className="flex-1 overflow-y-auto p-6 pb-28 md:p-12 custom-scrollbar relative z-10">
@@ -390,6 +372,18 @@ export default function HistoryPage() {
                       )}
 
                       {/* Floating Pill Info Box */}
+                      <button
+                        type="button"
+                        aria-label={`Play Trip Wrapped for ${trip.title}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setWrapId(trip.id);
+                        }}
+                        className="absolute left-5 top-20 z-20 flex items-center gap-2 rounded-full bg-emerald-200 px-4 py-2.5 text-sm font-bold text-emerald-950 shadow-lg transition hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-white"
+                      >
+                        <Play className="h-4 w-4 fill-current" /> Trip Wrapped
+                      </button>
+
                       <div className="absolute bottom-5 left-5 right-5 bg-zinc-950/60 backdrop-blur-xl border border-white/10 p-5 rounded-3xl flex justify-between items-center shadow-2xl transform translate-y-0 md:translate-y-2 md:group-hover:translate-y-0 transition-transform duration-500">
                         <div className="min-w-0 pr-4">
                           <h3 className="text-xl font-bold text-white truncate drop-shadow-md mb-1.5">{trip.title}</h3>
@@ -418,6 +412,10 @@ export default function HistoryPage() {
           </div>
         </main>
       </div>
+
+      {wrapId && trips.some((t) => t.id === wrapId && t.members?.includes(user.uid)) && (
+        <TripWrappedModal isOpen tripId={wrapId} onClose={() => setWrapId(null)} />
+      )}
 
       {/* ✨ CUSTOM ALERT DIALOG MODAL */}
       {dialog.isOpen && (

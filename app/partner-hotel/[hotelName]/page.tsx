@@ -5,7 +5,7 @@ import Sidebar from "../../components/Sidebar";
 import SpotlightCard from "../../components/landing/SpotlightCard";
 import AeroBrandWordmark from "../../components/AeroBrandWordmark";
 
-import { useState, useEffect, Suspense, useMemo } from "react";
+import { useState, useEffect, Suspense, useMemo, useRef } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
 import {
@@ -24,7 +24,24 @@ import {
   Timestamp,
 } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase";
+import { sendUserNotification } from "../../lib/notifications";
 import { useCurrency } from "../../lib/useCurrency";
+import { uploadFileToCloudinary } from "../../lib/cloudinaryClient";
+import {
+  decryptHotelMessageRecord,
+  E2eePublicKeyRecord,
+  EncryptedChatAttachment,
+  encryptHotelMessageAuto,
+  ensureIdentityKeyPair,
+  getOrProvisionHotelChatKey,
+  IdentityKeyBundle,
+  WrappedKeyPayload,
+} from "../../lib/e2ee";
+import E2eeModal from "../../components/E2eeModal";
+import EncryptedChatAttachmentView from "../../components/EncryptedChatAttachment";
+import TopBarUserPill from "../../components/TopBarUserPill";
+import LiquidGlassSurface from "../../components/LiquidGlassSurface";
+import SlideCommit from "../../components/SlideCommit";
 import toast from "react-hot-toast";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -65,6 +82,8 @@ import {
   Clock,
   Coffee,
   Sparkle,
+  Paperclip,
+  Lock,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -133,6 +152,12 @@ interface ChatMessage {
   id: string;
   senderId: string;
   text: string;
+  e2eeVersion?: number;
+  ciphertext?: string;
+  iv?: string;
+  senderPubKey?: JsonWebKey;
+  wrappedKeys?: Record<string, WrappedKeyPayload>;
+  attachment?: EncryptedChatAttachment;
   timestamp?: Timestamp | null;
 }
 
@@ -178,6 +203,16 @@ function PartnerHotelContent() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
+  const [pendingChatFile, setPendingChatFile] = useState<File | null>(null);
+  const [isSendingChat, setIsSendingChat] = useState(false);
+  const [myIdentity, setMyIdentity] = useState<IdentityKeyBundle | null>(null);
+  const [hostPubKey, setHostPubKey] = useState<E2eePublicKeyRecord | null>(null);
+  const [decryptedHotelMsgs, setDecryptedHotelMsgs] = useState<
+    Record<string, { text: string; msgKey: CryptoKey | null; decryptFailed: boolean }>
+  >({});
+  const [isE2eeModalOpen, setIsE2eeModalOpen] = useState(false);
+  const [keyRestoreTick, setKeyRestoreTick] = useState(0);
+  const chatFileInputRef = useRef<HTMLInputElement>(null);
 
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [selectedTripId, setSelectedTripId] = useState<string>("");
@@ -219,6 +254,9 @@ function PartnerHotelContent() {
       } else {
         setUser(currentUser);
         setIsAuthLoading(false);
+        void ensureIdentityKeyPair(currentUser.uid)
+          .then((bundle) => setMyIdentity(bundle))
+          .catch(() => {});
 
         const qTrips = query(
           collection(db, "trips"),
@@ -324,8 +362,41 @@ function PartnerHotelContent() {
       );
     });
 
-    return () => unsubscribeMessages();
+    const unsubHostKey = onSnapshot(doc(db, "users", hotelContact.uid), (snap) => {
+      const pub = snap.exists() ? (snap.data()?.e2eePublicKey as E2eePublicKeyRecord | undefined) : undefined;
+      setHostPubKey(pub || null);
+    });
+
+    return () => {
+      unsubscribeMessages();
+      unsubHostKey();
+    };
   }, [isChatOpen, user, hotelContact]);
+
+  useEffect(() => {
+    if (!user || !hotelContact || !isChatOpen) return;
+    const combinedChatId = `${user.uid}_${hotelContact.uid}`;
+    let active = true;
+    const decryptAll = async () => {
+      const hotelKey = await getOrProvisionHotelChatKey(combinedChatId);
+      const out: Record<string, { text: string; msgKey: CryptoKey | null; decryptFailed: boolean }> = {};
+      await Promise.all(
+        chatMessages.map(async (msg) => {
+          out[msg.id] = await decryptHotelMessageRecord(
+            combinedChatId,
+            user.uid,
+            msg,
+            hotelKey
+          );
+        })
+      );
+      if (active) setDecryptedHotelMsgs(out);
+    };
+    void decryptAll();
+    return () => {
+      active = false;
+    };
+  }, [chatMessages, user, hotelContact, isChatOpen, keyRestoreTick]);
 
   useEffect(() => {
     const fetchOccupiedRooms = async () => {
@@ -612,6 +683,15 @@ function PartnerHotelContent() {
         });
       }
 
+      if (selectedRoom.hotelOwnerId && selectedRoom.hotelOwnerId !== user.uid) {
+        void sendUserNotification(selectedRoom.hotelOwnerId, {
+          title: `New Booking: ${selectedRoom.hotelName || decodedHotelName}`,
+          message: `${user.displayName || "Traveler"} booked ${selectedRoom.name} (${checkIn} to ${checkOut}).`,
+          type: "booking",
+          link: "/partner/dashboard",
+        });
+      }
+
       setBookingSuccess(true);
       toast.success("Reservation confirmed!");
       setTimeout(() => {
@@ -629,34 +709,34 @@ function PartnerHotelContent() {
     }
   };
 
-  const handleInitiatePayment = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleInitiatePayment = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!user) {
       toast.error("Please log in to book.");
       router.push("/");
-      return;
+      throw new Error("Please log in to book.");
     }
     if (!selectedRoom || !checkIn || !checkOut || !arrivalTime || !departureTime) {
       toast.error("Please select check-in and check-out dates.");
-      return;
+      throw new Error("Missing dates.");
     }
     if (hasInvalidDateRange) {
       toast.error("Check-out must be after check-in.");
-      return;
+      throw new Error("Invalid dates.");
     }
     if (isRoomCurrentlyOccupied) {
       toast.error("This room is occupied for the selected schedule.");
-      return;
+      throw new Error("Room occupied.");
     }
     if (trips.length > 0 && !selectedTripId) {
       toast.error("Please attach a trip itinerary.");
-      return;
+      throw new Error("Missing trip.");
     }
 
     const isScriptLoaded = await loadRazorpayScript();
     if (!isScriptLoaded) {
       toast.error("Razorpay SDK failed to load. Check your connection.");
-      return;
+      throw new Error("Razorpay SDK failed to load.");
     }
 
     setIsBookingLoading(true);
@@ -703,6 +783,7 @@ function PartnerHotelContent() {
     } catch (err) {
       console.error(err);
       toast.error("Payment initialization failed.");
+      throw err;
     } finally {
       setIsBookingLoading(false);
     }
@@ -710,11 +791,41 @@ function PartnerHotelContent() {
 
   const handleSendHotelMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatInput.trim() || !user || !hotelContact) return;
+    if ((!chatInput.trim() && !pendingChatFile) || !user || !hotelContact || isSendingChat) return;
 
     const combinedChatId = `${user.uid}_${hotelContact.uid}`;
+    const rawText = chatInput.trim();
+    const fileToUpload = pendingChatFile;
+    setIsSendingChat(true);
 
     try {
+      const { fields, preparedFile } = await encryptHotelMessageAuto({
+        chatId: combinedChatId,
+        myUid: user.uid,
+        myIdentity,
+        recipientUid: hotelContact.uid,
+        recipientPubKey: hostPubKey,
+        text: rawText,
+        file: fileToUpload,
+      });
+
+      let attachment: EncryptedChatAttachment | undefined;
+      if (preparedFile && fileToUpload) {
+        const uploaded = await uploadFileToCloudinary(
+          preparedFile.encryptedFile,
+          `aero-travel/hotel-chats/${combinedChatId}`
+        );
+        attachment = {
+          url: uploaded.url,
+          publicId: uploaded.publicId,
+          resourceType: uploaded.resourceType,
+          bytes: fileToUpload.size,
+          encrypted: true,
+          fileIv: preparedFile.fileIv,
+          encMeta: preparedFile.encMeta,
+        };
+      }
+
       await addDoc(collection(db, "hotelChats"), {
         chatId: combinedChatId,
         hotelId: hotelContact.uid,
@@ -722,13 +833,28 @@ function PartnerHotelContent() {
         customerId: user.uid,
         customerName: user.displayName || "Guest",
         senderId: user.uid,
-        text: chatInput.trim(),
+        text: "",
+        ...fields,
+        ...(attachment ? { attachment } : {}),
         timestamp: serverTimestamp(),
       });
+      if (hotelContact.uid !== user.uid) {
+        void sendUserNotification(hotelContact.uid, {
+          title: `Concierge Chat: ${user.displayName || "Guest"}`,
+          message: fileToUpload
+            ? `Sent an encrypted attachment regarding ${decodedHotelName}.`
+            : `Sent an encrypted message regarding ${decodedHotelName}.`,
+          type: "hotel_chat",
+          link: "/partner/dashboard",
+        });
+      }
       setChatInput("");
+      setPendingChatFile(null);
     } catch (error) {
       console.error("Error sending chat:", error);
       toast.error("Message could not be sent.");
+    } finally {
+      setIsSendingChat(false);
     }
   };
 
@@ -765,51 +891,42 @@ function PartnerHotelContent() {
         <div className="pointer-events-none absolute top-[-12%] right-[-8%] w-[560px] h-[560px] bg-emerald-500/10 rounded-full blur-[150px]" />
 
         {/* MOBILE TOP BAR */}
-        <div className="md:hidden h-20 bg-white/90 dark:bg-[#080B10]/90 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/10 flex items-center justify-between px-5 shrink-0 z-30 sticky top-0">
+        <div className="md:hidden h-16 bg-white/85 dark:bg-[#080B10]/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-4 shrink-0 z-40 sticky top-0">
           <div className="flex items-center gap-2.5">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
             <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
             <Link
               href="/hotels"
-              className="p-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 rounded-full transition-colors"
+              className="p-1.5 text-zinc-500 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/10 rounded-full transition-colors"
             >
-              <Search className="h-5 w-5" />
+              <Search className="h-4 w-4" />
             </Link>
-            <img
-              src={user?.photoURL || avatarFallback}
-              alt="Profile"
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = avatarFallback;
-              }}
-              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-white/15 object-cover"
-            />
+            <TopBarUserPill compact onLogout={handleLogout} />
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
               className="p-1.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"
             >
-              <Menu className="h-6 w-6" />
+              <Menu className="h-5 w-5" />
             </button>
           </div>
         </div>
 
         {/* DESKTOP TOP BAR */}
-        <header className="hidden md:flex h-20 bg-white/85 dark:bg-[#070A0F]/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/10 items-center justify-between px-10 z-20 shrink-0 sticky top-0">
+        <header className="hidden md:flex h-20 bg-white/85 dark:bg-[#070A0F]/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 items-center justify-between px-10 z-40 shrink-0 sticky top-0">
           <div className="flex items-center gap-4">
             <Link
               href="/hotels"
-              className="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-all"
+              className="inline-flex items-center gap-2 rounded-full border border-zinc-200/80 dark:border-white/15 bg-zinc-50 dark:bg-white/[0.06] hover:bg-zinc-100 dark:hover:bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-200 hover:text-zinc-950 dark:hover:text-white transition-all"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               Back to Stays
             </Link>
-            <div className="h-5 w-px bg-zinc-200 dark:bg-white/10" />
+            <div className="h-5 w-px bg-zinc-300/60 dark:bg-white/15" />
             <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 font-mono">
               <span className="text-emerald-600 dark:text-emerald-400 font-bold">PARTNER</span>
               <span>/</span>
@@ -819,9 +936,10 @@ function PartnerHotelContent() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="relative flex items-center gap-3 px-2.5 py-2 rounded-full">
+            <LiquidGlassSurface borderRadius={999} blur={11} distortionScale={-120} className="!absolute inset-0 h-full w-full pointer-events-none" />
             {lowestRate !== null && (
-              <div className="hidden lg:flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-50 dark:bg-emerald-500/10 px-4 py-1.5 text-xs">
+              <div className="relative z-10 hidden lg:flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-50/80 dark:bg-emerald-500/15 px-4 py-1.5 text-xs">
                 <span className="text-zinc-600 dark:text-zinc-300">From</span>
                 <span className="font-black text-emerald-700 dark:text-emerald-400 font-mono">
                   {symbol}
@@ -830,24 +948,9 @@ function PartnerHotelContent() {
                 <span className="text-zinc-500 dark:text-zinc-400">/ night</span>
               </div>
             )}
-            <img
-              src={user?.photoURL || avatarFallback}
-              alt="Profile"
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = avatarFallback;
-              }}
-              className="h-9 w-9 rounded-full border border-zinc-200 dark:border-white/15 object-cover"
-            />
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Log Out"
-              className="flex items-center justify-center h-9 w-9 rounded-full text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            <div className="relative z-10">
+              <TopBarUserPill embedded onLogout={handleLogout} />
+            </div>
           </div>
         </header>
 
@@ -1900,28 +2003,27 @@ function PartnerHotelContent() {
                       </div>
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={
-                        isBookingLoading ||
-                        isCheckingAvailability ||
-                        isRoomCurrentlyOccupied ||
-                        hasInvalidDateRange
-                      }
-                      className={`w-full py-4 rounded-full font-extrabold text-xs uppercase tracking-widest transition-all flex justify-center items-center gap-2 cursor-pointer ${
-                        isRoomCurrentlyOccupied || hasInvalidDateRange
-                          ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 cursor-not-allowed"
-                          : "bg-emerald-500 dark:bg-emerald-400 text-white dark:text-zinc-950 hover:bg-emerald-600 dark:hover:bg-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.25)] disabled:opacity-50"
-                      }`}
-                    >
-                      {isBookingLoading || isCheckingAvailability ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <>
-                          <CreditCard className="h-4 w-4" /> Pay with Razorpay
-                        </>
-                      )}
-                    </button>
+                    <div className="flex justify-center pt-1">
+                      <SlideCommit
+                        label="Slide to pay"
+                        doneLabel="Opening Razorpay"
+                        errorLabel="Payment failed"
+                        disabled={
+                          isBookingLoading ||
+                          isCheckingAvailability ||
+                          isRoomCurrentlyOccupied ||
+                          hasInvalidDateRange
+                        }
+                        onConfirm={() => handleInitiatePayment()}
+                        trackColor="#262626"
+                        handleColor="#f5f5f5"
+                        successColor="#10b981"
+                        dangerColor="#ef4444"
+                        width={300}
+                        height={56}
+                        radius={28}
+                      />
+                    </div>
                   </form>
                 </>
               )}
@@ -1959,10 +2061,14 @@ function PartnerHotelContent() {
                     <h3 className="font-bold text-zinc-900 dark:text-white text-base tracking-tight truncate max-w-[210px]">
                       {decodedHotelName}
                     </h3>
-                    <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest mt-0.5 flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
-                      Direct Host Concierge
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setIsE2eeModalOpen(true)}
+                      className="text-[10px] font-bold uppercase tracking-widest mt-0.5 flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      End-to-End Encrypted
+                    </button>
                   </div>
                 </div>
                 <button
@@ -1982,22 +2088,37 @@ function PartnerHotelContent() {
                     </div>
                     <p className="text-sm font-bold text-zinc-900 dark:text-white mb-1">Start a conversation</p>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Ask the property about early check-in, parking, or group amenities.
+                      Messages and documents sent here are end-to-end encrypted with the hotel host.
                     </p>
                   </div>
                 ) : (
                   chatMessages.map((msg) => {
                     const isMe = msg.senderId === user?.uid;
+                    const dec = decryptedHotelMsgs[msg.id];
+                    const bodyText =
+                      msg.e2eeVersion === 2
+                        ? dec?.decryptFailed
+                          ? "🔒 Sent from an earlier session"
+                          : dec?.text ?? (msg.ciphertext ? "Unlocking message..." : "")
+                        : msg.text;
                     return (
                       <div key={msg.id} className={`flex ${isMe ? "justify-end" : "justify-start"}`}>
                         <div
-                          className={`px-4 py-3 rounded-2xl max-w-[85%] ${
+                          className={`px-4 py-3 rounded-2xl max-w-[85%] space-y-2 ${
                             isMe
                               ? "bg-emerald-500 dark:bg-emerald-400 text-white dark:text-zinc-950 rounded-br-sm"
                               : "bg-zinc-100 dark:bg-white/10 text-zinc-900 dark:text-white rounded-bl-sm border border-zinc-200 dark:border-white/10"
                           }`}
                         >
-                          <p className="text-sm font-medium leading-relaxed">{msg.text}</p>
+                          {msg.attachment && (
+                            <EncryptedChatAttachmentView
+                              attachment={msg.attachment}
+                              aesKey={dec?.msgKey || null}
+                              isMe={isMe}
+                              compact
+                            />
+                          )}
+                          {bodyText && <p className="text-sm font-medium leading-relaxed break-words">{bodyText}</p>}
                           {msg.timestamp && (
                             <p
                               className={`text-[10px] font-mono mt-1.5 text-right ${
@@ -2017,28 +2138,76 @@ function PartnerHotelContent() {
                 )}
               </div>
 
+              {pendingChatFile && (
+                <div className="px-4 py-2 border-t border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#0A0E14] flex items-center justify-between text-xs">
+                  <span className="truncate font-bold flex items-center gap-1.5">
+                    <Lock className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                    {pendingChatFile.name}
+                  </span>
+                  <button type="button" onClick={() => setPendingChatFile(null)} className="text-rose-500 font-bold ml-2">
+                    Remove
+                  </button>
+                </div>
+              )}
+
               <form
                 onSubmit={handleSendHotelMessage}
-                className="p-4 border-t border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#0A0E14] flex gap-2.5 shrink-0"
+                className="p-4 border-t border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-[#0A0E14] flex items-center gap-2 shrink-0"
               >
+                <input
+                  ref={chatFileInputRef}
+                  type="file"
+                  accept="image/*,.pdf,.doc,.docx,.txt,.csv,.xlsx,.xls"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f && f.size > 10 * 1024 * 1024) {
+                      toast.error("File exceeds 10 MB limit.");
+                      e.target.value = "";
+                      return;
+                    }
+                    if (f) setPendingChatFile(f);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => chatFileInputRef.current?.click()}
+                  title="Attach encrypted PDF, image, or doc (max 10 MB)"
+                  className="p-2.5 rounded-full text-zinc-500 hover:text-emerald-500 hover:bg-zinc-200/60 dark:hover:bg-white/10 transition-colors shrink-0"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </button>
                 <input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Message property host..."
-                  className="flex-1 bg-white dark:bg-black/60 border border-zinc-200 dark:border-white/15 rounded-full px-5 py-3 text-sm text-zinc-900 dark:text-white outline-none focus:border-emerald-500 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
+                  placeholder="Encrypted message to host..."
+                  className="flex-1 min-w-0 bg-white dark:bg-black/60 border border-zinc-200 dark:border-white/15 rounded-full px-4 py-2.5 text-sm text-zinc-900 dark:text-white outline-none focus:border-emerald-500 placeholder:text-zinc-400 dark:placeholder:text-zinc-500"
                 />
                 <button
                   type="submit"
-                  disabled={!chatInput.trim()}
+                  disabled={(!chatInput.trim() && !pendingChatFile) || isSendingChat}
                   className="h-11 w-11 bg-emerald-500 dark:bg-emerald-400 hover:bg-emerald-600 dark:hover:bg-emerald-300 text-white dark:text-zinc-950 rounded-full flex items-center justify-center transition-all shrink-0 disabled:opacity-40 cursor-pointer"
                 >
-                  <Send className="h-4 w-4" />
+                  {isSendingChat ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </button>
               </form>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
+
+      {user && (
+        <E2eeModal
+          isOpen={isE2eeModalOpen}
+          onClose={() => setIsE2eeModalOpen(false)}
+          uid={user.uid}
+          myKeyId={myIdentity?.keyId}
+          scopeTitle={`Hotel Chat: ${decodedHotelName}`}
+          statusText="Active AES-256-GCM encryption enabled automatically for your concierge conversation."
+          onKeyRestored={() => setKeyRestoreTick((t) => t + 1)}
+        />
+      )}
     </div>
   );
 }

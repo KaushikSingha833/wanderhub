@@ -7,6 +7,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -15,7 +16,13 @@ import {
 import { db } from "../lib/firebase";
 import { deleteCloudinaryAssetIfUnused } from "../lib/tripCleanup";
 import { uploadFileToCloudinary } from "../lib/cloudinaryClient";
+import {
+  EncryptedTextPayload,
+  ensureIdentityKeyPair,
+  unwrapTripRoomKey,
+} from "../lib/e2ee";
 import ConfirmDialog from "./ConfirmDialog";
+import EncryptedChatAttachmentView from "./EncryptedChatAttachment";
 import {
   Download,
   ExternalLink,
@@ -43,6 +50,9 @@ interface VaultDoc {
   bytes: number;
   uploadedBy: string;
   uploadedByName: string;
+  encrypted?: boolean;
+  fileIv?: string;
+  encMeta?: EncryptedTextPayload;
   createdAt?: any;
 }
 
@@ -84,8 +94,26 @@ export default function TravelVault({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [docToDelete, setDocToDelete] = useState<VaultDoc | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [tripRoomKey, setTripRoomKey] = useState<CryptoKey | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    ensureIdentityKeyPair(user.uid)
+      .then(() => getDoc(doc(db, "trips", tripId, "e2ee_keys", user.uid)))
+      .then((snap) => {
+        if (!active || !snap.exists()) return null;
+        return unwrapTripRoomKey(tripId, user.uid, snap.data());
+      })
+      .then((key) => {
+        if (active && key) setTripRoomKey(key);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [tripId, user.uid]);
 
   useEffect(() => {
     const q = query(
@@ -379,7 +407,7 @@ export default function TravelVault({
                 className="rounded-3xl border border-zinc-200 dark:border-white/10 bg-white/70 dark:bg-zinc-900/50 p-4 flex flex-col justify-between gap-4 shadow-sm"
               >
                 <div className="flex items-start gap-3.5">
-                  {isImage ? (
+                  {isImage && !item.encrypted ? (
                     <a
                       href={item.url}
                       target="_blank"
@@ -428,6 +456,28 @@ export default function TravelVault({
                   </div>
                 </div>
 
+                {item.encrypted ? (
+                  <div className="space-y-2 pt-2 border-t border-zinc-200/70 dark:border-white/5">
+                    <EncryptedChatAttachmentView
+                      attachment={item}
+                      aesKey={tripRoomKey}
+                      isMe={false}
+                      compact
+                    />
+                    {isOwner && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setDocToDelete(item)}
+                          title="Delete document"
+                          className="p-2 rounded-full text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-200/70 dark:border-white/5">
                   <div className="flex items-center gap-2">
                     <a
@@ -465,6 +515,7 @@ export default function TravelVault({
                     </button>
                   )}
                 </div>
+                )}
               </div>
             );
           })}

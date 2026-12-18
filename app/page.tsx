@@ -17,19 +17,24 @@ import {
 } from "firebase/auth";
 import { auth, db } from "./lib/firebase";
 import { Map, Calendar, Plus, PlaneTakeoff, Globe, Clock, User as UserIcon, Users, LogOut, Menu, X, ArrowRight, ArrowLeft, Archive, Lock, Mail, Eye, EyeOff, Sparkles, Building2, AlertCircle, ShieldCheck, Zap, Loader2, CheckCircle2, Info, AlertTriangle } from "lucide-react";
-import TripWrappedModal from "./components/TripWrappedModal";
+import dynamic from "next/dynamic";
 import LandingPage from "./components/LandingPage";
 import LoadingWidget from "./components/LoadingWidget";
 import SmartRecommendations from "./components/SmartRecommendations";
 import PendingInvitesBanner from "./components/PendingInvitesBanner";
 import AeroBrandWordmark from "./components/AeroBrandWordmark";
 import AeroDashboardHub from "./components/AeroDashboardHub";
+import NotificationBell from "./components/NotificationBell";
+import LiquidGlassSurface from "./components/LiquidGlassSurface";
+import TopBarUserPill from "./components/TopBarUserPill";
 import { cleanupTripDocumentsOnExpiry } from "./lib/tripCleanup";
 import {
   fetchPastTravelBuddies,
   inviteTravelerToTrip,
   TravelBuddy,
 } from "./lib/tripInvites";
+
+const TripWrappedModal = dynamic(() => import("./components/TripWrappedModal"), { ssr: false });
 
 interface Trip {
   id: string;
@@ -1241,69 +1246,77 @@ export default function Home() {
         <div className="absolute top-0 left-1/4 w-[800px] h-[300px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none z-0"></div>
 
         {/* MOBILE TOP BAR */}
-        <div className="md:hidden h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0">
+        <div className="md:hidden h-16 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-4 shrink-0 z-40 sticky top-0">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
             <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
             {/* ✨ TRIP WRAPPED BUTTON */}
-            {completedWrapTrip && (
+            {completedWrapTrip?.members?.includes(user.uid) && (
               <button 
+                aria-label="View Trip Wrapped"
                 onClick={() => setIsWrapOpen(true)}
-                className="flex items-center justify-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 p-2 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105"
+                className="flex items-center justify-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 p-2 rounded-full transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105"
               >
                 <Zap className="h-4 w-4" />
               </button>
             )}
-            <img 
-              src={user.photoURL || fallbackAvatar} 
-              alt="Profile" 
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.onerror = null; 
-                e.currentTarget.src = fallbackAvatar;
-              }}
-              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-sm" 
-            />
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"><Menu className="h-6 w-6" /></button>
+            <TopBarUserPill compact />
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"><Menu className="h-5 w-5" /></button>
           </div>
         </div>
 
-        {/* DESKTOP HEADER (PRO GLASS) */}
-        <header className="hidden md:flex h-24 items-center justify-end px-12 z-20 shrink-0 sticky top-0 transition-all">
-          <div className="flex items-center gap-4 bg-white/80 dark:bg-zinc-900/50 backdrop-blur-3xl border border-zinc-200 dark:border-white/5 px-2.5 py-2.5 rounded-[2rem] shadow-lg dark:shadow-2xl">
-            {completedWrapTrip && (
-              <button 
-                onClick={() => setIsWrapOpen(true)}
-                className="flex items-center justify-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 p-2.5 rounded-full transition-all animate-pulse shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105 hover:bg-emerald-500/30 ml-2"
-                title="View Trip Wrapped"
-              >
-                <Zap className="h-4 w-4" />
-              </button>
-            )}
-            <button onClick={() => setIsJoinModalOpen(true)} className="flex items-center text-zinc-600 dark:text-zinc-400 px-5 py-2 rounded-full font-bold hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 transition-all text-sm tracking-wide">
-              <Users className="h-4 w-4 mr-2" /> Join
-            </button>
-            <button onClick={() => setIsModalOpen(true)} className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-6 py-2 rounded-full font-black hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-md dark:shadow-[0_0_20px_rgba(255,255,255,0.15)] text-sm tracking-wide active:scale-95">
-              <Plus className="h-4 w-4 mr-2" /> Plan Route
-            </button>
-            <div className="h-6 w-px bg-zinc-200 dark:bg-white/10 mx-2"></div>
-            <img 
-              src={user.photoURL || fallbackAvatar} 
-              alt="Profile" 
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.onerror = null; 
-                e.currentTarget.src = fallbackAvatar;
-              }}
-              className="h-9 w-9 rounded-full border border-zinc-200 dark:border-white/10 object-cover shadow-inner ml-1" 
+        {/* DESKTOP HEADER (LIQUID GLASS) */}
+        <header className="hidden md:flex h-24 items-center justify-end px-12 z-40 shrink-0 sticky top-0 transition-all">
+          <div className="relative px-2.5 py-2.5 rounded-[2rem]">
+            <LiquidGlassSurface
+              borderRadius={32}
+              borderWidth={0.07}
+              brightness={52}
+              opacity={0.92}
+              blur={11}
+              distortionScale={-130}
+              displace={0.5}
+              saturation={1.35}
+              className="!absolute inset-0 h-full w-full pointer-events-none"
             />
-            <button onClick={() => signOut(auth)} className="text-zinc-500 hover:text-rose-500 dark:hover:text-rose-400 transition-colors p-2 rounded-full hover:bg-rose-500/10 mr-1" title="Disconnect">
-              <LogOut className="h-4 w-4" />
-            </button>
+            <div className="relative z-10 flex items-center gap-4">
+              {completedWrapTrip?.members?.includes(user.uid) && (
+                <button 
+                  aria-label="View Trip Wrapped"
+                  onClick={() => setIsWrapOpen(true)}
+                  className="flex items-center justify-center bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 p-2.5 rounded-full transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:scale-105 hover:bg-emerald-500/30 ml-2"
+                  title="View Trip Wrapped"
+                >
+                  <Zap className="h-4 w-4" />
+                  <span className="ml-1.5 mr-1 text-sm font-bold">Wrapped</span>
+                </button>
+              )}
+              <button onClick={() => setIsJoinModalOpen(true)} className="flex items-center text-zinc-700 dark:text-zinc-300 px-5 py-2 rounded-full font-bold hover:text-zinc-950 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-all text-sm tracking-wide">
+                <Users className="h-4 w-4 mr-2" /> Join
+              </button>
+              <button onClick={() => setIsModalOpen(true)} className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 px-6 py-2 rounded-full font-black hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-md dark:shadow-[0_0_20px_rgba(255,255,255,0.15)] text-sm tracking-wide active:scale-95">
+                <Plus className="h-4 w-4 mr-2" /> Plan Route
+              </button>
+              <div className="h-6 w-px bg-zinc-300/60 dark:bg-white/15 mx-2"></div>
+              <NotificationBell />
+              <img 
+                src={user.photoURL || fallbackAvatar} 
+                alt="Profile" 
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  e.currentTarget.onerror = null; 
+                  e.currentTarget.src = fallbackAvatar;
+                }}
+                className="h-9 w-9 rounded-full border border-zinc-200 dark:border-white/15 object-cover shadow-inner ml-1" 
+              />
+              <button onClick={() => signOut(auth)} className="text-zinc-500 hover:text-rose-500 dark:hover:text-rose-400 transition-colors p-2 rounded-full hover:bg-rose-500/10 mr-1" title="Disconnect">
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -1717,19 +1730,11 @@ export default function Home() {
       )}
 
       {/* ✨ TRIP WRAPPED MODAL */}
-      {completedWrapTrip && (
+      {isWrapOpen && completedWrapTrip?.members?.includes(user.uid) && (
         <TripWrappedModal
-          isOpen={isWrapOpen}
+          isOpen
+          tripId={completedWrapTrip.id}
           onClose={() => setIsWrapOpen(false)}
-          tripData={{
-            title: completedWrapTrip.title,
-            memberCount: completedWrapTrip.members?.length || 1,
-            distanceKm: 3420, 
-            totalSpend: 42800, 
-            topHotelName: "The Grand Basecamp",
-            topHotelVotes: 4,
-            activitiesCount: 12
-          }}
         />
       )}
 

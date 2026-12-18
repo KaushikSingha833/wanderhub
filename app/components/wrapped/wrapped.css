@@ -1,0 +1,729 @@
+@font-face {
+  font-family: "Aero Sans";
+  src: url("/wrapped/geist-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Aero Type";
+  src: url("/wrapped/geist-mono-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Aero Italic";
+  src: url("/wrapped/instrument-serif-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+.aw-dialog,
+.aw-dialog * {
+  box-sizing: border-box;
+}
+.aw-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  background: #070e16;
+  color: #f6f6ec;
+  border: 0;
+  font:
+    500 16px/1.35 "Aero Sans",
+    Arial,
+    sans-serif;
+  overscroll-behavior: contain;
+  color-scheme: dark;
+  overflow: auto;
+}
+.aw-dialog::backdrop {
+  background: #081219;
+}
+.aw-dialog :is(h1, h2, p) {
+  margin: 0;
+}
+.aw-dialog button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.aw-dialog button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.aw-dialog button:not(:disabled):active {
+  transform: scale(0.95);
+}
+.aw-dialog :is(button, input):focus-visible {
+  outline: 3px solid #ffbd68;
+  outline-offset: 3px;
+}
+.aw-dialog .aw-sr {
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.aw-stage {
+  text-align: left;
+  --accent: #9ff9cb;
+  --glow: #19565b;
+  isolation: isolate;
+  min-height: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(48px, 8vw, 150px);
+  padding: 24px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 68% 48%, var(--glow), transparent 64%), #070e16;
+  color: #fffaf2;
+}
+.aw-crew {
+  --accent: #deff7e;
+  --glow: #50318a;
+}
+.aw-route {
+  --glow: #215753;
+  --accent: #aaf5c5;
+}
+.aw-stay {
+  --glow: #833d3a;
+  --accent: #ffca88;
+}
+.aw-spend {
+  --glow: #29496a;
+}
+.aw-orbit {
+  position: absolute;
+  inset: -55%;
+  z-index: -1;
+  background: repeating-radial-gradient(
+    ellipse at 5% 66%,
+    transparent 0 37px,
+    #ffffff0a 38px 39px,
+    transparent 40px 55px
+  );
+  transform: rotate(-33deg) scaleY(0.65);
+  pointer-events: none;
+  mask-image: linear-gradient(100deg, #000, transparent 46%, #000);
+}
+.aw-sidebar {
+  width: clamp(252px, 25vw, 364px);
+  padding: 12px 0;
+}
+.aw-logo {
+  width: 83px;
+  height: auto;
+  display: block;
+}
+.aw-kicker,
+.aw-top > span,
+.aw-bottom > span,
+.aw-export > p {
+  display: flex;
+  align-items: center;
+  font:
+    500 12px/1 "Aero Type",
+    monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.aw-kicker {
+  color: var(--accent);
+  gap: 16px;
+}
+.aw-kicker .aw-logo {
+  box-sizing: content-box;
+  border-right: 1px solid #ffffff50;
+  padding-right: 16px;
+  color: #fff;
+}
+.aw-sidebar h1 {
+  font-size: clamp(38px, 4.7vw, 72px);
+  letter-spacing: -0.065em;
+  line-height: 1.05;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: clamp(21px, 5vh, 70px) 0 12px;
+  padding-bottom: 0.07em;
+}
+.aw-sidebar p {
+  font-size: 15px;
+  color: #c0ced0;
+}
+.aw-sidebar nav {
+  display: grid;
+  gap: 5px;
+  margin: clamp(24px, 5vh, 66px) 0;
+}
+.aw-sidebar button {
+  justify-content: start;
+  gap: 16px;
+  min-height: clamp(42px, 6.2vh, 63px);
+  font-weight: 540;
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  border: 1px solid transparent;
+  color: #d0d5d7;
+  padding: 0 20px;
+  border-radius: 16px;
+}
+.aw-sidebar button > span {
+  margin-left: auto;
+  font:
+    500 12px "Aero Type",
+    monospace;
+  opacity: 0.68;
+}
+.aw-sidebar button:hover {
+  background: #ffffff0e;
+}
+.aw-sidebar button[aria-current] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 23%, transparent);
+}
+.aw-tips {
+  display: flex;
+  align-items: center;
+  color: #b7c1c3;
+  font-size: 13px;
+  gap: 4px;
+}
+.aw-tips span {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff35;
+  border-radius: 6px;
+  width: 27px;
+  height: 23px;
+}
+.aw-tips span + span {
+  margin-right: 8px;
+}
+.aw-frame {
+  --aw-current: 0;
+  --control: #ffffff17;
+  --line: #ffffff37;
+  position: relative;
+  width: min(506px, calc((100dvh - 48px) * 0.5625), 52vw);
+  aspect-ratio: 9/16;
+  border-radius: 30px;
+  contain: layout paint;
+  container-type: inline-size;
+  flex: none;
+  box-shadow:
+    0 0 0 1px #ffffff29,
+    0 30px 90px #0007;
+  overflow: hidden;
+  user-select: none;
+  background: #0a252e;
+}
+.aw-route .aw-frame,
+.aw-stay .aw-frame {
+  color: #17292b;
+  --control: #ffffff43;
+  --line: #1230393d;
+}
+.aw-stay .aw-frame {
+  color: #45152d;
+}
+.aw-stay .aw-bottom {
+  color: white;
+  --control: #ffffff20;
+  --line: #ffffff42;
+}
+.aw-gesture,
+.aw-art {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  touch-action: pinch-zoom;
+  display: block;
+  -webkit-touch-callout: none;
+}
+.aw-gesture {
+  cursor: pointer;
+}
+.aw-progress,
+.aw-top,
+.aw-bottom,
+.aw-themes,
+.aw-save,
+.aw-spend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.aw-progress,
+.aw-top,
+.aw-bottom {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 5.2%;
+  gap: 1.4cqw;
+}
+.aw-progress {
+  top: 0.7%;
+  gap: 1cqw;
+}
+.aw-progress button {
+  height: 5.3cqw;
+  flex: 1;
+}
+.aw-progress span {
+  width: 100%;
+  height: max(2px, 0.69cqw);
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+  overflow: hidden;
+}
+.aw-progress i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+}
+.aw-top {
+  top: 4.05%;
+}
+.aw-top .aw-logo {
+  width: 19cqw;
+}
+.aw-top > span {
+  margin: 0 auto 0 2cqw;
+  font-size: 2.65cqw;
+  letter-spacing: 0.045em;
+  opacity: 0.85;
+}
+.aw-frame :is(.aw-top, .aw-bottom, .aw-save) button {
+  border-radius: 50%;
+  height: 10.4cqw;
+  width: 10.4cqw;
+  background: var(--control);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+}
+.aw-frame :is(.aw-top, .aw-bottom, .aw-save) button:hover {
+  background: #ffffff40;
+}
+.aw-frame button svg {
+  width: 5.2cqw;
+  height: 5.2cqw;
+}
+.aw-bottom {
+  bottom: 3.35%;
+}
+.aw-bottom > span {
+  font-size: 3cqw;
+  font-weight: 650;
+}
+.aw-bottom button {
+  min-width: 12cqw;
+  min-height: 12cqw;
+}
+.aw-bottom button:last-child {
+  background: #fff7e5;
+  color: #0a2b31;
+}
+.aw-bottom button:last-child:hover {
+  background: var(--accent);
+}
+.aw-export {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background: radial-gradient(ellipse at 55% 41%, #14575b, transparent 72%), #071822;
+  padding: 20.3cqw 5.5cqw 3.6cqw;
+}
+.aw-export h2 {
+  letter-spacing: -0.06em;
+  line-height: 1.07;
+  font-size: 8.2cqw;
+  font-weight: 650;
+}
+.aw-export em {
+  color: var(--accent);
+  font:
+    italic 400 1.25em/1 "Aero Italic",
+    Georgia,
+    serif;
+  letter-spacing: -0.035em;
+}
+.aw-export > p {
+  font-size: 2.65cqw;
+  color: #d4dbd8;
+  letter-spacing: 0.085em;
+}
+.aw-export canvas {
+  display: block;
+  height: 84cqw;
+  width: 47.25cqw;
+  border-radius: 3.2cqw;
+  box-shadow:
+    0 12px 24px #0006,
+    0 0 0 1px #ffffff59;
+  margin: 1.3cqw 0;
+}
+.aw-themes,
+.aw-save,
+.aw-spend {
+  width: 100%;
+  gap: 1.3cqw;
+}
+.aw-themes button {
+  flex: 1;
+  font-size: 3.05cqw;
+  letter-spacing: -0.025em;
+  font-weight: 580;
+  gap: 1cqw;
+  border: 1px solid #ffffff30;
+  border-radius: 10cqw;
+  height: 9.2cqw;
+}
+.aw-themes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #ffffff15;
+}
+.aw-themes span {
+  display: grid;
+  place-items: center;
+  width: 4.1cqw;
+  height: 4.1cqw;
+  background: linear-gradient(30deg, #ffc464, #29dbbf, #137780);
+  border-radius: 50%;
+}
+.aw-themes span svg {
+  width: 3cqw;
+  height: 3cqw;
+  color: #fff;
+}
+.aw-themes button:nth-child(2) span {
+  background: linear-gradient(30deg, #ffd785, #f56d52, #a34168);
+}
+.aw-themes button:nth-child(3) span {
+  background: linear-gradient(30deg, #f6f4e8, #836fe1, #354183);
+}
+.aw-spend {
+  font-size: 3.5cqw;
+  padding: 0 1cqw;
+  min-height: 8cqw;
+  cursor: pointer;
+}
+.aw-spend input {
+  cursor: pointer;
+  appearance: none;
+  padding: 0.8cqw;
+  width: 10cqw;
+  height: 6cqw;
+  border-radius: 10cqw;
+  background: #ffffff40;
+  margin: 0;
+}
+.aw-spend input:before {
+  content: "";
+  display: block;
+  border-radius: 50%;
+  width: 4.4cqw;
+  height: 4.4cqw;
+  background: #fff;
+}
+.aw-spend input:checked {
+  background: var(--accent);
+}
+.aw-spend input:checked:before {
+  background: #0b2529;
+  transform: translateX(4cqw);
+}
+.aw-save button {
+  min-width: 12cqw;
+  min-height: 12cqw;
+}
+.aw-save button:not(:first-child) {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 3.7cqw;
+  font-weight: 680;
+  border-radius: 20cqw;
+}
+.aw-save button.aw-download {
+  background: var(--accent);
+  color: #0a2529;
+}
+.aw-save button.aw-download:hover {
+  background: white;
+}
+.aw-status {
+  font-size: 2.95cqw;
+  letter-spacing: 0.005em;
+  color: #c3d1d4;
+  text-align: center;
+}
+.aw-notice {
+  min-height: 100%;
+  padding: 30px;
+  display: flex;
+  gap: 20px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 34%, #134b50, transparent 70%), #070e16;
+}
+.aw-notice h2 {
+  font-weight: 620;
+  font-size: clamp(24px, 4vw, 42px);
+  letter-spacing: -0.04em;
+}
+.aw-notice p {
+  max-width: 390px;
+  color: #d2dedf;
+}
+.aw-notice button {
+  padding: 12px 22px;
+  border-radius: 40px;
+  background: #ffffff17;
+}
+.aw-notice .aw-primary {
+  background: #a8ffce;
+  color: #0a2529;
+}
+@media (min-width: 761px) and (max-height: 670px) {
+  .aw-sidebar h1 {
+    margin: 15px 0 5px;
+    font-size: 35px;
+  }
+  .aw-sidebar nav {
+    margin: 15px 0 0;
+    gap: 0;
+  }
+  .aw-tips {
+    display: none;
+  }
+}
+@media (max-width: 760px), (max-height: 530px) {
+  .aw-sidebar {
+    display: none;
+  }
+  .aw-stage {
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background: #071822;
+  }
+  .aw-frame {
+    width: min(100vw, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.5625));
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+.aw-crew .aw-bottom {
+  color: #291534;
+  --control: #ffffff55;
+  --line: #29153442;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .aw-frame {
+    height: min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 222vw);
+    background: linear-gradient(#02292f 0 28%, #041f2d 72% 100%);
+  }
+  .aw-crew .aw-frame {
+    background: linear-gradient(#311a61 0 28%, #af87fc 72% 100%);
+  }
+  .aw-route .aw-frame {
+    background: linear-gradient(#9de8bd 0 28%, #67d6b0 72% 100%);
+  }
+  .aw-stay .aw-frame {
+    background: linear-gradient(#ff886c 0 28%, #4b1733 72% 100%);
+  }
+  .aw-spend .aw-frame {
+    background: linear-gradient(#151c38 0 28%, #10132a 72% 100%);
+  }
+  .aw-art {
+    margin: auto;
+    height: 177.778cqw;
+    mask-image: linear-gradient(transparent, black 5%, black 95%, transparent);
+  }
+  .aw-export canvas {
+    height: min(102cqw, calc(100% - 68cqw));
+    width: auto;
+    aspect-ratio: 9/16;
+  }
+  .aw-progress button {
+    height: max(21px, 5.3cqw);
+  }
+  .aw-top {
+    top: max(29px, 4.05%);
+  }
+  .aw-top button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+@media (max-height: 530px) and (min-width: 550px) and (orientation: landscape) {
+  .aw-frame {
+    width: min(95vw, 640px);
+    height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 280px;
+    aspect-ratio: auto;
+    background: #071822 !important;
+    color: #fff !important;
+  }
+  .aw-gesture {
+    width: calc(100dvh * 0.5625);
+    max-width: 48%;
+    left: 0;
+  }
+  .aw-art {
+    object-fit: contain;
+    mask-image: none;
+  }
+  .aw-top,
+  .aw-progress,
+  .aw-bottom {
+    left: 50%;
+    right: 2%;
+    gap: 6px;
+    color: #fff !important;
+  }
+  .aw-top {
+    top: 31px;
+  }
+  .aw-top > span {
+    font-size: 11px;
+  }
+  .aw-top .aw-logo {
+    width: 61px;
+  }
+  .aw-progress button {
+    height: 24px;
+  }
+  .aw-bottom {
+    bottom: 24%;
+  }
+  .aw-bottom > span {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .aw-frame :is(.aw-top, .aw-bottom, .aw-save) button {
+    height: 36px;
+    width: 36px;
+    min-height: 36px;
+    min-width: 36px;
+  }
+  .aw-frame button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .aw-export {
+    padding: 78px 2% 12px 50%;
+  }
+  .aw-export canvas {
+    position: absolute;
+    left: 2%;
+    top: 2.5%;
+    height: 93%;
+    width: auto;
+    border-radius: 10px;
+  }
+  .aw-export h2 {
+    font-size: 26px;
+  }
+  .aw-export > p {
+    display: none;
+  }
+  .aw-themes button {
+    font-size: 12px;
+    height: 32px;
+  }
+  .aw-themes span {
+    width: 12px;
+    height: 12px;
+  }
+  .aw-themes span svg {
+    width: 9px;
+    height: 9px;
+  }
+  .aw-save button:not(:first-child),
+  .aw-spend {
+    font-size: 13px;
+  }
+  .aw-spend {
+    min-height: 30px;
+  }
+  .aw-spend input {
+    width: 38px;
+    height: 22px;
+    padding: 3px;
+  }
+  .aw-spend input:before {
+    width: 16px;
+    height: 16px;
+  }
+  .aw-spend input:checked:before {
+    transform: translateX(16px);
+  }
+  .aw-status {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aw-art,
+  .aw-export {
+    animation: aw-reveal 0.52s cubic-bezier(0.18, 0.7, 0.19, 1) both;
+  }
+  .aw-notice .aw-logo {
+    animation: aw-pulse 2s infinite alternate;
+  }
+  @keyframes aw-reveal {
+    from {
+      opacity: 0.45;
+      transform: translateY(3%) scale(1.12) rotate(2deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes aw-pulse {
+    to {
+      opacity: 0.55;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aw-dialog button {
+    transition: none;
+  }
+}

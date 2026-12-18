@@ -14,7 +14,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { sendGroupNotification } from "./notifications";
+import { dispatchWebPush, sendGroupNotification } from "./notifications";
 
 export interface PendingInvite {
   key: string;
@@ -164,8 +164,15 @@ export async function inviteTravelerToTrip({
         isRead: false,
         status: "pending",
         tripId: trip.id,
+        link: `/trips/${trip.id}`,
         inviterName,
         createdAt: serverTimestamp(),
+      });
+      void dispatchWebPush([targetUid], {
+        title: trip.title,
+        message: `${inviterName} invited you to join "${trip.title}"`,
+        link: `/trips/${trip.id}`,
+        tag: `invite-${trip.id}`,
       });
       inAppSent = true;
     } catch (err) {

@@ -2,6 +2,8 @@
 import Sidebar from "../components/Sidebar";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
+import TopBarUserPill from "../components/TopBarUserPill";
+import LiquidGlassSurface from "../components/LiquidGlassSurface";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect } from "react";
@@ -23,7 +25,61 @@ const DynamicRadarMap = dynamic(() => import('../components/RadarMap'), {
   )
 });
 
-interface Trip { id: string; title: string; }
+interface Trip {
+  id: string;
+  title: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+const parseCalendarDateUtc = (dateStr?: string): Date | null => {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return null;
+  const [y, m, d] = dateStr.trim().split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() + 1 !== m ||
+    dt.getUTCDate() !== d
+  ) {
+    return null;
+  }
+  return dt;
+};
+
+const formatLocalYmd = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
+const formatCalendarRange = (startStr?: string, endStr?: string): string => {
+  const s = parseCalendarDateUtc(startStr);
+  const e = parseCalendarDateUtc(endStr);
+  if (!s && !e) return "";
+  if (s && e) {
+    const sameYear = s.getUTCFullYear() === e.getUTCFullYear();
+    const startFmt = s.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: sameYear ? undefined : "numeric",
+      timeZone: "UTC",
+    });
+    const endFmt = e.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    return `${startFmt} – ${endFmt}`;
+  }
+  return (s || e)!.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+};
 interface Activity {
   id: string;
   tripId: string;
@@ -94,7 +150,12 @@ export default function ItinerariesPage() {
       where("status", "==", "active")
     );
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const tripsData = snapshot.docs.map(doc => ({ id: doc.id, title: doc.data().title }));
+      const tripsData = snapshot.docs.map(doc => ({
+        id: doc.id,
+        title: doc.data().title,
+        startDate: doc.data().startDate || "",
+        endDate: doc.data().endDate || "",
+      }));
       setTrips(tripsData);
       if (tripsData.length > 0 && !selectedTripId) {
         setSelectedTripId(tripsData[0].id);
@@ -228,11 +289,11 @@ export default function ItinerariesPage() {
     
     setIsAiLoading(true);
     try {
+      const currentTrip = trips.find(t => t.id === selectedTripId);
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
-      const startDate = tomorrow.toISOString().split('T')[0];
-
-      const currentTrip = trips.find(t => t.id === selectedTripId);
+      const startDate = currentTrip?.startDate || formatLocalYmd(tomorrow);
+      const endDate = currentTrip?.endDate || "";
       const destination = currentTrip ? currentTrip.title : "";
       
       const contextualPrompt = `Destination: ${destination}. Request: ${aiPrompt}`;
@@ -240,7 +301,7 @@ export default function ItinerariesPage() {
       const response = await fetch('/api/generate-itinerary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: contextualPrompt, startDate: startDate })
+        body: JSON.stringify({ prompt: contextualPrompt, startDate, endDate })
       });
       
       const data = await response.json();
@@ -413,77 +474,63 @@ export default function ItinerariesPage() {
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
         <div className="absolute top-0 left-1/4 w-[800px] h-[300px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none z-0"></div>
         
-        <div className="md:hidden h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-16 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-4 shrink-0 z-40 sticky top-0 transition-colors">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
             <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
-          <div className="flex items-center gap-2">
-            <img 
-              src={user.photoURL || fallbackAvatar} 
-              alt="Profile" 
-              referrerPolicy="no-referrer"
-              onError={(e) => {
-                e.currentTarget.onerror = null; 
-                e.currentTarget.src = fallbackAvatar;
-              }}
-              className="h-8 w-8 rounded-full border border-zinc-200 dark:border-white/10 object-cover shadow-sm" 
-            />
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
+          <div className="flex items-center gap-1.5">
+            <TopBarUserPill compact onLogout={() => signOut(auth)} />
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><Menu className="h-5 w-5" /></button>
           </div>
         </div>
 
-        <header className="h-auto md:h-24 py-4 md:py-0 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 flex flex-col md:flex-row md:items-center justify-between px-6 md:px-12 z-20 print:hidden shrink-0 gap-4 sticky top-0 transition-all">
+        <header className="h-auto md:h-24 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 py-3 md:py-0 flex flex-col md:flex-row md:items-center justify-between px-4 md:px-10 z-40 print:hidden shrink-0 gap-3 sticky top-0 transition-all">
           <div>
             <h2 className="text-2xl font-black text-zinc-900 dark:text-white hidden md:block tracking-tighter">Master Schedule</h2>
-            <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 hidden md:block mt-0.5">Plan and track your group journey.</p>
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hidden md:block mt-0.5">
+              {(() => {
+                const activeTrip = trips.find((t) => t.id === selectedTripId);
+                const range = activeTrip ? formatCalendarRange(activeTrip.startDate, activeTrip.endDate) : "";
+                return range ? `Planned trip dates: ${range}` : "Plan and track your group journey.";
+              })()}
+            </p>
           </div>
           
-          <div className="flex flex-wrap items-center gap-3 md:gap-5 w-full md:w-auto justify-between md:justify-end">
-            <div className="relative flex-1 md:flex-none group">
-              <MapIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 group-hover:text-emerald-500 transition-colors pointer-events-none" />
+          <div className="relative flex flex-wrap items-center gap-2.5 md:gap-3 w-full md:w-auto justify-between md:justify-end md:px-2.5 md:py-2 md:rounded-full">
+            <LiquidGlassSurface borderRadius={999} blur={11} distortionScale={-120} className="hidden md:block !absolute inset-0 h-full w-full pointer-events-none" />
+            <div className="relative z-10 flex-1 md:flex-none group">
+              <MapIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500 group-hover:text-emerald-500 transition-colors pointer-events-none" />
               <select 
                 value={selectedTripId} 
                 onChange={(e) => setSelectedTripId(e.target.value)}
-                className="w-full appearance-none border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-full pl-10 pr-10 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-zinc-50 dark:bg-zinc-900 font-bold text-zinc-900 dark:text-white transition-all cursor-pointer max-w-[200px] md:max-w-[240px] truncate"
+                className="w-full appearance-none border border-zinc-200/80 dark:border-white/15 hover:border-emerald-500/40 rounded-full pl-9 pr-9 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-zinc-50 dark:bg-zinc-900/80 font-bold text-zinc-900 dark:text-white transition-all cursor-pointer max-w-[190px] md:max-w-[210px] truncate"
               >
                 {trips.length === 0 ? <option>No trips found</option> : trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
               </select>
-              <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
+              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400 pointer-events-none" />
             </div>
 
-            <div className="flex items-center gap-2 md:gap-3">
+            <div className="relative z-10 flex items-center gap-2">
               <button 
                 onClick={() => setShowAiModal(true)} 
                 disabled={trips.length === 0} 
-                className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-5 py-2.5 rounded-full font-bold hover:opacity-90 transition-all disabled:opacity-50 shadow-sm text-sm active:scale-95 group"
+                className="flex items-center bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-4 py-2 rounded-full font-bold hover:opacity-90 transition-all disabled:opacity-50 shadow-sm text-sm active:scale-95 group"
               >
-                <Sparkles className="h-4 w-4 md:mr-2 text-emerald-400 dark:text-emerald-600 transition-colors" /> <span className="hidden md:inline">Magic Plan</span>
+                <Sparkles className="h-4 w-4 md:mr-1.5 text-emerald-400 dark:text-emerald-600 transition-colors" /> <span className="hidden md:inline">Magic Plan</span>
               </button>
 
-              <button onClick={handleExportCalendar} disabled={activities.length === 0} className="flex items-center bg-transparent border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 px-4 py-2.5 rounded-full font-bold hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all disabled:opacity-50 text-sm active:scale-95 group" title="Sync to Calendar">
-                <CalendarPlus className="h-4 w-4 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors md:mr-2" /> <span className="hidden lg:inline">Sync</span>
+              <button onClick={handleExportCalendar} disabled={activities.length === 0} className="flex items-center bg-zinc-100/80 dark:bg-white/5 border border-zinc-200/80 dark:border-white/10 text-zinc-700 dark:text-zinc-200 px-3.5 py-2 rounded-full font-bold hover:bg-zinc-200/70 dark:hover:bg-white/10 transition-all disabled:opacity-50 text-sm active:scale-95 group" title="Sync to Calendar">
+                <CalendarPlus className="h-4 w-4 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors lg:mr-1.5" /> <span className="hidden lg:inline">Sync</span>
               </button>
-              <button onClick={() => window.print()} disabled={activities.length === 0} className="flex items-center bg-transparent border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 px-4 py-2.5 rounded-full font-bold hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all disabled:opacity-50 text-sm active:scale-95 group" title="Print Itinerary">
-                <Printer className="h-4 w-4 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors md:mr-2" /> <span className="hidden lg:inline">Print</span>
+              <button onClick={() => window.print()} disabled={activities.length === 0} className="flex items-center bg-zinc-100/80 dark:bg-white/5 border border-zinc-200/80 dark:border-white/10 text-zinc-700 dark:text-zinc-200 px-3.5 py-2 rounded-full font-bold hover:bg-zinc-200/70 dark:hover:bg-white/10 transition-all disabled:opacity-50 text-sm active:scale-95 group" title="Print Itinerary">
+                <Printer className="h-4 w-4 group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors lg:mr-1.5" /> <span className="hidden lg:inline">Print</span>
               </button>
 
-              <div className="hidden md:flex ml-2 border-l border-zinc-200 dark:border-zinc-800 pl-4 items-center gap-3">
-                <img 
-                  src={user.photoURL || fallbackAvatar} 
-                  alt="Profile" 
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null; 
-                    e.currentTarget.src = fallbackAvatar;
-                  }}
-                  className="h-10 w-10 rounded-full border border-zinc-200 dark:border-zinc-800 object-cover shadow-inner" 
-                />
-                <button onClick={() => signOut(auth)} className="text-zinc-400 hover:text-rose-500 transition-colors p-2 rounded-full hover:bg-rose-50 dark:hover:bg-rose-500/10" title="Log Out">
-                  <LogOut className="h-5 w-5" />
-                </button>
+              <div className="hidden md:flex items-center border-l border-zinc-300/60 dark:border-white/15 pl-3 ml-1">
+                <TopBarUserPill embedded onLogout={() => signOut(auth)} />
               </div>
 
             </div>
@@ -609,15 +656,26 @@ export default function ItinerariesPage() {
                     </div>
 
                     {sortedDates.map((date, index) => {
-                      const dateObj = new Date(date);
-                      const weekday = dateObj.toLocaleDateString('en-US', { weekday: 'long' });
-                      const dateNum = dateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+                      const activeTrip = trips.find((t) => t.id === selectedTripId);
+                      const dateObj = parseCalendarDateUtc(date);
+                      const startObj = parseCalendarDateUtc(activeTrip?.startDate);
+                      const weekday = dateObj
+                        ? dateObj.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+                        : date;
+                      const dateNum = dateObj
+                        ? dateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+                        : "";
+                      let dayBadge = `Day ${index + 1}`;
+                      if (dateObj && startObj) {
+                        const diffDays = Math.round((dateObj.getTime() - startObj.getTime()) / 86400000);
+                        dayBadge = diffDays >= 0 ? `Day ${diffDays + 1}` : "Pre-Trip";
+                      }
 
                       return (
                         <div key={date} className="relative z-10">
                           <div className="sticky top-0 bg-[#FDFDFD]/90 dark:bg-black/80 backdrop-blur-3xl print:bg-transparent z-30 pt-6 pb-4 mb-8 flex flex-col md:flex-row md:items-center gap-2 md:gap-4 md:ml-1 border-b border-zinc-200 dark:border-white/5 -mt-6">
-                            <div className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 px-4 py-1.5 rounded-full text-[10px] font-bold tracking-widest uppercase inline-block w-max">Day {index + 1}</div>
-                            <h3 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">{weekday}, <span className="text-zinc-400 dark:text-zinc-500">{dateNum}</span></h3>
+                            <div className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 px-4 py-1.5 rounded-full text-[10px] font-bold tracking-widest uppercase inline-block w-max">{dayBadge}</div>
+                            <h3 className="text-2xl md:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">{weekday}{dateNum ? "," : ""} {dateNum && <span className="text-zinc-400 dark:text-zinc-500">{dateNum}</span>}</h3>
                           </div>
 
                           <div className="space-y-6 md:pl-[5.5rem]">
@@ -765,7 +823,13 @@ export default function ItinerariesPage() {
               </div>
               <div>
                 <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tight">AI Trip Architect</h2>
-                <p className="text-zinc-500 dark:text-zinc-400 text-[10px] font-bold uppercase tracking-widest mt-1">Powered by AERO Intelligence</p>
+                <p className="text-zinc-500 dark:text-zinc-400 text-[10px] font-bold uppercase tracking-widest mt-1">
+                  {(() => {
+                    const activeTrip = trips.find((t) => t.id === selectedTripId);
+                    const range = activeTrip ? formatCalendarRange(activeTrip.startDate, activeTrip.endDate) : "";
+                    return range ? `Scheduling for ${range}` : "Powered by AERO Intelligence";
+                  })()}
+                </p>
               </div>
             </div>
 

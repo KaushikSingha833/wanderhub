@@ -2,6 +2,8 @@
 import Sidebar from "../components/Sidebar";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
+import TopBarUserPill from "../components/TopBarUserPill";
+import LiquidGlassSurface from "../components/LiquidGlassSurface";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -10,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { collection, addDoc, onSnapshot, query, where, orderBy, doc, deleteDoc, getDoc } from "firebase/firestore"; 
 import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
 import { auth, db } from "../lib/firebase"; 
+import { sendGroupNotification } from "../lib/notifications";
 import { useCurrency } from "../lib/useCurrency";
 import { calculateParticipantExpenseAllocation } from "../lib/fairTripMath";
 import { fromMinorUnits, toMinorUnits } from "../lib/currency";
@@ -103,6 +106,14 @@ export default function ExpensesPage() {
         paidById: user.uid, 
         createdAt: new Date()
       });
+      void sendGroupNotification(
+        selectedTripId,
+        user.uid,
+        expPayer.trim(),
+        `Logged expense "${expTitle.trim()}"`,
+        "expense",
+        "/expenses"
+      );
       setExpTitle(""); setExpAmount(""); setIsAdding(false);
     } catch (error) { console.error("Error adding:", error); setIsAdding(false); }
   };
@@ -236,7 +247,7 @@ export default function ExpensesPage() {
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
         
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-16 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-4 shrink-0 z-40 sticky top-0 transition-colors">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
@@ -244,27 +255,22 @@ export default function ExpensesPage() {
             <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
           
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-xs shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden shrink-0">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-              ) : (
-                user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-              )}
-            </div>
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors -mr-1"><Menu className="h-6 w-6" /></button>
+          <div className="flex items-center gap-1.5">
+            <TopBarUserPill compact onLogout={handleLogout} />
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1.5 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors -mr-1"><Menu className="h-5 w-5" /></button>
           </div>
         </div>
 
-        <header className="h-auto md:h-24 py-4 md:py-0 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex flex-col md:flex-row md:items-center justify-between px-6 md:px-12 z-20 shrink-0 gap-4 sticky top-0 transition-all">
+        <header className="h-auto md:h-24 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 py-3 md:py-0 flex flex-col md:flex-row md:items-center justify-between px-4 md:px-10 z-40 shrink-0 gap-3 sticky top-0 transition-all">
           <div>
             <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter hidden md:block">Group Finances</h2>
-            <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400 hidden md:block mt-0.5">Track, split, and settle up easily.</p>
+            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 hidden md:block mt-0.5">Track, split, and settle up easily.</p>
           </div>
           
-          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-4 md:gap-6 w-full md:w-auto">
-            <div className="relative w-full md:w-auto group">
-              <select value={selectedTripId} onChange={(e) => setSelectedTripId(e.target.value)} className="w-full md:w-64 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded-full pl-5 pr-10 py-3 md:py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-zinc-50 dark:bg-zinc-900 font-bold text-zinc-900 dark:text-white transition-all cursor-pointer appearance-none shadow-sm">
+          <div className="relative flex flex-col md:flex-row items-stretch md:items-center gap-3 md:gap-4 w-full md:w-auto md:px-2.5 md:py-2 md:rounded-full">
+            <LiquidGlassSurface borderRadius={999} blur={11} distortionScale={-120} className="hidden md:block !absolute inset-0 h-full w-full pointer-events-none" />
+            <div className="relative z-10 w-full md:w-auto group">
+              <select value={selectedTripId} onChange={(e) => setSelectedTripId(e.target.value)} className="w-full md:w-56 border border-zinc-200/80 dark:border-white/15 hover:border-emerald-500/40 rounded-full pl-5 pr-10 py-2.5 md:py-2 text-sm outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 bg-zinc-50 dark:bg-zinc-900/80 font-bold text-zinc-900 dark:text-white transition-all cursor-pointer appearance-none shadow-sm">
                 {trips.length === 0 ? <option>No trips found</option> : trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
               </select>
               <div className="absolute inset-y-0 right-4 flex items-center pointer-events-none">
@@ -272,24 +278,8 @@ export default function ExpensesPage() {
               </div>
             </div>
 
-            <div className="hidden md:block h-8 w-px bg-zinc-200 dark:bg-zinc-800/80"></div>
-
-            <div className="hidden md:flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-                ) : (
-                  user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-                )}
-              </div>
-
-              <button 
-                onClick={handleLogout} 
-                title="Log Out"
-                className="flex items-center justify-center h-10 w-10 rounded-full text-zinc-400 dark:text-zinc-500 hover:text-rose-500 dark:hover:text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-all"
-              >
-                <LogOut className="h-[22px] w-[22px]" strokeWidth={2} />
-              </button>
+            <div className="relative z-10 hidden md:flex items-center border-l border-zinc-300/60 dark:border-white/15 pl-3">
+              <TopBarUserPill embedded onLogout={handleLogout} />
             </div>
           </div>
         </header>

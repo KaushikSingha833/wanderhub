@@ -2,10 +2,12 @@
 import Sidebar from "../components/Sidebar";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
+import TopBarUserPill from "../components/TopBarUserPill";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import SlideCommit from "../components/SlideCommit";
 import Link from "next/link";
 import { collection, onSnapshot, query, where, addDoc, getDoc, doc } from "firebase/firestore"; 
 import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
@@ -52,6 +54,7 @@ const AIRPORT_DATABASE = [
 
 export default function FlightsPage() {
   const router = useRouter();
+  const checkoutFormRef = useRef<HTMLFormElement>(null);
   const { symbol } = useCurrency();
   const { user, isAuthLoading } = useTravelerAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -275,11 +278,18 @@ export default function FlightsPage() {
     setBookingStep("PASSENGER");
   };
 
-  const handlePaymentAndBooking = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePaymentAndBooking = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+
+    if (checkoutFormRef.current && !checkoutFormRef.current.reportValidity()) {
+      throw new Error("Please complete all required passenger details.");
+    }
 
     const isScriptLoaded = await loadRazorpayScript();
-    if (!isScriptLoaded) return showAlert("Razorpay SDK failed to load. Check your internet connection.", "error");
+    if (!isScriptLoaded) {
+      showAlert("Razorpay SDK failed to load. Check your internet connection.", "error");
+      throw new Error("Razorpay SDK failed to load.");
+    }
 
     const amountInINR = convertUSDToINR(selectedOffer.total_amount);
     const amountInPaise = amountInINR * 100;
@@ -290,7 +300,10 @@ export default function FlightsPage() {
         body: JSON.stringify({ amount: amountInPaise })
       });
       const orderData = await orderRes.json();
-      if (orderData.error) return showAlert("Error creating Razorpay Order: " + orderData.error, "error");
+      if (orderData.error) {
+        showAlert("Error creating Razorpay Order: " + orderData.error, "error");
+        throw new Error(orderData.error);
+      }
 
       const options = {
         key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_SZpnRvlSEBfADP",
@@ -357,6 +370,7 @@ export default function FlightsPage() {
     } catch (err) {
       console.error(err);
       showAlert("Payment initialization failed.", "error");
+      throw err;
     }
   };
 
@@ -474,49 +488,25 @@ export default function FlightsPage() {
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
         <div className="absolute top-[-10%] right-[-10%] w-[500px] h-[500px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none"></div>
 
-        <div className="md:hidden h-20 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-16 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-4 shrink-0 z-40 sticky top-0 transition-colors">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
             </div>
             <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-xs shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden shrink-0">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-              ) : (
-                user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-              )}
-            </div>
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors -mr-1"><Menu className="h-6 w-6" /></button>
+          <div className="flex items-center gap-1.5">
+            <TopBarUserPill compact onLogout={handleLogout} />
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1.5 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors -mr-1"><Menu className="h-5 w-5" /></button>
           </div>
         </div>
 
-        <header className="hidden md:flex h-24 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800 items-center justify-between px-12 z-20 shrink-0 sticky top-0 transition-all">
+        <header className="hidden md:flex h-24 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 items-center justify-between px-10 z-40 shrink-0 sticky top-0 transition-all">
           <div>
             <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter">Flight Hub</h2>
             <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1">Search flights and manage boarding passes.</p>
           </div>
-          <div className="flex items-center gap-6">
-            <div className="h-8 w-px bg-zinc-200 dark:bg-zinc-800/80"></div>
-            <div className="flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-                ) : (
-                  user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-                )}
-              </div>
-              <button 
-                onClick={handleLogout} 
-                title="Log Out"
-                className="flex items-center justify-center h-10 w-10 rounded-full text-zinc-400 dark:text-zinc-500 hover:text-rose-500 dark:hover:text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-all"
-              >
-                <LogOut className="h-[22px] w-[22px]" strokeWidth={2} />
-              </button>
-            </div>
-          </div>
+          <TopBarUserPill onLogout={handleLogout} />
         </header>
 
         <main className="flex-1 overflow-y-auto p-6 pb-28 md:p-12 custom-scrollbar relative z-10">
@@ -950,7 +940,7 @@ export default function FlightsPage() {
                       </div>
                     </div>
 
-                    <form onSubmit={handlePaymentAndBooking} className="space-y-6">
+                    <form ref={checkoutFormRef} onSubmit={handlePaymentAndBooking} className="space-y-6">
                       {passengerDetails.map((p, idx) => (
                         <div key={idx} 
                           onMouseMove={(e) => {
@@ -1008,9 +998,21 @@ export default function FlightsPage() {
                             {symbol} {convertUSDToINR(selectedOffer.total_amount).toLocaleString()}
                           </p>
                         </div>
-                        <button type="submit" className="w-full md:w-auto bg-emerald-500 text-zinc-950 px-10 py-5 rounded-full font-bold text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:bg-emerald-400 transition-all active:scale-95 flex items-center justify-center">
-                          Secure Checkout &rarr;
-                        </button>
+                        <div className="w-full md:w-auto flex justify-center">
+                          <SlideCommit
+                            label="Slide to pay"
+                            doneLabel="Checkout ready"
+                            errorLabel="Payment failed"
+                            onConfirm={() => handlePaymentAndBooking()}
+                            trackColor="#262626"
+                            handleColor="#f5f5f5"
+                            successColor="#10b981"
+                            dangerColor="#ef4444"
+                            width={280}
+                            height={56}
+                            radius={28}
+                          />
+                        </div>
                       </div>
                     </form>
                   </div>

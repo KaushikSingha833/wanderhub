@@ -5,6 +5,7 @@ import Link from "next/link";
 import Sidebar from "../components/Sidebar";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import LoadingWidget from "../components/LoadingWidget";
+import TopBarUserPill from "../components/TopBarUserPill";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 import {
   ArrowRight,
@@ -113,22 +114,29 @@ export default function AboutPage() {
       />
 
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        {/* Mobile Top Bar */}
-        <header className="md:hidden h-16 px-4 flex items-center justify-between border-b border-zinc-200 dark:border-white/10 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-xl shrink-0 z-30">
+        {/* Top Bar */}
+        <header className="h-16 md:h-20 px-4 md:px-10 border-b border-zinc-200/80 dark:border-white/10 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl flex items-center justify-between shrink-0 z-40 sticky top-0">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center shadow-sm">
+            <div className="md:hidden h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-950" />
             </div>
-            <AeroBrandWordmark className="h-[16px] w-auto text-zinc-900 dark:text-white" />
+            <AeroBrandWordmark className="md:hidden h-[16px] w-auto text-zinc-900 dark:text-white" />
+            <div className="hidden md:block">
+              <h2 className="text-xl font-black tracking-tighter text-zinc-900 dark:text-white">About AERO</h2>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Adaptive group travel operating system</p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setIsMobileMenuOpen(true)}
-            aria-label="Open navigation"
-            className="p-2 rounded-xl border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-200"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <TopBarUserPill />
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open navigation"
+              className="md:hidden p-2 rounded-xl border border-zinc-200/70 dark:border-white/15 text-zinc-700 dark:text-zinc-200"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 overflow-y-auto custom-scrollbar relative z-10 pb-28 md:pb-16">

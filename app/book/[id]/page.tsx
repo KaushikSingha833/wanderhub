@@ -5,6 +5,7 @@ import { doc, getDoc, addDoc, collection } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase"; 
 import { Loader2, ShieldCheck, MapPin, IndianRupee, CreditCard, Building2, CheckCircle2, Smartphone, X, Calendar, Users, Sparkles } from "lucide-react";
 import Link from "next/link";
+import SlideCommit from "../../components/SlideCommit";
 
 export default function BookingCheckoutPage() {
   const params = useParams();
@@ -67,11 +68,11 @@ export default function BookingCheckoutPage() {
     const user = auth.currentUser;
     if (!user) {
       alert("Please log in to book this room!");
-      return;
+      throw new Error("Not signed in");
     }
     if (!checkIn || !checkOut) {
       alert("Please select check-in and check-out dates.");
-      return;
+      throw new Error("Missing dates");
     }
 
     setIsBooking(true);
@@ -89,6 +90,7 @@ export default function BookingCheckoutPage() {
     } catch (error) {
       console.error("Error initiating checkout:", error);
       alert("Failed to process checkout.");
+      throw error;
     } finally {
       setIsBooking(false);
     }
@@ -102,11 +104,11 @@ export default function BookingCheckoutPage() {
   };
 
   // CONFIRM UTR PAYMENT
-  const handleConfirmUpiPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmUpiPayment = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (utrNumber.length < 12) {
       alert("Please enter a valid 12-digit UTR.");
-      return;
+      throw new Error("Invalid UTR");
     }
     await processBooking(utrNumber);
   };
@@ -285,13 +287,22 @@ export default function BookingCheckoutPage() {
                 </div>
               </div>
 
-              <button 
-                onClick={handleInitiateCheckout}
-                disabled={isBooking || !checkIn || !checkOut}
-                className="w-full bg-emerald-500 text-white dark:text-zinc-950 font-bold py-4 rounded-full shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 disabled:shadow-none flex items-center justify-center text-xs uppercase tracking-widest active:scale-95 relative z-10"
-              >
-                {isBooking ? <Loader2 className="h-5 w-5 animate-spin" /> : <><CreditCard className="h-4 w-4 mr-2" /> Book Now</>}
-              </button>
+              <div className="flex justify-center relative z-10">
+                <SlideCommit
+                  label="Slide to book & pay"
+                  doneLabel="Checkout ready"
+                  errorLabel="Check dates & retry"
+                  disabled={isBooking || !checkIn || !checkOut}
+                  onConfirm={() => handleInitiateCheckout()}
+                  trackColor="#262626"
+                  handleColor="#f5f5f5"
+                  successColor="#10b981"
+                  dangerColor="#ef4444"
+                  width={280}
+                  height={56}
+                  radius={28}
+                />
+              </div>
             </div>
           </div>
 
@@ -357,9 +368,22 @@ export default function BookingCheckoutPage() {
                   />
                 </div>
 
-                <button type="submit" disabled={isBooking || utrNumber.length < 12} className="w-full bg-emerald-500 text-zinc-950 font-bold text-xs uppercase tracking-widest py-4 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 disabled:shadow-none flex justify-center items-center mb-3 active:scale-95">
-                  {isBooking ? <Loader2 className="h-5 w-5 animate-spin" /> : "Confirm Booking"}
-                </button>
+                <div className="flex justify-center mb-3">
+                  <SlideCommit
+                    label="Slide to confirm"
+                    doneLabel="Paid"
+                    errorLabel="Payment failed"
+                    disabled={isBooking || utrNumber.length < 12}
+                    onConfirm={() => handleConfirmUpiPayment()}
+                    trackColor="#262626"
+                    handleColor="#f5f5f5"
+                    successColor="#10b981"
+                    dangerColor="#ef4444"
+                    width={280}
+                    height={56}
+                    radius={28}
+                  />
+                </div>
                 
                 <button type="button" onClick={() => setPaymentStep("SELECT")} className="w-full text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 text-[10px] font-bold uppercase tracking-widest py-3 transition-colors text-center">
                   &larr; Go Back

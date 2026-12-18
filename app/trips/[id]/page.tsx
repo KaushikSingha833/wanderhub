@@ -12,6 +12,8 @@ import TravelVault from "../../components/TravelVault";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import TravelerBioModal, { TravelerProfile } from "../../components/TravelerBioModal";
 import LoadingWidget from "../../components/LoadingWidget";
+import LiquidGlassSurface from "../../components/LiquidGlassSurface";
+import TopBarUserPill from "../../components/TopBarUserPill";
 import PackingSuggestionsModal from "../../components/PackingSuggestionsModal";
 import TripCrewInvitePanel from "../../components/TripCrewInvitePanel";
 import AeroNowView from "../../components/AeroNowView";
@@ -334,7 +336,7 @@ export default function TripDetails() {
 
   const openAddModal = () => {
     setEditingActivityId(null);
-    setActTitle(""); setActType("activity"); setActDate(""); setActTime("");
+    setActTitle(""); setActType("activity"); setActDate(trip?.startDate || ""); setActTime("");
     setActLocation(""); setActNotes(""); setActTrackingNum("");
     setActOpeningTime(""); setActClosingTime(""); setActWalkMins("");
     setActTransitMins(""); setActDependsOnId("");
@@ -384,6 +386,18 @@ export default function TripDetails() {
           ...extraFields,
           createdAt: new Date() 
         });
+      }
+      if (user) {
+        void sendGroupNotification(
+          tripId,
+          user.uid,
+          user.displayName || "Crew member",
+          editingActivityId
+            ? `Updated itinerary event "${actTitle}" (${actDate} ${actTime})`
+            : `Added itinerary event "${actTitle}" (${actDate} ${actTime})`,
+          "trip",
+          `/trips/${tripId}`
+        );
       }
       setActTitle(""); setActLocation(""); setActNotes(""); setActTrackingNum("");
       setIsActivityModalOpen(false);
@@ -525,15 +539,28 @@ export default function TripDetails() {
   return (
     <div className="min-h-screen bg-[#FDFDFD] dark:bg-black font-sans text-zinc-900 dark:text-zinc-100 pb-24 selection:bg-emerald-500/30 transition-colors duration-300">
       
-      <div className="relative h-[40vh] md:h-[50vh] w-full bg-black overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={tripImageUrl} alt={trip.title} className="absolute inset-0 w-full h-full object-cover opacity-50 transition-opacity" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent transition-colors"></div>
+      <div className="relative h-[40vh] md:h-[50vh] w-full bg-black">
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={tripImageUrl} alt={trip.title} className="absolute inset-0 w-full h-full object-cover opacity-50 transition-opacity" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent transition-colors"></div>
+        </div>
         
-        <div className="absolute top-0 w-full p-6 flex justify-between items-center z-20">
-          <button onClick={() => router.push('/')} className="flex items-center text-[10px] font-bold uppercase tracking-widest text-zinc-300 bg-white/5 hover:bg-white/10 hover:text-white backdrop-blur-3xl px-6 py-3 rounded-full transition-all border border-white/10 shadow-lg active:scale-95">
-            <ArrowLeft className="h-4 w-4 mr-2" /> Dashboard
+        <div className="absolute top-0 w-full p-5 sm:p-6 flex justify-between items-center z-40">
+          <button onClick={() => router.push('/')} className="relative flex items-center text-[10px] font-bold uppercase tracking-widest text-zinc-200 hover:text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-full transition-all active:scale-95">
+            <LiquidGlassSurface
+              tone="dark"
+              borderRadius={999}
+              borderWidth={0.08}
+              blur={10}
+              distortionScale={-110}
+              className="!absolute inset-0 h-full w-full pointer-events-none"
+            />
+            <span className="relative z-10 flex items-center">
+              <ArrowLeft className="h-4 w-4 mr-2" /> Dashboard
+            </span>
           </button>
+          <TopBarUserPill tone="dark" />
         </div>
 
         <div className="absolute bottom-12 md:bottom-16 left-0 w-full px-6 md:px-12 z-20 max-w-7xl mx-auto">
@@ -541,16 +568,25 @@ export default function TripDetails() {
             <div>
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 backdrop-blur-md border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest mb-4 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
                 <Calendar className="h-3 w-3" /> 
-                {new Date(trip.startDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})} — {new Date(trip.endDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'})}
+                {new Date(trip.startDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})} — {new Date(trip.endDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'})}
               </div>
               <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter drop-shadow-2xl leading-tight">{trip.title}</h1>
             </div>
             
             <div className="flex items-center gap-4">
               {trip.inviteCode && (
-                <div className="bg-white/5 backdrop-blur-3xl border border-white/10 text-white px-6 py-4 rounded-3xl flex flex-col items-start shadow-xl cursor-copy hover:border-emerald-500/50 hover:bg-emerald-500/5 transition-all group" title="Copy to clipboard" onClick={() => navigator.clipboard.writeText(trip.inviteCode || "")}>
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 group-hover:text-emerald-400 transition-colors">Workspace Sync Code</span>
-                  <span className="font-black text-3xl tracking-[0.2em] uppercase mt-1 group-hover:text-white transition-colors">{trip.inviteCode}</span>
+                <div className="relative text-white px-6 py-4 rounded-3xl flex flex-col items-start cursor-copy transition-all group" title="Copy to clipboard" onClick={() => navigator.clipboard.writeText(trip.inviteCode || "")}>
+                  <LiquidGlassSurface
+                    tone="dark"
+                    borderRadius={24}
+                    borderWidth={0.07}
+                    blur={11}
+                    distortionScale={-140}
+                    displace={0.5}
+                    className="!absolute inset-0 h-full w-full pointer-events-none"
+                  />
+                  <span className="relative z-10 text-[10px] font-bold uppercase tracking-widest text-zinc-300 group-hover:text-emerald-400 transition-colors">Workspace Sync Code</span>
+                  <span className="relative z-10 font-black text-3xl tracking-[0.2em] uppercase mt-1 group-hover:text-white transition-colors">{trip.inviteCode}</span>
                 </div>
               )}
             </div>

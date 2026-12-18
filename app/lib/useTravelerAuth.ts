@@ -6,6 +6,7 @@ import { onAuthStateChanged, User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { clearOfflineDataForUser } from "./offlineDb";
+import { ensureIdentityKeyPair } from "./e2ee";
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -66,6 +67,7 @@ export function useTravelerAuth({
         // Ignore storage errors
       }
       setUser(currentUser);
+      void ensureIdentityKeyPair(currentUser.uid).catch(() => {});
 
       if (!redirectIfPartner) {
         setIsAuthLoading(false);

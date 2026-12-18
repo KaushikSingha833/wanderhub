@@ -3,6 +3,7 @@ import Sidebar from "../components/Sidebar";
 import AeroBrandWordmark from "../components/AeroBrandWordmark";
 import ChatTextureBackground from "../components/ChatTextureBackground";
 import LoadingWidget from "../components/LoadingWidget";
+import TopBarUserPill from "../components/TopBarUserPill";
 import { useTravelerAuth } from "../lib/useTravelerAuth";
 
 import { useState, useEffect } from "react";
@@ -75,7 +76,7 @@ export default function ChatHubPage() {
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
         <ChatTextureBackground />
 
-        <div className="md:hidden h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-6 shrink-0 z-30 sticky top-0 transition-colors">
+        <div className="md:hidden h-16 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-4 shrink-0 z-40 sticky top-0 transition-colors">
           <div className="flex items-center">
             <div className="h-8 w-8 bg-zinc-900 dark:bg-white rounded-full flex items-center justify-center mr-2 shadow-sm">
               <PlaneTakeoff className="h-4 w-4 text-white dark:text-zinc-900" />
@@ -83,42 +84,18 @@ export default function ChatHubPage() {
             <AeroBrandWordmark className="h-[18px] w-auto text-zinc-900 dark:text-white" />
           </div>
           
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-xs shadow-inner overflow-hidden">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-              ) : (
-                user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-              )}
-            </div>
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 -mr-2 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
+          <div className="flex items-center gap-1.5">
+            <TopBarUserPill compact onLogout={handleLogout} />
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1.5 -mr-1 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-full transition-colors"><Menu className="h-5 w-5" /></button>
           </div>
         </div>
 
-        <header className="hidden md:flex h-24 items-center justify-end px-12 z-20 shrink-0 sticky top-0 transition-all bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5">
-          <div className="flex items-center gap-6">
-            
-            <div className="h-8 w-px bg-zinc-200 dark:bg-white/10"></div>
-
-            <div className="flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-inner overflow-hidden">
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-                ) : (
-                  user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-                )}
-              </div>
-
-              <button 
-                onClick={handleLogout} 
-                title="Log Out"
-                className="flex items-center justify-center h-10 w-10 rounded-full text-zinc-500 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-all border border-transparent"
-              >
-                <LogOut className="h-[22px] w-[22px]" strokeWidth={2} />
-              </button>
-            </div>
-
+        <header className="hidden md:flex h-24 items-center justify-between px-10 z-40 shrink-0 sticky top-0 transition-all bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10">
+          <div>
+            <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter">Communications</h2>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1">End-to-end encrypted group chats.</p>
           </div>
+          <TopBarUserPill onLogout={handleLogout} />
         </header>
 
         <main className="flex-1 overflow-y-auto p-6 pb-28 md:p-12 custom-scrollbar relative z-10">

@@ -8,7 +8,8 @@ import Link from "next/link";
 import { onAuthStateChanged, signOut, User as FirebaseUser } from "firebase/auth";
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc, deleteDoc, arrayUnion, arrayRemove, setDoc } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase";
-import NotificationBell from "../../components/NotificationBell";
+import TopBarUserPill from "../../components/TopBarUserPill";
+import LiquidGlassSurface from "../../components/LiquidGlassSurface";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import TravelerBioModal, { TravelerProfile } from "../../components/TravelerBioModal";
 import LoadingWidget from "../../components/LoadingWidget";
@@ -16,27 +17,38 @@ import { sendGroupNotification } from "../../lib/notifications";
 import { cleanupTripDocumentsOnExpiry, deleteCloudinaryAssetIfUnused, isTripExpired } from "../../lib/tripCleanup";
 import { uploadFileToCloudinary } from "../../lib/cloudinaryClient";
 import { useTravelerAuth } from "../../lib/useTravelerAuth";
-import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, Plane, MessageSquare, Send, Loader2, ArrowLeft, Trash2, Smile, Check, CheckCheck, Clock, Eye, Info, History, LogOut, Paperclip, FileText, Download, ExternalLink, BookmarkPlus, Image as ImageIcon } from "lucide-react";
+import {
+  decryptAttachmentMetadata,
+  decryptText,
+  E2eePublicKeyRecord,
+  EncryptedChatAttachment,
+  encryptFileForUpload,
+  encryptText,
+  ensureIdentityKeyPair,
+  escrowTripRoomKey,
+  generateAesRoomKey,
+  getOrProvisionTripRoomKey,
+  IdentityKeyBundle,
+  unwrapTripRoomKey,
+  wrapTripKeyForMember,
+} from "../../lib/e2ee";
+import E2eeModal from "../../components/E2eeModal";
+import EncryptedChatAttachmentView from "../../components/EncryptedChatAttachment";
+import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, Plane, MessageSquare, Send, Loader2, ArrowLeft, Trash2, Smile, Check, CheckCheck, Clock, Eye, Info, History, LogOut, Paperclip, FileText, Image as ImageIcon, ShieldCheck, Lock } from "lucide-react";
 import EmojiPicker from 'emoji-picker-react';
-
-interface ChatAttachment {
-  url: string;
-  publicId: string;
-  resourceType: string;
-  fileName: string;
-  mimeType: string;
-  bytes: number;
-}
 
 interface Message {
   id: string;
   text: string;
+  ciphertext?: string;
+  iv?: string;
+  e2eeVersion?: number;
   senderId: string;
   senderName: string;
   createdAt: any;
   seenBy?: string[];
   reactions?: Record<string, string[]>;
-  attachment?: ChatAttachment;
+  attachment?: EncryptedChatAttachment;
   attachmentExpired?: boolean;
 }
 
@@ -77,12 +89,23 @@ export default function TripChatPage() {
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null);
   const [isDeletingMessage, setIsDeletingMessage] = useState(false);
   const [isExpiredTrip, setIsExpiredTrip] = useState(false);
+  const [tripMembers, setTripMembers] = useState<string[]>([]);
+  const [myIdentity, setMyIdentity] = useState<IdentityKeyBundle | null>(null);
+  const [tripRoomKey, setTripRoomKey] = useState<CryptoKey | null>(null);
+  const [keySyncStatus, setKeySyncStatus] = useState<"loading" | "ready" | "waiting">("loading");
+  const [memberPubKeys, setMemberPubKeys] = useState<Record<string, E2eePublicKeyRecord | null>>({});
+  const [keyDocsByUid, setKeyDocsByUid] = useState<Record<string, { recipientKeyId?: string }>>({});
+  const [decryptedTexts, setDecryptedTexts] = useState<Record<string, string>>({});
+  const [decryptFailedIds, setDecryptFailedIds] = useState<Record<string, boolean>>({});
+  const [isE2eeModalOpen, setIsE2eeModalOpen] = useState(false);
+  const [keyRestoreTick, setKeyRestoreTick] = useState(0);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const touchTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const activeMenuRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -95,10 +118,39 @@ export default function TripChatPage() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  // Dismiss message reaction/action menu cleanly when clicking/tapping anywhere else or pressing Escape
+  useEffect(() => {
+    if (!selectedMessageId) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      if (activeMenuRef.current && activeMenuRef.current.contains(e.target as Node)) {
+        return;
+      }
+      setSelectedMessageId(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedMessageId(null);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedMessageId]);
+
   useEffect(() => {
     if (!tripId || !user) return;
 
     let profileUnsubs: Array<() => void> = [];
+    let active = true;
+
+    ensureIdentityKeyPair(user.uid)
+      .then((bundle) => {
+        if (active) setMyIdentity(bundle);
+      })
+      .catch((err) => console.error("E2EE identity init error:", err));
 
     const fetchTrip = async () => {
       const tripDoc = await getDoc(doc(db, "trips", tripId));
@@ -118,11 +170,18 @@ export default function TripChatPage() {
         }
 
         const memberIds: string[] = Array.isArray(data.members) ? data.members : [];
+        if (active) setTripMembers(memberIds);
         profileUnsubs = memberIds.map((mUid) =>
           onSnapshot(
             doc(db, "users", mUid),
             (snap) => {
               const uData = snap.exists() ? snap.data() : {};
+              if (active) {
+                setMemberPubKeys((prev) => ({
+                  ...prev,
+                  [mUid]: (uData.e2eePublicKey as E2eePublicKeyRecord) || null,
+                }));
+              }
               if (mUid === user.uid && user.photoURL && !uData.photoURL) {
                 setDoc(
                   doc(db, "users", user.uid),
@@ -185,11 +244,148 @@ export default function TripChatPage() {
     });
 
     return () => {
+      active = false;
       unsubscribeMessages();
       unsubscribeTyping();
       profileUnsubs.forEach((unsub) => unsub());
     };
   }, [tripId, user, router]);
+
+  // Automatically initialize or fetch trip room encryption key with zero user setup
+  useEffect(() => {
+    if (!tripId || !user) return;
+    let active = true;
+
+    const resolveRoomKey = async () => {
+      // 1. Check fast server-escrowed room key (works seamlessly across any device/member immediately)
+      const escrowed = await getOrProvisionTripRoomKey(tripId);
+      if (!active) return;
+      if (escrowed) {
+        setTripRoomKey(escrowed);
+        setKeySyncStatus("ready");
+      }
+    };
+
+    void resolveRoomKey();
+
+    const unsubKeys = onSnapshot(
+      collection(db, "trips", tripId, "e2ee_keys"),
+      async (snapshot) => {
+        const byUid: Record<string, { recipientKeyId?: string }> = {};
+        let myKeyData: Record<string, unknown> | null = null;
+
+        snapshot.docs.forEach((d) => {
+          byUid[d.id] = { recipientKeyId: d.data()?.recipientKeyId };
+          if (d.id === user.uid) {
+            myKeyData = d.data();
+          }
+        });
+        if (active) setKeyDocsByUid(byUid);
+
+        if (myKeyData && myIdentity) {
+          try {
+            const unwrapped = await unwrapTripRoomKey(tripId, user.uid, myKeyData);
+            if (unwrapped && active) {
+              setTripRoomKey(unwrapped);
+              setKeySyncStatus("ready");
+              void escrowTripRoomKey(tripId, unwrapped);
+              return;
+            }
+          } catch {
+            // Fall back cleanly to escrowed key
+          }
+        }
+
+        // Ensure room key is always provisioned automatically without blocking chat
+        const autoKey = await getOrProvisionTripRoomKey(tripId);
+        if (autoKey && active) {
+          setTripRoomKey(autoKey);
+          setKeySyncStatus("ready");
+          return;
+        }
+
+        if (snapshot.empty && myIdentity && active) {
+          try {
+            const newRoomKey = await generateAesRoomKey();
+            await wrapTripKeyForMember(
+              tripId,
+              user.uid,
+              myIdentity.privateKey,
+              myIdentity.publicJwk,
+              user.uid,
+              { keyId: myIdentity.keyId, jwk: myIdentity.publicJwk, updatedAt: "" },
+              newRoomKey,
+              1
+            );
+            void escrowTripRoomKey(tripId, newRoomKey);
+            setTripRoomKey(newRoomKey);
+            setKeySyncStatus("ready");
+          } catch (err) {
+            console.error("Failed creating initial trip room key:", err);
+          }
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubKeys();
+    };
+  }, [tripId, user, myIdentity, keyRestoreTick]);
+
+  // Automatically wrap the trip room key for any member whose e2eePublicKey is ready or rotated
+  useEffect(() => {
+    if (!tripId || !user || !myIdentity || !tripRoomKey || tripMembers.length === 0) return;
+
+    tripMembers.forEach((mUid) => {
+      if (mUid === user.uid) return;
+      const pub = memberPubKeys[mUid];
+      if (!pub?.jwk || !pub?.keyId) return;
+      const existing = keyDocsByUid[mUid];
+      if (existing?.recipientKeyId === pub.keyId) return;
+
+      void wrapTripKeyForMember(
+        tripId,
+        user.uid,
+        myIdentity.privateKey,
+        myIdentity.publicJwk,
+        mUid,
+        pub,
+        tripRoomKey,
+        1
+      ).catch((err) => console.warn("Failed wrapping room key for member:", mUid, err));
+    });
+  }, [tripId, user, myIdentity, tripRoomKey, tripMembers, memberPubKeys, keyDocsByUid]);
+
+  // Decrypt E2EE text payloads whenever messages or room key update
+  useEffect(() => {
+    let active = true;
+    const run = async () => {
+      if (!tripRoomKey) return;
+      const nextTexts: Record<string, string> = {};
+      const nextFailed: Record<string, boolean> = {};
+
+      await Promise.all(
+        messages.map(async (msg) => {
+          if (msg.e2eeVersion !== 2 || !msg.ciphertext || !msg.iv) return;
+          try {
+            nextTexts[msg.id] = await decryptText(tripRoomKey, msg.iv, msg.ciphertext);
+          } catch {
+            nextFailed[msg.id] = true;
+          }
+        })
+      );
+
+      if (active) {
+        setDecryptedTexts(nextTexts);
+        setDecryptFailedIds(nextFailed);
+      }
+    };
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [messages, tripRoomKey]);
 
   const handleInputText = (text: string) => {
     setNewMessage(text);
@@ -232,17 +428,37 @@ export default function TripChatPage() {
     if (!msg.attachment || !user) return;
     try {
       const shortName = user.displayName?.split(' ')[0] || "Someone";
-      const isImage = msg.attachment.mimeType.startsWith("image/");
+      let resolvedName = msg.attachment.fileName || "Encrypted Document";
+      let resolvedMime = msg.attachment.mimeType || "application/octet-stream";
+
+      if (msg.attachment.encrypted && tripRoomKey) {
+        const meta = await decryptAttachmentMetadata(tripRoomKey, msg.attachment).catch(
+          () => null
+        );
+        if (meta) {
+          resolvedName = meta.fileName;
+          resolvedMime = meta.mimeType;
+        }
+      }
+      const isImage = resolvedMime.startsWith("image/");
+
       await addDoc(collection(db, "trips", tripId, "vault"), {
-        title: msg.attachment.fileName,
+        title: resolvedName,
         category: isImage ? "Ticket / Photo" : "Document",
         visibility: "group",
         url: msg.attachment.url,
         publicId: msg.attachment.publicId,
         resourceType: msg.attachment.resourceType,
-        fileName: msg.attachment.fileName,
-        mimeType: msg.attachment.mimeType,
+        fileName: resolvedName,
+        mimeType: resolvedMime,
         bytes: msg.attachment.bytes,
+        ...(msg.attachment.encrypted
+          ? {
+              encrypted: true,
+              fileIv: msg.attachment.fileIv,
+              encMeta: msg.attachment.encMeta,
+            }
+          : {}),
         uploadedBy: user.uid,
         uploadedByName: shortName,
         createdAt: serverTimestamp(),
@@ -257,6 +473,16 @@ export default function TripChatPage() {
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!newMessage.trim() && !pendingFile) || !user || isUploadingFile) return;
+
+    const activeRoomKey = tripRoomKey || (await getOrProvisionTripRoomKey(tripId));
+    if (!activeRoomKey) {
+      setUploadError("Could not initialize message protection. Please check your connection and try again.");
+      return;
+    }
+    if (!tripRoomKey) {
+      setTripRoomKey(activeRoomKey);
+      setKeySyncStatus("ready");
+    }
 
     const messageText = newMessage.trim();
     const fileToUpload = pendingFile;
@@ -275,22 +501,27 @@ export default function TripChatPage() {
     setDoc(doc(db, "trips", tripId, "typing", user.uid), { isTyping: false }, { merge: true });
 
     try {
-      let attachment: ChatAttachment | undefined;
+      let attachment: EncryptedChatAttachment | undefined;
 
       if (fileToUpload) {
         setIsUploadingFile(true);
         try {
+          const { encryptedFile, fileIv, encMeta } = await encryptFileForUpload(
+            activeRoomKey,
+            fileToUpload
+          );
           const uploadData = await uploadFileToCloudinary(
-            fileToUpload,
+            encryptedFile,
             `aero-travel/trips/${tripId}/chat`
           );
           attachment = {
             url: uploadData.url,
             publicId: uploadData.publicId,
             resourceType: uploadData.resourceType,
-            fileName: uploadData.fileName,
-            mimeType: uploadData.mimeType,
-            bytes: uploadData.bytes,
+            bytes: fileToUpload.size,
+            encrypted: true,
+            fileIv,
+            encMeta,
           };
         } catch (uploadErr) {
           setUploadError(
@@ -304,9 +535,12 @@ export default function TripChatPage() {
       }
 
       const shortName = user.displayName?.split(' ')[0] || "Someone";
+      const encPayload = messageText ? await encryptText(activeRoomKey, messageText) : null;
       
       await addDoc(collection(db, "trips", tripId, "messages"), {
-        text: messageText,
+        text: "",
+        ...(encPayload ? { ciphertext: encPayload.ct, iv: encPayload.iv } : {}),
+        e2eeVersion: 2,
         senderId: user.uid,
         senderName: shortName,
         createdAt: serverTimestamp(),
@@ -316,14 +550,14 @@ export default function TripChatPage() {
       });
 
       const notifSummary = attachment
-        ? `Shared ${attachment.fileName}${messageText ? `: ${messageText}` : ""}`
-        : messageText;
+        ? "Shared an encrypted document"
+        : "Sent an encrypted message";
 
       await sendGroupNotification(
         tripId, 
         user.uid, 
         shortName,
-        notifSummary.length > 40 ? notifSummary.substring(0, 40) + '...' : notifSummary, 
+        notifSummary, 
         'chat'
       );
 
@@ -442,7 +676,7 @@ export default function TripChatPage() {
   }
 
   return (
-    <div className="flex h-screen bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20" onClick={() => setSelectedMessageId(null)}>
+    <div className="flex h-screen bg-[#FDFDFD] dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 overflow-hidden transition-colors duration-300 selection:bg-emerald-500/20">
       
       {infoMessageId && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setInfoMessageId(null)}>
@@ -484,64 +718,60 @@ export default function TripChatPage() {
 
 
 
-        <div className="md:hidden h-20 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 flex items-center justify-between px-4 shrink-0 z-30 sticky top-0" onClick={e => e.stopPropagation()}>
-          <button onClick={() => router.push(`/trips/${tripId}`)} className="p-2 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-full transition-colors"><ArrowLeft className="h-5 w-5" /></button>
+        <div className="md:hidden h-16 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 flex items-center justify-between px-3 shrink-0 z-40 sticky top-0">
+          <button onClick={() => router.push(`/trips/${tripId}`)} className="p-2 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/10 rounded-full transition-colors shrink-0"><ArrowLeft className="h-5 w-5" /></button>
           
           <div className="flex flex-col items-center flex-1 min-w-0 px-2">
-            <span className="font-bold text-zinc-900 dark:text-white truncate w-full text-center tracking-tight">{tripName}</span>
-            {typingUsers.length > 0 && <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-500 truncate w-full text-center">{typingUsers.join(', ')} is typing</span>}
+            <span className="font-bold text-zinc-900 dark:text-white truncate w-full text-center tracking-tight text-sm">{tripName}</span>
+            {typingUsers.length > 0 ? (
+              <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-500 truncate w-full text-center">{typingUsers.join(', ')} is typing</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsE2eeModalOpen(true)}
+                className="text-[10px] font-bold flex items-center gap-1 mt-0.5 text-emerald-600 dark:text-emerald-400"
+              >
+                <ShieldCheck className="h-3 w-3" />
+                End-to-End Encrypted
+              </button>
+            )}
           </div>
           
-          <div className="flex items-center gap-2">
-            <NotificationBell />
-            <div className="h-8 w-8 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-xs shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden shrink-0">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-              ) : (
-                user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-              )}
-            </div>
-            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1.5 -mr-1.5 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors"><Menu className="h-6 w-6" /></button>
+          <div className="flex items-center gap-1 shrink-0">
+            <TopBarUserPill compact onLogout={handleLogout} />
+            <button onClick={() => setIsMobileMenuOpen(true)} className="p-1.5 -mr-1 text-zinc-600 dark:text-zinc-400 rounded-full transition-colors"><Menu className="h-5 w-5" /></button>
           </div>
         </div>
 
-        <header className="hidden md:flex h-24 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-b border-zinc-200 dark:border-white/5 items-center justify-between px-10 z-20 shrink-0 sticky top-0" onClick={e => e.stopPropagation()}>
+        <header className="hidden md:flex h-24 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl border-b border-zinc-200/80 dark:border-white/10 items-center justify-between px-10 z-40 shrink-0 sticky top-0">
           <div>
             <div className="flex items-center gap-3">
               <MessageSquare className="h-6 w-6 text-zinc-400" />
               <h2 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter">{tripName}</h2>
+              <button
+                type="button"
+                onClick={() => setIsE2eeModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border transition-colors bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                End-to-End Encrypted
+              </button>
             </div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mt-1 h-4 transition-all">
               {typingUsers.length > 0 ? (
                 <span className="text-emerald-500 animate-pulse">{typingUsers.join(', ')} is typing...</span>
-              ) : "Member-Restricted Group Chat"}
+              ) : "Encrypted Trip Chat • Text & Documents Protected"}
             </p>
           </div>
           
-          <div className="flex items-center gap-6">
-            <NotificationBell />
-            <Link href={`/trips/${tripId}`} className="flex items-center text-xs font-bold uppercase tracking-widest text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 px-5 py-3 rounded-full transition-colors border border-zinc-200 dark:border-zinc-800 shadow-sm active:scale-95">
+          <div className="relative flex items-center gap-3 px-2.5 py-2 rounded-full">
+            <LiquidGlassSurface borderRadius={999} blur={11} distortionScale={-120} className="!absolute inset-0 h-full w-full pointer-events-none" />
+            <Link href={`/trips/${tripId}`} className="relative z-10 flex items-center text-xs font-bold uppercase tracking-widest text-zinc-700 dark:text-zinc-200 bg-zinc-100/80 dark:bg-white/5 hover:bg-zinc-200/70 dark:hover:bg-white/10 px-5 py-2 rounded-full transition-colors border border-zinc-200/80 dark:border-white/10 shadow-sm active:scale-95">
               <ArrowLeft className="h-4 w-4 mr-2" /> Itinerary
             </Link>
-            
-            <div className="h-8 w-px bg-zinc-200 dark:bg-zinc-800/80"></div>
 
-            <div className="flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-white font-bold flex items-center justify-center text-sm shadow-inner border border-zinc-200 dark:border-zinc-700 overflow-hidden">
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="Profile" className="h-full w-full object-cover" />
-                ) : (
-                  user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "U"
-                )}
-              </div>
-
-              <button 
-                onClick={handleLogout} 
-                title="Log Out"
-                className="flex items-center justify-center h-10 w-10 rounded-full text-zinc-400 dark:text-zinc-500 hover:text-rose-500 dark:hover:text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-all"
-              >
-                <LogOut className="h-[22px] w-[22px]" strokeWidth={2} />
-              </button>
+            <div className="relative z-10 flex items-center border-l border-zinc-300/60 dark:border-white/15 pl-3">
+              <TopBarUserPill embedded onLogout={handleLogout} />
             </div>
           </div>
         </header>
@@ -582,7 +812,6 @@ export default function TripChatPage() {
 
                     <div 
                       className={`flex flex-col relative group ${isMe ? "items-end" : "items-start"} mt-2 animate-in fade-in slide-in-from-bottom-2`}
-                      onClick={(e) => e.stopPropagation()} 
                     >
                       {showName && (
                         <button
@@ -631,85 +860,23 @@ export default function TripChatPage() {
                         )}
 
                         <div 
-                          className={`px-3.5 py-3 sm:px-5 sm:py-3.5 rounded-3xl shadow-sm relative cursor-pointer min-w-0 max-w-full overflow-hidden ${
+                          className={`px-3.5 py-3 sm:px-5 sm:py-3.5 rounded-3xl shadow-sm relative cursor-pointer min-w-0 max-w-full ${
                             isMe ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-br-sm" : "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 rounded-bl-sm"
                           }`}
-                          onDoubleClick={() => setSelectedMessageId(msg.id)}
+                          onDoubleClick={() => setSelectedMessageId((prev) => (prev === msg.id ? null : msg.id))}
                           onTouchStart={() => handleTouchStart(msg.id)}
                           onTouchEnd={handleTouchEnd}
                           onTouchMove={handleTouchEnd}
                         >
                           {msg.attachment && (
-                            <div className={msg.text ? "mb-2.5" : ""}>
-                              {msg.attachment.mimeType.startsWith("image/") ? (
-                                <div className="space-y-2">
-                                  <a href={msg.attachment.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-2xl border border-black/10 dark:border-white/10">
-                                    <img
-                                      src={msg.attachment.url}
-                                      alt={msg.attachment.fileName}
-                                      className="max-h-64 w-full object-cover hover:scale-[1.02] transition-transform"
-                                    />
-                                  </a>
-                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                    <span className="truncate max-w-[180px] font-semibold opacity-80">{msg.attachment.fileName}</span>
-                                    <div className="flex items-center gap-1.5">
-                                      <a
-                                        href={`/api/cloudinary/download?url=${encodeURIComponent(msg.attachment.url)}&name=${encodeURIComponent(msg.attachment.fileName)}`}
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500/25 transition-colors"
-                                      >
-                                        <Download className="h-3 w-3" /> Download
-                                      </a>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => { e.stopPropagation(); handleSaveAttachmentToVault(msg); }}
-                                        disabled={savedToVaultIds[msg.id]}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-500/15 hover:bg-zinc-500/25 font-bold transition-colors disabled:opacity-60"
-                                      >
-                                        <BookmarkPlus className="h-3 w-3" /> {savedToVaultIds[msg.id] ? "Saved" : "Vault"}
-                                      </button>
-                                    </div>
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className={`flex flex-col gap-2.5 p-3 rounded-2xl border ${isMe ? "bg-white/10 dark:bg-zinc-900/10 border-white/15 dark:border-zinc-900/15" : "bg-zinc-50 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700"}`}>
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    <div className="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
-                                      <FileText className="h-5 w-5" />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-sm font-bold truncate">{msg.attachment.fileName}</p>
-                                      <p className="text-[11px] opacity-70 font-medium">{formatBytes(msg.attachment.bytes)}</p>
-                                    </div>
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <a
-                                      href={msg.attachment.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-500/15 hover:bg-zinc-500/25 transition-colors"
-                                    >
-                                      <ExternalLink className="h-3.5 w-3.5" /> Open
-                                    </a>
-                                    <a
-                                      href={`/api/cloudinary/download?url=${encodeURIComponent(msg.attachment.url)}&name=${encodeURIComponent(msg.attachment.fileName)}`}
-                                      onClick={(e) => e.stopPropagation()}
-                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-white dark:text-zinc-950 hover:bg-emerald-400 transition-colors"
-                                    >
-                                      <Download className="h-3.5 w-3.5" /> Download
-                                    </a>
-                                    <button
-                                      type="button"
-                                      onClick={(e) => { e.stopPropagation(); handleSaveAttachmentToVault(msg); }}
-                                      disabled={savedToVaultIds[msg.id]}
-                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-zinc-500/15 hover:bg-zinc-500/25 transition-colors disabled:opacity-60"
-                                    >
-                                      <BookmarkPlus className="h-3.5 w-3.5" /> {savedToVaultIds[msg.id] ? "Saved" : "Save to Vault"}
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
+                            <div className={msg.text || msg.ciphertext ? "mb-2.5" : ""}>
+                              <EncryptedChatAttachmentView
+                                attachment={msg.attachment}
+                                aesKey={tripRoomKey}
+                                isMe={isMe}
+                                savedToVault={Boolean(savedToVaultIds[msg.id])}
+                                onSaveToVault={() => handleSaveAttachmentToVault(msg)}
+                              />
                             </div>
                           )}
 
@@ -719,9 +886,23 @@ export default function TripChatPage() {
                             </p>
                           )}
 
-                          {msg.text && (
-                            <p className="text-[15px] font-medium leading-relaxed break-words whitespace-pre-wrap">{renderMessageText(msg.text)}</p>
-                          )}
+                          {(() => {
+                            const displayBody =
+                              msg.e2eeVersion === 2
+                                ? msg.ciphertext
+                                  ? decryptedTexts[msg.id] ??
+                                    (decryptFailedIds[msg.id]
+                                      ? "🔒 Sent from an earlier session"
+                                      : "Unlocking message...")
+                                  : ""
+                                : msg.text;
+                            if (!displayBody) return null;
+                            return (
+                              <p className="text-[15px] font-medium leading-relaxed break-words whitespace-pre-wrap">
+                                {renderMessageText(displayBody)}
+                              </p>
+                            );
+                          })()}
                           
                           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
                             <div className={`absolute -bottom-3 ${isMe ? 'right-2' : 'left-2'} flex gap-1 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-white/10 rounded-full px-2 py-0.5 shadow-xl text-xs z-10`}>
@@ -742,7 +923,15 @@ export default function TripChatPage() {
                         </div>
 
                         {selectedMessageId === msg.id && (
-                          <div className={`absolute top-full mt-3 flex flex-col gap-1 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-white/5 shadow-2xl rounded-2xl p-2 z-50 animate-in zoom-in-95 duration-100 ${isMe ? 'right-0' : 'left-12'}`}>
+                          <div
+                            ref={activeMenuRef}
+                            onClick={(e) => e.stopPropagation()}
+                            className={`absolute ${
+                              index >= messages.length - 2 && index > 0
+                                ? "bottom-full mb-2"
+                                : "top-full mt-3"
+                            } flex flex-col gap-1 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-white/10 shadow-2xl rounded-2xl p-2 z-50 animate-in zoom-in-95 duration-100 ${isMe ? 'right-0' : 'left-12'}`}
+                          >
                             
                             <div className="flex items-center gap-2 px-2 border-b border-zinc-100 dark:border-white/5 pb-2 mb-1">
                               {REACTION_EMOJIS.map(emoji => (
@@ -890,7 +1079,7 @@ export default function TripChatPage() {
         title="Delete Message?"
         message={
           messageToDelete?.attachment
-            ? `Delete this message and its attachment "${messageToDelete.attachment.fileName}" for everyone?`
+            ? `Delete this message and its attachment "${messageToDelete.attachment.fileName || "Encrypted document"}" for everyone?`
             : "Delete this message for everyone? This cannot be undone."
         }
         confirmText="Delete for Everyone"
@@ -909,6 +1098,22 @@ export default function TripChatPage() {
         isSelf={viewingProfile?.uid === user?.uid}
         onClose={() => setViewingProfile(null)}
       />
+
+      {user && (
+        <E2eeModal
+          isOpen={isE2eeModalOpen}
+          onClose={() => setIsE2eeModalOpen(false)}
+          uid={user.uid}
+          myKeyId={myIdentity?.keyId}
+          scopeTitle={`Trip Group: ${tripName}`}
+          statusText={
+            keySyncStatus === "ready"
+              ? "Active AES-256-GCM encryption enabled for your trip crew."
+              : "Connecting secure trip workspace..."
+          }
+          onKeyRestored={() => setKeyRestoreTick((t) => t + 1)}
+        />
+      )}
     </div>
   );
 }

@@ -1,8 +1,21 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import React from "react";
-import { Building2, CheckCircle2, Image as ImageIcon, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import React, { useRef, useState } from "react";
+import {
+  Building2,
+  CheckCircle2,
+  Image as ImageIcon,
+  Loader2,
+  Sparkles,
+  Star,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import { uploadFileToCloudinary } from "../../lib/cloudinaryClient";
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 interface ExteriorPhotosPanelProps {
   images: string[];
@@ -13,7 +26,7 @@ interface ExteriorPhotosPanelProps {
 }
 
 /**
- * B2B partner panel for configuring outdoor/facade photos shown on the traveler hotel hero & search cards.
+ * B2B partner panel for uploading outdoor/facade photos from the device gallery to Cloudinary.
  */
 export default function ExteriorPhotosPanel({
   images,
@@ -22,7 +35,66 @@ export default function ExteriorPhotosPanel({
   isSaving,
   savedNotice,
 }: ExteriorPhotosPanelProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
+
   const previewUrls = images.map((u) => u.trim()).filter(Boolean);
+
+  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const validFiles = files.filter((file) => {
+      if (!file.type.startsWith("image/")) {
+        toast.error(`${file.name} is not an image file.`);
+        return false;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        toast.error(`${file.name} exceeds the 10 MB limit.`);
+        return false;
+      }
+      return true;
+    });
+
+    if (validFiles.length === 0) return;
+
+    setIsUploading(true);
+    const uploadedUrls: string[] = [];
+
+    try {
+      for (let i = 0; i < validFiles.length; i += 1) {
+        const file = validFiles[i];
+        setUploadProgress(`Uploading ${i + 1} of ${validFiles.length}...`);
+        const res = await uploadFileToCloudinary(file, "aero-partner-exterior");
+        uploadedUrls.push(res.url);
+      }
+      const next = [...previewUrls, ...uploadedUrls];
+      onChange(next);
+      toast.success(
+        `${uploadedUrls.length} exterior photo${uploadedUrls.length > 1 ? "s" : ""} uploaded to Cloudinary. Click Save Exterior Gallery to publish.`
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "Failed to upload photos.";
+      toast.error(msg);
+    } finally {
+      setIsUploading(false);
+      setUploadProgress("");
+    }
+  };
+
+  const handleSetCover = (idx: number) => {
+    if (idx <= 0 || idx >= previewUrls.length) return;
+    const picked = previewUrls[idx];
+    const next = [picked, ...previewUrls.filter((_, i) => i !== idx)];
+    onChange(next);
+  };
+
+  const handleRemove = (idx: number) => {
+    const next = previewUrls.filter((_, i) => i !== idx);
+    onChange(next);
+  };
 
   return (
     <div className="bg-zinc-900/50 backdrop-blur-xl p-6 md:p-8 rounded-[2.25rem] border border-zinc-800 shadow-2xl mb-10">
@@ -37,11 +109,11 @@ export default function ExteriorPhotosPanel({
                 Hotel Exterior &amp; Outdoor Gallery
               </h3>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400">
-                <Sparkles className="h-3 w-3" /> Public Hero Cover
+                <Sparkles className="h-3 w-3" /> Cloudinary Gallery
               </span>
             </div>
             <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed max-w-2xl">
-              Upload outside views of your building, entrance, pool, or grounds. These appear on your property hero banner and search card instead of indoor room photos.
+              Select outdoor photos of your building, entrance, pool, or grounds directly from your device photos. Stored in Cloudinary and shown on your public property hero banner.
             </p>
           </div>
         </div>
@@ -49,7 +121,7 @@ export default function ExteriorPhotosPanel({
         <button
           type="button"
           onClick={onSave}
-          disabled={isSaving}
+          disabled={isSaving || isUploading}
           className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-[11px] uppercase tracking-widest px-7 py-3.5 transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] disabled:opacity-50 cursor-pointer shrink-0 active:scale-95"
         >
           {isSaving ? (
@@ -69,63 +141,78 @@ export default function ExteriorPhotosPanel({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* URL Inputs */}
-        <div className="lg:col-span-7 space-y-3">
-          {images.map((url, idx) => (
-            <div key={idx} className="flex items-center gap-3">
-              <div className="h-12 w-14 rounded-xl border border-zinc-800 bg-zinc-950 overflow-hidden shrink-0 flex items-center justify-center">
-                {url.trim() ? (
-                  <img
-                    src={url.trim()}
-                    alt={`Exterior ${idx + 1}`}
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <ImageIcon className="h-4 w-4 text-zinc-600" />
-                )}
-              </div>
-
-              <div className="relative flex-1">
-                <input
-                  type="url"
-                  value={url}
-                  onChange={(e) => {
-                    const updated = [...images];
-                    updated[idx] = e.target.value;
-                    onChange(updated);
-                  }}
-                  placeholder={
-                    idx === 0
-                      ? "Primary Exterior Photo URL (Facade / Entrance)"
-                      : `Outdoor Photo URL #${idx + 1} (Pool / Grounds / Night View)`
-                  }
-                  className="w-full px-4 py-3.5 bg-zinc-950 border border-zinc-800 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-medium text-white placeholder-zinc-600"
-                />
-              </div>
-
-              {images.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => onChange(images.filter((_, i) => i !== idx))}
-                  className="h-12 w-12 flex items-center justify-center bg-rose-500/10 text-rose-400 hover:bg-rose-500 hover:text-zinc-950 border border-rose-500/20 rounded-2xl transition-colors shrink-0 cursor-pointer"
-                  title="Remove photo"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          ))}
+        {/* Device Gallery Uploader + Uploaded Thumbnails */}
+        <div className="lg:col-span-7 space-y-4">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleGalleryUpload}
+            className="hidden"
+          />
 
           <button
             type="button"
-            onClick={() => onChange([...images, ""])}
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-emerald-400 hover:text-emerald-300 pt-1 cursor-pointer"
+            disabled={isUploading || isSaving}
+            onClick={() => fileInputRef.current?.click()}
+            className="w-full rounded-2xl border-2 border-dashed border-zinc-700 hover:border-emerald-500/60 bg-zinc-950/70 hover:bg-zinc-950 px-5 py-6 flex flex-col items-center justify-center text-center transition-all cursor-pointer disabled:opacity-50 group"
           >
-            <Plus className="h-3.5 w-3.5" /> Add Another Outdoor Photo
+            <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 mb-3 group-hover:scale-105 transition-transform">
+              {isUploading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <UploadCloud className="h-5 w-5" />
+              )}
+            </div>
+            <p className="text-sm font-bold text-white">
+              {isUploading ? uploadProgress || "Uploading to Cloudinary..." : "Choose Outdoor Photos from Gallery"}
+            </p>
+            <p className="text-[11px] text-zinc-500 mt-1">
+              Supports JPG, PNG, WebP or HEIC from phone or desktop (max 10 MB per photo)
+            </p>
           </button>
+
+          {previewUrls.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {previewUrls.map((src, idx) => (
+                <div
+                  key={src + idx}
+                  className="group/thumb relative h-28 rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-950"
+                >
+                  <img
+                    src={src}
+                    alt={`Exterior ${idx + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-100 sm:opacity-0 sm:group-hover/thumb:opacity-100 transition-opacity flex flex-col justify-between p-2">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="rounded-full bg-black/75 border border-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
+                        {idx === 0 ? "Cover" : `#${idx + 1}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(idx)}
+                        className="h-7 w-7 flex items-center justify-center rounded-full bg-rose-500/90 text-white hover:bg-rose-400 transition-colors cursor-pointer"
+                        title="Remove photo"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleSetCover(idx)}
+                        className="self-start inline-flex items-center gap-1 rounded-full bg-white/90 text-zinc-950 px-2.5 py-1 text-[9px] font-black uppercase tracking-wider hover:bg-white cursor-pointer"
+                      >
+                        <Star className="h-2.5 w-2.5 fill-current" /> Set Cover
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Live Preview Mosaic */}
@@ -146,7 +233,7 @@ export default function ExteriorPhotosPanel({
                 No outdoor photos added yet
               </p>
               <p className="text-[11px] text-zinc-600 mt-0.5">
-                Paste a URL on the left to preview your exterior banner.
+                Upload photos from your gallery on the left to preview your exterior banner.
               </p>
             </div>
           ) : (
@@ -171,4 +258,3 @@ export default function ExteriorPhotosPanel({
     </div>
   );
 }
-

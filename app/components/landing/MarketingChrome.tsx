@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import AeroBrandWordmark from "../AeroBrandWordmark";
+import LiquidGlassSurface from "../LiquidGlassSurface";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Menu, PlaneTakeoff, X } from "lucide-react";
 
@@ -47,21 +48,29 @@ export function MarketingHeader({ onAuth }: MarketingChromeProps) {
 
   return (
     <header className="fixed top-4 left-0 right-0 z-50 px-4 md:px-6">
-      <div
-        className={`mx-auto max-w-7xl rounded-full transition-all duration-300 px-4 md:px-6 py-3 flex items-center justify-between border ${
-          isScrolled
-            ? "bg-[#080B10]/85 backdrop-blur-2xl border-white/15 shadow-[0_16px_48px_rgba(0,0,0,0.6)]"
-            : "bg-[#080B10]/55 backdrop-blur-xl border-white/10"
-        }`}
-      >
-        <Link href="/landing" className="flex items-center gap-3 shrink-0 group">
+      <div className="relative mx-auto max-w-7xl rounded-full px-4 md:px-6 py-3 flex items-center justify-between">
+        <LiquidGlassSurface
+          tone="dark"
+          borderRadius={999}
+          borderWidth={0.07}
+          brightness={52}
+          opacity={0.93}
+          blur={11}
+          distortionScale={-140}
+          displace={0.55}
+          saturation={1.35}
+          className={`!absolute inset-0 h-full w-full pointer-events-none transition-colors duration-300 ${
+            isScrolled ? "!bg-[#070B12]/75" : "!bg-[#070B12]/45"
+          }`}
+        />
+        <Link href="/landing" className="relative z-10 flex items-center gap-3 shrink-0 group">
           <span className="h-9 w-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.25)] group-hover:scale-105 transition-transform">
             <PlaneTakeoff className="h-4 w-4 text-emerald-400" />
           </span>
           <AeroBrandWordmark className="h-[18px] md:h-[20px] w-auto text-white" />
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-7 text-sm font-medium">
+        <nav className="relative z-10 hidden lg:flex items-center gap-7 text-sm font-medium">
           <Link href="/platform" className={navLinkClass("/platform")}>
             Platform
           </Link>
@@ -82,7 +91,7 @@ export function MarketingHeader({ onAuth }: MarketingChromeProps) {
           </Link>
         </nav>
 
-        <div className="hidden md:flex items-center gap-3">
+        <div className="relative z-10 hidden md:flex items-center gap-3">
           <button
             type="button"
             onClick={() => triggerAuth("login")}
@@ -104,7 +113,7 @@ export function MarketingHeader({ onAuth }: MarketingChromeProps) {
           type="button"
           onClick={() => setMobileMenuOpen((prev) => !prev)}
           aria-label="Toggle navigation menu"
-          className="md:hidden p-2 rounded-full text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
+          className="relative z-10 md:hidden p-2 rounded-full text-zinc-300 hover:text-white hover:bg-white/10 transition-colors"
         >
           {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>

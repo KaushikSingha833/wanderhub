@@ -1,13 +1,27 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc, collection, addDoc, query, where, onSnapshot, deleteDoc, updateDoc, deleteField, serverTimestamp, orderBy } from "firebase/firestore";
 import { auth, db } from "../../lib/firebase"; 
+import { sendUserNotification } from "../../lib/notifications";
 import { useCurrency } from "../../lib/useCurrency"; 
-import { Building2, Plus, BedDouble, Trash2, IndianRupee, Loader2, AlertTriangle, LogOut, Image as ImageIcon, CheckCircle2, TrendingUp, ShieldCheck, MapPin, AlignLeft, Tags, Inbox, Check, XCircle, Clock, Users, ArrowRightCircle, Settings, Wallet, Smartphone, Pencil, ChevronDown, CalendarDays, History, BellRing, UserCheck, ClipboardList, MessageSquare, Send } from "lucide-react";
+import { uploadFileToCloudinary } from "../../lib/cloudinaryClient";
+import {
+  decryptHotelMessageRecord,
+  E2eePublicKeyRecord,
+  EncryptedChatAttachment,
+  encryptHotelMessageAuto,
+  ensureIdentityKeyPair,
+  getOrProvisionHotelChatKey,
+  IdentityKeyBundle,
+} from "../../lib/e2ee";
+import { Building2, Plus, BedDouble, Trash2, IndianRupee, Loader2, AlertTriangle, LogOut, CheckCircle2, TrendingUp, ShieldCheck, MapPin, AlignLeft, Tags, Inbox, Check, XCircle, Clock, Users, ArrowRightCircle, Settings, Wallet, Smartphone, Pencil, ChevronDown, CalendarDays, History, BellRing, UserCheck, ClipboardList, MessageSquare, Send, Paperclip, Lock, UploadCloud, Star } from "lucide-react";
 import { signOut } from "firebase/auth";
 import ExteriorPhotosPanel from "../../components/partner/ExteriorPhotosPanel";
+import E2eeModal from "../../components/E2eeModal";
+import EncryptedChatAttachmentView from "../../components/EncryptedChatAttachment";
+import TopBarUserPill from "../../components/TopBarUserPill";
 import toast from "react-hot-toast";
 
 interface Room {
@@ -66,18 +80,31 @@ export default function PartnerDashboard() {
   const [selectedChatBooking, setSelectedChatBooking] = useState<Booking | null>(null);
   const [chatMessages, setChatMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState("");
+  const [pendingChatFile, setPendingChatFile] = useState<File | null>(null);
+  const [isSendingChat, setIsSendingChat] = useState(false);
+  const [myIdentity, setMyIdentity] = useState<IdentityKeyBundle | null>(null);
+  const [guestPubKey, setGuestPubKey] = useState<E2eePublicKeyRecord | null>(null);
+  const [decryptedMsgs, setDecryptedMsgs] = useState<
+    Record<string, { text: string; msgKey: CryptoKey | null; decryptFailed: boolean }>
+  >({});
+  const [isE2eeModalOpen, setIsE2eeModalOpen] = useState(false);
+  const [keyRestoreTick, setKeyRestoreTick] = useState(0);
+  const chatFileInputRef = useRef<HTMLInputElement>(null);
 
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomPrice, setNewRoomPrice] = useState("");
   const [newRoomDesc, setNewRoomDesc] = useState("");
-  const [newRoomImages, setNewRoomImages] = useState<string[]>([""]);
+  const [newRoomImages, setNewRoomImages] = useState<string[]>([]);
+  const [isUploadingRoomPhotos, setIsUploadingRoomPhotos] = useState(false);
+  const [roomUploadProgress, setRoomUploadProgress] = useState("");
+  const roomFileInputRef = useRef<HTMLInputElement>(null);
   const [newRoomMaxGuests, setNewRoomMaxGuests] = useState("2"); 
 
   const [hotelPhone, setHotelPhone] = useState("");
   const [hotelEmail, setHotelEmail] = useState("");
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
-  const [exteriorImages, setExteriorImages] = useState<string[]>([""]);
+  const [exteriorImages, setExteriorImages] = useState<string[]>([]);
   const [isSavingExterior, setIsSavingExterior] = useState(false);
   const [exteriorSavedNotice, setExteriorSavedNotice] = useState("");
 
@@ -109,7 +136,11 @@ export default function PartnerDashboard() {
               return;
             }
             
-            setUserProfile(profile);
+            const mergedProfile = { ...profile, uid: currentUser.uid };
+            setUserProfile(mergedProfile);
+            void ensureIdentityKeyPair(currentUser.uid)
+              .then((bundle) => setMyIdentity(bundle))
+              .catch(() => {});
             if (profile.hotelPhone) setHotelPhone(profile.hotelPhone);
             if (profile.hotelEmail) setHotelEmail(profile.hotelEmail);
 
@@ -119,7 +150,7 @@ export default function PartnerDashboard() {
             if (loadedExterior.length === 0 && typeof profile.exteriorImageUrl === "string" && profile.exteriorImageUrl.trim()) {
               loadedExterior.push(profile.exteriorImageUrl.trim());
             }
-            setExteriorImages(loadedExterior.length > 0 ? loadedExterior : [""]);
+            setExteriorImages(loadedExterior);
             
             // Auto-verify if they already have a saved UPI ID in the DB
             if (profile.upiId) {
@@ -187,9 +218,47 @@ export default function PartnerDashboard() {
     const unsubscribeMessages = onSnapshot(qMessages, (snapshot) => {
       setChatMessages(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
     });
+
+    const unsubGuestKey = onSnapshot(
+      doc(db, "users", selectedChatBooking.customerId),
+      (snap) => {
+        const pub = snap.exists()
+          ? (snap.data()?.e2eePublicKey as E2eePublicKeyRecord | undefined)
+          : undefined;
+        setGuestPubKey(pub || null);
+      }
+    );
     
-    return () => unsubscribeMessages();
+    return () => {
+      unsubscribeMessages();
+      unsubGuestKey();
+    };
   }, [selectedChatBooking, userProfile]);
+
+  useEffect(() => {
+    if (!selectedChatBooking || !userProfile) return;
+    const combinedChatId = `${selectedChatBooking.customerId}_${userProfile.uid}`;
+    let active = true;
+    const decryptAll = async () => {
+      const hotelKey = await getOrProvisionHotelChatKey(combinedChatId);
+      const out: Record<string, { text: string; msgKey: CryptoKey | null; decryptFailed: boolean }> = {};
+      await Promise.all(
+        chatMessages.map(async (msg) => {
+          out[msg.id] = await decryptHotelMessageRecord(
+            combinedChatId,
+            userProfile.uid,
+            msg,
+            hotelKey
+          );
+        })
+      );
+      if (active) setDecryptedMsgs(out);
+    };
+    void decryptAll();
+    return () => {
+      active = false;
+    };
+  }, [chatMessages, selectedChatBooking, userProfile, keyRestoreTick]);
 
   // ✨ VPA NETWORK VERIFICATION CALL
   const verifyUpiId = async () => {
@@ -231,7 +300,8 @@ export default function PartnerDashboard() {
     setNewRoomName(room.name);
     setNewRoomPrice(room.price.toString());
     setNewRoomDesc(room.description || "");
-    setNewRoomImages(room.imageUrls && room.imageUrls.length > 0 ? room.imageUrls : (room.imageUrl ? [room.imageUrl] : [""]));
+    const existing = room.imageUrls && room.imageUrls.length > 0 ? room.imageUrls : (room.imageUrl ? [room.imageUrl] : []);
+    setNewRoomImages(existing.filter((u) => typeof u === "string" && u.trim() !== ""));
     setNewRoomMaxGuests(room.maxGuests?.toString() || "2"); 
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -241,15 +311,61 @@ export default function PartnerDashboard() {
     setNewRoomName("");
     setNewRoomPrice("");
     setNewRoomDesc("");
-    setNewRoomImages([""]);
+    setNewRoomImages([]);
     setNewRoomMaxGuests("2"); 
+  };
+
+  const handleRoomPhotosUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const MAX_BYTES = 10 * 1024 * 1024;
+    const validFiles = files.filter((file) => {
+      if (!file.type.startsWith("image/")) {
+        toast.error(`${file.name} is not an image file.`);
+        return false;
+      }
+      if (file.size > MAX_BYTES) {
+        toast.error(`${file.name} exceeds the 10 MB limit.`);
+        return false;
+      }
+      return true;
+    });
+    if (validFiles.length === 0) return;
+
+    setIsUploadingRoomPhotos(true);
+    const uploadedUrls: string[] = [];
+    try {
+      for (let i = 0; i < validFiles.length; i += 1) {
+        setRoomUploadProgress(`Uploading ${i + 1} of ${validFiles.length}...`);
+        const uploaded = await uploadFileToCloudinary(validFiles[i], "aero-partner-rooms");
+        uploadedUrls.push(uploaded.url);
+      }
+      setNewRoomImages((prev) => [...prev.filter((u) => u.trim() !== ""), ...uploadedUrls]);
+      toast.success(`${uploadedUrls.length} room photo${uploadedUrls.length > 1 ? "s" : ""} uploaded.`);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "Failed to upload room photos.";
+      toast.error(msg);
+    } finally {
+      setIsUploadingRoomPhotos(false);
+      setRoomUploadProgress("");
+    }
   };
 
   const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRoomName || !newRoomPrice || !userProfile) return;
+    if (isUploadingRoomPhotos) {
+      toast.error("Please wait for photo uploads to finish.");
+      return;
+    }
     
     const validImages = newRoomImages.filter(url => url.trim() !== "");
+    if (validImages.length === 0) {
+      toast.error("Please upload at least one room photo from your gallery.");
+      return;
+    }
 
     setIsAddingRoom(true);
     try {
@@ -295,10 +411,19 @@ export default function PartnerDashboard() {
   };
 
   const handleUpdateBooking = async (bookingId: string, newStatus: "Approved" | "Declined") => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
     try {
       await updateDoc(doc(db, "bookings", bookingId), {
         status: newStatus
       });
+      if (targetBooking?.customerId) {
+        void sendUserNotification(targetBooking.customerId, {
+          title: `Booking ${newStatus}: ${targetBooking.hotelName}`,
+          message: `Your stay in ${targetBooking.roomName} (${targetBooking.checkIn} - ${targetBooking.checkOut}) was ${newStatus.toLowerCase()}.`,
+          type: "booking",
+          link: "/my-bookings",
+        });
+      }
     } catch (error) {
       console.error(error);
       alert("Failed to update status. Please try again.");
@@ -306,6 +431,7 @@ export default function PartnerDashboard() {
   };
 
   const handleCancelConfirmedBooking = async (bookingId: string) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
     if (confirm("WARNING: Are you sure you want to cancel this confirmed reservation? \n\nNote: If this is done unfairly or without valid reason, the customer can report your property to AERO Trust & Safety.")) {
       try {
         await updateDoc(doc(db, "bookings", bookingId), {
@@ -313,6 +439,14 @@ export default function PartnerDashboard() {
           cancelledAt: serverTimestamp(),
           cancelledBy: "Partner_Admin"
         });
+        if (targetBooking?.customerId) {
+          void sendUserNotification(targetBooking.customerId, {
+            title: `Reservation Cancelled: ${targetBooking.hotelName}`,
+            message: `Your booking for ${targetBooking.roomName} (${targetBooking.checkIn}) was cancelled by the partner.`,
+            type: "booking",
+            link: "/my-bookings",
+          });
+        }
       } catch (error) {
         console.error(error);
         alert("Failed to cancel booking. Please try again.");
@@ -328,6 +462,14 @@ export default function PartnerDashboard() {
         totalPriceBase: booking.totalPriceBase + booking.extensionRequest.extraPriceBase,
         extensionRequest: deleteField() 
       });
+      if (booking.customerId) {
+        void sendUserNotification(booking.customerId, {
+          title: `Extension Approved: ${booking.hotelName}`,
+          message: `Check-out extended to ${booking.extensionRequest.requestedCheckOut}.`,
+          type: "booking",
+          link: "/my-bookings",
+        });
+      }
     } catch (error) {
       console.error(error);
       alert("Failed to approve extension.");
@@ -335,10 +477,19 @@ export default function PartnerDashboard() {
   };
 
   const handleDeclineExtension = async (bookingId: string) => {
+    const targetBooking = bookings.find((b) => b.id === bookingId);
     try {
       await updateDoc(doc(db, "bookings", bookingId), {
         "extensionRequest.status": "Declined"
       });
+      if (targetBooking?.customerId) {
+        void sendUserNotification(targetBooking.customerId, {
+          title: `Extension Declined: ${targetBooking.hotelName}`,
+          message: `Your check-out extension request for ${targetBooking.roomName} could not be accommodated.`,
+          type: "booking",
+          link: "/my-bookings",
+        });
+      }
     } catch (error) {
       console.error(error);
     }
@@ -360,7 +511,7 @@ export default function PartnerDashboard() {
         exteriorImageUrl: validExterior[0] || "",
         exteriorImageUrls: validExterior,
       });
-      setExteriorImages(validExterior.length > 0 ? validExterior : [""]);
+      setExteriorImages(validExterior);
       setExteriorSavedNotice(
         validExterior.length > 0
           ? `Saved ${validExterior.length} exterior photo${validExterior.length > 1 ? "s" : ""} — now live on your property page & hotel search.`
@@ -409,11 +560,41 @@ export default function PartnerDashboard() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !selectedChatBooking || !userProfile) return;
-    
+    if ((!newMessage.trim() && !pendingChatFile) || !selectedChatBooking || !userProfile || isSendingChat) return;
+
     const combinedChatId = `${selectedChatBooking.customerId}_${userProfile.uid}`;
+    const rawText = newMessage.trim();
+    const fileToUpload = pendingChatFile;
+    setIsSendingChat(true);
     
     try {
+      const { fields, preparedFile } = await encryptHotelMessageAuto({
+        chatId: combinedChatId,
+        myUid: userProfile.uid,
+        myIdentity,
+        recipientUid: selectedChatBooking.customerId,
+        recipientPubKey: guestPubKey,
+        text: rawText,
+        file: fileToUpload,
+      });
+
+      let attachment: EncryptedChatAttachment | undefined;
+      if (preparedFile && fileToUpload) {
+        const uploaded = await uploadFileToCloudinary(
+          preparedFile.encryptedFile,
+          `aero-travel/hotel-chats/${combinedChatId}`
+        );
+        attachment = {
+          url: uploaded.url,
+          publicId: uploaded.publicId,
+          resourceType: uploaded.resourceType,
+          bytes: fileToUpload.size,
+          encrypted: true,
+          fileIv: preparedFile.fileIv,
+          encMeta: preparedFile.encMeta,
+        };
+      }
+
       await addDoc(collection(db, "hotelChats"), {
         chatId: combinedChatId,
         hotelId: userProfile.uid,
@@ -421,12 +602,28 @@ export default function PartnerDashboard() {
         customerId: selectedChatBooking.customerId,
         customerName: selectedChatBooking.customerName,
         senderId: userProfile.uid,
-        text: newMessage.trim(),
+        text: "",
+        ...fields,
+        ...(attachment ? { attachment } : {}),
         timestamp: serverTimestamp()
       });
+      if (selectedChatBooking.customerId !== userProfile.uid) {
+        void sendUserNotification(selectedChatBooking.customerId, {
+          title: userProfile.hotelName || "Hotel Concierge",
+          message: fileToUpload
+            ? "Sent an encrypted attachment in concierge chat."
+            : "Sent a new encrypted concierge message.",
+          type: "hotel_chat",
+          link: `/partner-hotel/${encodeURIComponent(userProfile.hotelName || "Hotel")}`,
+        });
+      }
       setNewMessage("");
+      setPendingChatFile(null);
     } catch (error) {
       console.error(error);
+      toast.error("Failed to send encrypted message.");
+    } finally {
+      setIsSendingChat(false);
     }
   };
 
@@ -602,9 +799,12 @@ export default function PartnerDashboard() {
                 {activeTab === "settings" && "Set up direct payment methods and support contact details."}
               </p>
             </div>
-            <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 px-5 py-3 rounded-full shadow-inner">
-              <MapPin className="h-4 w-4 text-zinc-500" />
-              <span className="text-xs font-bold text-white uppercase tracking-widest">{userProfile?.city || "Location set"}</span>
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 px-5 py-3 rounded-full shadow-inner">
+                <MapPin className="h-4 w-4 text-zinc-500" />
+                <span className="text-xs font-bold text-white uppercase tracking-widest">{userProfile?.city || "Location set"}</span>
+              </div>
+              <TopBarUserPill tone="dark" showLogout onLogout={handleLogout} />
             </div>
           </div>
 
@@ -707,48 +907,85 @@ export default function PartnerDashboard() {
                       </div>
                       
                       <div>
-                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Room Images (URLs)</label>
-                        <div className="space-y-3">
-                          {newRoomImages.map((imgUrl, index) => (
-                            <div key={index} className="flex items-center gap-3">
-                              <div className="relative flex-1">
-                                <ImageIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                                <input 
-                                  type="url" 
-                                  value={imgUrl} 
-                                  onChange={(e) => {
-                                    const updatedImages = [...newRoomImages];
-                                    updatedImages[index] = e.target.value;
-                                    setNewRoomImages(updatedImages);
-                                  }} 
-                                  placeholder={index === 0 ? "Main Photo URL (Required)" : "Additional Photo URL"} 
-                                  required={index === 0}
-                                  className="w-full pl-11 pr-4 py-4 bg-zinc-950 border border-zinc-800 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-medium text-white transition-all placeholder-zinc-600 shadow-inner" 
-                                />
-                              </div>
-                              {index > 0 && (
-                                <button 
-                                  type="button" 
-                                  onClick={() => {
-                                    const updatedImages = newRoomImages.filter((_, i) => i !== index);
-                                    setNewRoomImages(updatedImages);
-                                  }}
-                                  className="h-12 w-12 flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-zinc-950 border border-rose-500/20 rounded-2xl transition-colors shrink-0 active:scale-95"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              )}
-                            </div>
-                          ))}
+                        <div className="flex items-center justify-between mb-2 ml-1">
+                          <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest">Room Photos (Cloudinary Gallery)</label>
+                          <span className="text-[10px] font-mono text-emerald-400">
+                            {newRoomImages.length} {newRoomImages.length === 1 ? "photo" : "photos"}
+                          </span>
                         </div>
-                        
-                        <button 
-                          type="button" 
-                          onClick={() => setNewRoomImages([...newRoomImages, ""])}
-                          className="mt-4 text-[10px] font-bold uppercase tracking-widest text-emerald-500 hover:text-emerald-400 flex items-center ml-1 transition-colors"
+
+                        <input
+                          ref={roomFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleRoomPhotosUpload}
+                          className="hidden"
+                        />
+
+                        <button
+                          type="button"
+                          disabled={isUploadingRoomPhotos || isAddingRoom}
+                          onClick={() => roomFileInputRef.current?.click()}
+                          className="w-full rounded-2xl border-2 border-dashed border-zinc-700 hover:border-emerald-500/60 bg-zinc-950/70 hover:bg-zinc-950 px-4 py-5 flex flex-col items-center justify-center text-center transition-all cursor-pointer disabled:opacity-50 group"
                         >
-                          <Plus className="h-3 w-3 mr-1" /> Add Another Photo
+                          <div className="h-10 w-10 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400 mb-2.5 group-hover:scale-105 transition-transform">
+                            {isUploadingRoomPhotos ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <UploadCloud className="h-4 w-4" />
+                            )}
+                          </div>
+                          <span className="text-xs font-bold text-white">
+                            {isUploadingRoomPhotos ? roomUploadProgress || "Uploading to Cloudinary..." : "Choose Room Photos from Device"}
+                          </span>
+                          <span className="text-[10px] text-zinc-500 mt-1">
+                            Upload JPG, PNG, WebP, or HEIC from gallery (max 10 MB each)
+                          </span>
                         </button>
+
+                        {newRoomImages.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-3">
+                            {newRoomImages.map((imgUrl, index) => (
+                              <div
+                                key={imgUrl + index}
+                                className="group/roomthumb relative h-24 rounded-xl overflow-hidden border border-zinc-800 bg-zinc-950"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={imgUrl} alt={`Room preview ${index + 1}`} className="h-full w-full object-cover" />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-100 sm:opacity-0 sm:group-hover/roomthumb:opacity-100 transition-opacity flex flex-col justify-between p-1.5">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="rounded-full bg-black/75 border border-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
+                                      {index === 0 ? "Main" : `#${index + 1}`}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setNewRoomImages((prev) => prev.filter((_, i) => i !== index))}
+                                      className="h-6 w-6 flex items-center justify-center rounded-full bg-rose-500/90 text-white hover:bg-rose-400 transition-colors cursor-pointer"
+                                      title="Remove photo"
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </button>
+                                  </div>
+                                  {index > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setNewRoomImages((prev) => {
+                                          const picked = prev[index];
+                                          return picked ? [picked, ...prev.filter((_, i) => i !== index)] : prev;
+                                        })
+                                      }
+                                      className="self-start inline-flex items-center gap-1 rounded-full bg-white/90 text-zinc-950 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider hover:bg-white cursor-pointer"
+                                    >
+                                      <Star className="h-2.5 w-2.5 fill-current" /> Main
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       
                       <div className="flex gap-3 pt-4 border-t border-zinc-800">
@@ -763,7 +1000,7 @@ export default function PartnerDashboard() {
                         )}
                         <button 
                           type="submit" 
-                          disabled={isAddingRoom} 
+                          disabled={isAddingRoom || isUploadingRoomPhotos} 
                           className={`${editingRoomId ? 'w-2/3' : 'w-full'} bg-emerald-500 text-zinc-950 font-bold text-[10px] uppercase tracking-widest py-4 rounded-full shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 flex items-center justify-center active:scale-95 group`}
                         >
                           {isAddingRoom ? <Loader2 className="h-4 w-4 animate-spin" /> : (
@@ -1315,7 +1552,17 @@ export default function PartnerDashboard() {
                     <>
                       <div className="p-6 border-b border-zinc-800 bg-zinc-900/50 flex justify-between items-center">
                         <div>
-                          <h3 className="font-black text-white text-lg tracking-tight">Chat with {selectedChatBooking.customerName}</h3>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <h3 className="font-black text-white text-lg tracking-tight">Chat with {selectedChatBooking.customerName}</h3>
+                            <button
+                              type="button"
+                              onClick={() => setIsE2eeModalOpen(true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                            >
+                              <ShieldCheck className="h-3 w-3" />
+                              End-to-End Encrypted
+                            </button>
+                          </div>
                           <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mt-1">Ref: {selectedChatBooking.id}</p>
                         </div>
                         <div className="bg-zinc-800 text-zinc-300 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest border border-zinc-700">
@@ -1327,15 +1574,30 @@ export default function PartnerDashboard() {
                         {chatMessages.length === 0 ? (
                           <div className="h-full flex flex-col items-center justify-center text-zinc-500 opacity-50">
                             <MessageSquare className="h-10 w-10 mb-3" />
-                            <p className="text-sm font-medium">No messages yet. Send a welcome message!</p>
+                            <p className="text-sm font-medium">No messages yet. All texts and docs are end-to-end encrypted.</p>
                           </div>
                         ) : (
                           chatMessages.map(msg => {
                             const isOwner = msg.senderId === userProfile.uid;
+                            const dec = decryptedMsgs[msg.id];
+                            const bodyText =
+                              msg.e2eeVersion === 2
+                                ? dec?.decryptFailed
+                                  ? "🔒 Sent from an earlier session"
+                                  : dec?.text ?? (msg.ciphertext ? "Unlocking message..." : "")
+                                : msg.text;
                             return (
                               <div key={msg.id} className={`flex ${isOwner ? 'justify-end' : 'justify-start'}`}>
-                                <div className={`px-5 py-3.5 rounded-2xl max-w-[75%] shadow-md ${isOwner ? 'bg-emerald-500 text-zinc-950 rounded-br-sm' : 'bg-zinc-800 text-white rounded-bl-sm border border-zinc-700'}`}>
-                                  <p className="text-sm font-medium leading-relaxed">{msg.text}</p>
+                                <div className={`px-5 py-3.5 rounded-2xl max-w-[75%] shadow-md space-y-2 ${isOwner ? 'bg-emerald-500 text-zinc-950 rounded-br-sm' : 'bg-zinc-800 text-white rounded-bl-sm border border-zinc-700'}`}>
+                                  {msg.attachment && (
+                                    <EncryptedChatAttachmentView
+                                      attachment={msg.attachment}
+                                      aesKey={dec?.msgKey || null}
+                                      isMe={isOwner}
+                                      compact
+                                    />
+                                  )}
+                                  {bodyText && <p className="text-sm font-medium leading-relaxed break-words">{bodyText}</p>}
                                   {msg.timestamp && (
                                     <p className={`text-[8px] font-bold uppercase tracking-widest mt-2 text-right ${isOwner ? 'text-emerald-900/60' : 'text-zinc-500'}`}>
                                       {new Date(msg.timestamp.toDate()).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
@@ -1347,20 +1609,56 @@ export default function PartnerDashboard() {
                           })
                         )}
                       </div>
+
+                      {pendingChatFile && (
+                        <div className="px-5 py-2 border-t border-zinc-800 bg-zinc-900/80 flex items-center justify-between text-xs">
+                          <span className="text-white font-bold truncate flex items-center gap-1.5">
+                            <Lock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                            {pendingChatFile.name}
+                          </span>
+                          <button type="button" onClick={() => setPendingChatFile(null)} className="text-rose-400 font-bold ml-3">
+                            Remove
+                          </button>
+                        </div>
+                      )}
                       
-                      <form onSubmit={handleSendMessage} className="p-5 border-t border-zinc-800 bg-zinc-900/50 flex gap-3">
+                      <form onSubmit={handleSendMessage} className="p-5 border-t border-zinc-800 bg-zinc-900/50 flex items-center gap-3">
+                        <input
+                          ref={chatFileInputRef}
+                          type="file"
+                          accept="image/*,.pdf,.doc,.docx,.txt,.csv,.xlsx,.xls"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f && f.size > 10 * 1024 * 1024) {
+                              toast.error("File exceeds 10 MB limit.");
+                              e.target.value = "";
+                              return;
+                            }
+                            if (f) setPendingChatFile(f);
+                            e.target.value = "";
+                          }}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => chatFileInputRef.current?.click()}
+                          title="Attach encrypted PDF, image, or doc (max 10 MB)"
+                          className="h-12 w-12 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-emerald-400 flex items-center justify-center shrink-0 transition-colors"
+                        >
+                          <Paperclip className="h-5 w-5" />
+                        </button>
                         <input 
                           value={newMessage} 
                           onChange={e => setNewMessage(e.target.value)} 
-                          placeholder="Type your message here..." 
+                          placeholder="Encrypted message to guest..." 
                           className="flex-1 bg-zinc-950 border border-zinc-800 rounded-full px-6 py-4 text-sm font-medium text-white outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder-zinc-600 shadow-inner" 
                         />
                         <button 
                           type="submit" 
-                          disabled={!newMessage.trim()}
+                          disabled={(!newMessage.trim() && !pendingChatFile) || isSendingChat}
                           className="h-14 w-14 bg-emerald-500 text-zinc-950 rounded-full flex items-center justify-center hover:bg-emerald-400 transition-all shrink-0 active:scale-95 disabled:opacity-50 shadow-[0_0_15px_rgba(16,185,129,0.2)]"
                         >
-                          <Send className="h-5 w-5 ml-1" />
+                          {isSendingChat ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5 ml-1" />}
                         </button>
                       </form>
                     </>
@@ -1497,6 +1795,18 @@ export default function PartnerDashboard() {
 
         </div>
       </main>
+
+      {userProfile?.uid && (
+        <E2eeModal
+          isOpen={isE2eeModalOpen}
+          onClose={() => setIsE2eeModalOpen(false)}
+          uid={userProfile.uid}
+          myKeyId={myIdentity?.keyId}
+          scopeTitle={`Guest Chat: ${selectedChatBooking?.customerName || "Booking"}`}
+          statusText="Active AES-256-GCM encryption enabled automatically for your guest concierge conversation."
+          onKeyRestored={() => setKeyRestoreTick((t) => t + 1)}
+        />
+      )}
     </div>
   );
 }

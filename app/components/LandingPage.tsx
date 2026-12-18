@@ -1,12 +1,19 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import {
   ArrowRight,
   BedDouble,
@@ -28,6 +35,8 @@ import {
 import SpotlightCard from "./landing/SpotlightCard";
 import HeroWorkspacePreview from "./landing/HeroWorkspacePreview";
 import FeatureShowcase from "./landing/FeatureShowcase";
+import ScrollFlightStory from "./landing/ScrollFlightStory";
+import LiquidGlassSurface from "./LiquidGlassSurface";
 import { MarketingFooter, MarketingHeader } from "./landing/MarketingChrome";
 
 const EarthGlobe = dynamic(() => import("./landing/EarthGlobe"), {
@@ -38,6 +47,10 @@ const EarthGlobe = dynamic(() => import("./landing/EarthGlobe"), {
         <div className="h-14 w-14 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin" />
         <span className="text-xs font-mono uppercase tracking-widest text-zinc-500">
           Loading Global Mesh
+
+
+
+          
         </span>
       </div>
     </div>
@@ -188,8 +201,28 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   );
 }
 
+const SCROLL_VIEWPORT = { once: true, amount: 0.2 } as const;
+
 export default function LandingPage({ onLogin }: LandingPageProps) {
   const router = useRouter();
+  const heroRef = useRef<HTMLElement>(null);
+
+  const { scrollYProgress: pageProgress } = useScroll();
+  const smoothPageProgress = useSpring(pageProgress, {
+    stiffness: 180,
+    damping: 30,
+    restDelta: 0.001,
+  });
+
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroBackdropY = useTransform(heroScroll, [0, 1], [0, 110]);
+  const heroBackdropScale = useTransform(heroScroll, [0, 1], [1.03, 1.13]);
+  const heroBackdropOpacity = useTransform(heroScroll, [0, 0.85], [0.42, 0.14]);
+  const previewY = useTransform(heroScroll, [0, 1], [0, 36]);
+  const previewScale = useTransform(heroScroll, [0, 0.6], [1, 0.97]);
 
   const triggerAuth = (mode: "login" | "signup") => {
     if (onLogin) {
@@ -200,30 +233,47 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#05070A] text-white font-sans selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden relative">
-      {/* Subtle Architectural Noise & Ambient Orbs */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[520px] rounded-full bg-emerald-500/10 blur-[150px]" />
-        <div className="absolute top-[45%] -right-40 w-[520px] h-[520px] rounded-full bg-teal-500/5 blur-[140px]" />
-      </div>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#05070A] text-white font-sans selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-clip relative">
+        {/* Scroll Flight Progress Ribbon */}
+        <motion.div
+          aria-hidden="true"
+          style={{ scaleX: smoothPageProgress, transformOrigin: "0% 50%" }}
+          className="fixed top-0 left-0 right-0 h-[3px] z-50 pointer-events-none bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 shadow-[0_0_16px_rgba(52,211,153,0.65)]"
+        />
 
-      <MarketingHeader onAuth={onLogin} />
+        {/* Subtle Architectural Noise & Ambient Orbs */}
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[520px] rounded-full bg-emerald-500/10 blur-[150px]" />
+          <div className="absolute top-[45%] -right-40 w-[520px] h-[520px] rounded-full bg-teal-500/5 blur-[140px]" />
+        </div>
 
-      <main className="relative z-10">
-        {/* ==========================================
-            CINEMATIC HERO + LIVE WORKSPACE PREVIEW
-        ========================================== */}
-        <section className="relative pt-32 md:pt-40 pb-20 md:pb-28 px-6 overflow-hidden">
-          {/* Layered Alpine Horizon Backdrop */}
-          <div className="pointer-events-none absolute inset-0 z-0">
-            <Image
-              src="/bg-full.jpg"
-              alt="Dolomites alpine horizon"
-              fill
-              priority
-              sizes="100vw"
-              className="object-cover object-[center_52%] opacity-40 saturate-[0.95] scale-[1.03]"
-            />
+        <MarketingHeader onAuth={onLogin} />
+
+        <main className="relative z-10">
+          {/* ==========================================
+              CINEMATIC HERO + LIVE WORKSPACE PREVIEW
+          ========================================== */}
+          <section ref={heroRef} className="relative pt-32 md:pt-40 pb-20 md:pb-28 px-6 overflow-hidden">
+            {/* Layered Alpine Horizon Backdrop with Scroll Parallax */}
+            <div className="pointer-events-none absolute inset-0 z-0">
+              <motion.div
+                style={{
+                  y: heroBackdropY,
+                  scale: heroBackdropScale,
+                  opacity: heroBackdropOpacity,
+                }}
+                className="absolute inset-0 will-change-transform"
+              >
+                <Image
+                  src="/bg-full.jpg"
+                  alt="Dolomites alpine horizon"
+                  fill
+                  priority
+                  sizes="100vw"
+                  className="object-cover object-[center_52%] saturate-[0.95]"
+                />
+              </motion.div>
             <div className="absolute inset-0 bg-gradient-to-b from-[#05070A]/90 via-[#05070A]/55 to-[#05070A]" />
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_62%)]" />
             <div
@@ -241,10 +291,21 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-zinc-950/70 backdrop-blur-md px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-zinc-200 mb-8 shadow-lg"
+              className="relative inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-zinc-100 mb-8"
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              AERO Travel OS · Live Group Sync
+              <LiquidGlassSurface
+                tone="dark"
+                borderRadius={999}
+                borderWidth={0.08}
+                blur={9}
+                distortionScale={-100}
+                displace={0.45}
+                className="!absolute inset-0 h-full w-full pointer-events-none"
+              />
+              <span className="relative z-10 inline-flex items-center gap-2.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                AERO Travel OS · Live Group Sync
+              </span>
             </motion.div>
 
             <motion.h1
@@ -316,6 +377,8 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.32 }}
+              style={{ y: previewY, scale: previewScale }}
+              className="will-change-transform"
             >
               <HeroWorkspacePreview />
             </motion.div>
@@ -327,18 +390,30 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
         ========================================== */}
         <section className="border-y border-white/10 bg-[#070A0F]">
           <div className="max-w-7xl mx-auto px-6 py-10 grid grid-cols-2 lg:grid-cols-4 gap-8">
-            {TELEMETRY_METRICS.map((item) => (
-              <div key={item.label} className="text-center lg:text-left">
+            {TELEMETRY_METRICS.map((item, idx) => (
+              <motion.div
+                key={item.label}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.45, delay: idx * 0.08, ease: "easeOut" }}
+                className="text-center lg:text-left"
+              >
                 <p className="text-3xl md:text-4xl font-black tracking-tight text-white font-mono">
                   {item.value}
                 </p>
                 <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400 mt-1.5">
                   {item.label}
                 </p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </section>
+
+        {/* ==========================================
+            SCROLL-ANIMATED FLIGHT CHAPTER TOUR
+        ========================================== */}
+        <ScrollFlightStory onStartPlanning={() => triggerAuth("signup")} />
 
         {/* ==========================================
             INTERACTIVE CORE MODULES SHOWCASE
@@ -350,7 +425,13 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
         ========================================== */}
         <section className="py-24 md:py-32 px-6 border-t border-white/5 bg-[#05070A]">
           <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.55, ease: "easeOut" }}
+              className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14"
+            >
               <div className="max-w-2xl">
                 <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-4">
                   Built For Real Expeditions
@@ -366,11 +447,18 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
               >
                 Explore full platform <ArrowRight className="w-4 h-4" />
               </Link>
-            </div>
+            </motion.div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Card 1: AI Magic Plan */}
-              <SpotlightCard className="md:col-span-2 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10 group">
+              <motion.div
+                initial={{ opacity: 0, y: 26 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.5, ease: "easeOut" }}
+                className="md:col-span-2"
+              >
+                <SpotlightCard className="h-full rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10 group">
                 <div className="flex flex-col lg:flex-row gap-8 items-start lg:items-center justify-between h-full">
                   <div className="max-w-md">
                     <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-6">
@@ -399,9 +487,16 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                   </div>
                 </div>
               </SpotlightCard>
+              </motion.div>
 
               {/* Card 2: AI Receipt Scanner */}
-              <SpotlightCard className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+              <motion.div
+                initial={{ opacity: 0, y: 26 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.5, delay: 0.08, ease: "easeOut" }}
+              >
+              <SpotlightCard className="h-full rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
                 <div className="flex flex-col justify-between h-full">
                   <div>
                     <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 mb-6">
@@ -427,9 +522,16 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                   </div>
                 </div>
               </SpotlightCard>
+              </motion.div>
 
               {/* Card 3: Stay Voting Polls */}
-              <SpotlightCard className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+              <motion.div
+                initial={{ opacity: 0, y: 26 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.5, delay: 0.12, ease: "easeOut" }}
+              >
+              <SpotlightCard className="h-full rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
                 <div className="flex flex-col justify-between h-full">
                   <div>
                     <div className="h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 mb-6">
@@ -448,14 +550,28 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                       <span className="text-emerald-400 font-mono">92% Match</span>
                     </div>
                     <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                      <div className="h-full w-[92%] rounded-full bg-gradient-to-r from-emerald-400 to-sky-400" />
+                      <motion.div
+                        initial={{ width: "0%" }}
+                        whileInView={{ width: "92%" }}
+                        viewport={SCROLL_VIEWPORT}
+                        transition={{ duration: 0.9, delay: 0.15, ease: "easeOut" }}
+                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400"
+                      />
                     </div>
                   </div>
                 </div>
               </SpotlightCard>
+              </motion.div>
 
               {/* Card 4: Hybrid Aggregator & Flights */}
-              <SpotlightCard className="md:col-span-2 rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+              <motion.div
+                initial={{ opacity: 0, y: 26 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.5, delay: 0.16, ease: "easeOut" }}
+                className="md:col-span-2"
+              >
+              <SpotlightCard className="h-full rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
                 <div className="flex flex-col lg:flex-row gap-8 items-start lg:items-center justify-between h-full">
                   <div className="max-w-md">
                     <div className="flex items-center gap-3 mb-6">
@@ -496,9 +612,16 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                   </div>
                 </div>
               </SpotlightCard>
+              </motion.div>
 
               {/* Card 5: Smart Climate */}
-              <SpotlightCard className="rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
+              <motion.div
+                initial={{ opacity: 0, y: 26 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.5, delay: 0.2, ease: "easeOut" }}
+              >
+              <SpotlightCard className="h-full rounded-[2rem] border border-white/10 bg-[#0A0E14] p-8 md:p-10">
                 <div className="flex flex-col justify-between h-full">
                   <div>
                     <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 mb-6">
@@ -526,9 +649,17 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                   </div>
                 </div>
               </SpotlightCard>
+              </motion.div>
 
               {/* Card 6: B2B Partner Network */}
-              <SpotlightCard className="md:col-span-2 rounded-[2rem] border border-emerald-500/25 bg-gradient-to-br from-emerald-950/35 via-[#0A0E14] to-[#0A0E14] p-8 md:p-10">
+              <motion.div
+                initial={{ opacity: 0, y: 26 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.5, delay: 0.24, ease: "easeOut" }}
+                className="md:col-span-2"
+              >
+              <SpotlightCard className="h-full rounded-[2rem] border border-emerald-500/25 bg-gradient-to-br from-emerald-950/35 via-[#0A0E14] to-[#0A0E14] p-8 md:p-10">
                 <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 h-full">
                   <div className="max-w-lg">
                     <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-emerald-300 mb-5">
@@ -549,6 +680,7 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                   </Link>
                 </div>
               </SpotlightCard>
+              </motion.div>
             </div>
           </div>
         </section>
@@ -561,7 +693,13 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
           className="py-24 md:py-32 px-6 border-t border-white/5 bg-[#04060A] relative overflow-hidden"
         >
           <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-5 space-y-6">
+            <motion.div
+              initial={{ opacity: 0, x: -24 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.6, ease: "easeOut" }}
+              className="lg:col-span-5 space-y-6"
+            >
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-widest text-emerald-400">
                 <Globe2 className="w-3.5 h-3.5" /> Global Infrastructure
               </div>
@@ -598,11 +736,17 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                   <ShieldCheck className="w-4 h-4 text-emerald-400" /> Security Model
                 </Link>
               </div>
-            </div>
+            </motion.div>
 
-            <div className="lg:col-span-7 h-[400px] md:h-[500px] rounded-[2rem] border border-white/10 bg-[#05080D] overflow-hidden shadow-2xl">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+              className="lg:col-span-7 h-[400px] md:h-[500px] rounded-[2rem] border border-white/10 bg-[#05080D] overflow-hidden shadow-2xl"
+            >
               <EarthGlobe />
-            </div>
+            </motion.div>
           </div>
         </section>
 
@@ -611,44 +755,67 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
         ========================================== */}
         <section className="py-24 md:py-32 px-6 border-t border-white/5 bg-[#06090D]">
           <div className="max-w-7xl mx-auto">
-            <div className="text-center max-w-2xl mx-auto mb-16">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.55 }}
+              className="text-center max-w-2xl mx-auto mb-16"
+            >
               <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-4">
                 End-to-End Lifecycle
               </p>
               <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
                 From spark to touchdown.
               </h2>
-            </div>
+            </motion.div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {JOURNEY_STEPS.map((item) => (
-                <div
-                  key={item.step}
-                  className="group rounded-[1.75rem] border border-white/10 bg-[#0A0E14] overflow-hidden flex flex-col hover:border-emerald-500/35 transition-all duration-300"
-                >
-                  <div className="relative h-44 overflow-hidden bg-zinc-900">
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = "/bg-full.jpg";
-                      }}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0A0E14] via-black/30 to-transparent" />
-                    <span className="absolute top-4 left-4 rounded-full bg-zinc-950/80 backdrop-blur-md border border-white/15 px-3 py-1 font-mono text-xs font-bold text-emerald-400">
-                      {item.step}
-                    </span>
-                  </div>
-                  <div className="p-6 flex-1 flex flex-col">
-                    <h3 className="text-xl font-bold text-white tracking-tight mb-2">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm text-zinc-400 leading-relaxed">{item.desc}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="relative">
+              {/* Desktop flight-path timeline connector */}
+              <motion.div
+                aria-hidden="true"
+                initial={{ scaleX: 0 }}
+                whileInView={{ scaleX: 1 }}
+                viewport={SCROLL_VIEWPORT}
+                transition={{ duration: 0.9, ease: "easeOut" }}
+                style={{ transformOrigin: "0% 50%" }}
+                className="hidden lg:block absolute top-22 left-[12%] right-[12%] h-px border-t border-dashed border-emerald-500/40 z-0"
+              />
+
+              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {JOURNEY_STEPS.map((item, idx) => (
+                  <motion.div
+                    key={item.step}
+                    initial={{ opacity: 0, y: 28 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={SCROLL_VIEWPORT}
+                    transition={{ duration: 0.5, delay: idx * 0.1, ease: "easeOut" }}
+                    className="group rounded-[1.75rem] border border-white/10 bg-[#0A0E14] overflow-hidden flex flex-col hover:border-emerald-500/35 transition-all duration-300"
+                  >
+                    <div className="relative h-44 overflow-hidden bg-zinc-900">
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = "/bg-full.jpg";
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#0A0E14] via-black/30 to-transparent" />
+                      <span className="absolute top-4 left-4 rounded-full bg-zinc-950/80 backdrop-blur-md border border-white/15 px-3 py-1 font-mono text-xs font-bold text-emerald-400">
+                        {item.step}
+                      </span>
+                    </div>
+                    <div className="p-6 flex-1 flex flex-col">
+                      <h3 className="text-xl font-bold text-white tracking-tight mb-2">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-zinc-400 leading-relaxed">{item.desc}</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -658,7 +825,13 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
         ========================================== */}
         <section className="py-24 md:py-32 px-6 border-t border-white/5 bg-[#05070A]">
           <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.55 }}
+              className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14"
+            >
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-4">
                   Ready-to-Launch Blueprints
@@ -674,13 +847,17 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
               >
                 Create custom route <ArrowRight className="w-4 h-4" />
               </button>
-            </div>
+            </motion.div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {CURATED_DESTINATIONS.map((dest) => (
-                <button
+              {CURATED_DESTINATIONS.map((dest, idx) => (
+                <motion.button
                   key={dest.city}
                   type="button"
+                  initial={{ opacity: 0, y: 24, scale: 0.97 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={SCROLL_VIEWPORT}
+                  transition={{ duration: 0.45, delay: idx * 0.06, ease: "easeOut" }}
                   onClick={() => triggerAuth("signup")}
                   className="group relative block w-full h-72 rounded-[1.75rem] overflow-hidden border border-white/10 text-left cursor-pointer bg-zinc-900"
                 >
@@ -727,7 +904,7 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                       <Calendar className="w-4 h-4" />
                     </span>
                   </div>
-                </button>
+                </motion.button>
               ))}
             </div>
           </div>
@@ -738,20 +915,32 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
         ========================================== */}
         <section className="py-24 md:py-32 px-6 border-t border-white/5 bg-[#06090D]">
           <div className="max-w-4xl mx-auto">
-            <div className="text-center mb-14">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.5 }}
+              className="text-center mb-14"
+            >
               <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-400 mb-4">
                 Questions &amp; Architecture
               </p>
               <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
                 Built for clarity.
               </h2>
-            </div>
+            </motion.div>
 
-            <div className="border-t border-white/10">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ duration: 0.55 }}
+              className="border-t border-white/10"
+            >
               {FAQS.map((faq) => (
                 <FaqItem key={faq.q} q={faq.q} a={faq.a} />
               ))}
-            </div>
+            </motion.div>
           </div>
         </section>
 
@@ -763,10 +952,22 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
             <div className="w-[620px] h-[340px] rounded-full bg-emerald-500/20 blur-[140px]" />
           </div>
 
-          <div className="relative z-10 max-w-4xl mx-auto text-center">
-            <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto mb-8 text-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.2)]">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={SCROLL_VIEWPORT}
+            transition={{ duration: 0.6, ease: "easeOut" }}
+            className="relative z-10 max-w-4xl mx-auto text-center"
+          >
+            <motion.div
+              initial={{ scale: 0.8, rotate: -18 }}
+              whileInView={{ scale: 1, rotate: 0 }}
+              viewport={SCROLL_VIEWPORT}
+              transition={{ type: "spring", stiffness: 200, damping: 18 }}
+              className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto mb-8 text-emerald-400 shadow-[0_0_30px_rgba(16,185,129,0.2)]"
+            >
               <Compass className="w-7 h-7" />
-            </div>
+            </motion.div>
             <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-[1.06] mb-6">
               Your next expedition belongs in one workspace.
             </h2>
@@ -790,11 +991,12 @@ export default function LandingPage({ onLogin }: LandingPageProps) {
                 Sign In
               </button>
             </div>
-          </div>
+          </motion.div>
         </section>
-      </main>
+        </main>
 
-      <MarketingFooter onAuth={onLogin} />
-    </div>
+        <MarketingFooter onAuth={onLogin} />
+      </div>
+    </MotionConfig>
   );
 }
