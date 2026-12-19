@@ -19,6 +19,7 @@ import { uploadFileToCloudinary } from "../lib/cloudinaryClient";
 import {
   EncryptedTextPayload,
   ensureIdentityKeyPair,
+  getOrProvisionTripRoomKey,
   unwrapTripRoomKey,
 } from "../lib/e2ee";
 import ConfirmDialog from "./ConfirmDialog";
@@ -100,16 +101,30 @@ export default function TravelVault({
 
   useEffect(() => {
     let active = true;
-    ensureIdentityKeyPair(user.uid)
-      .then(() => getDoc(doc(db, "trips", tripId, "e2ee_keys", user.uid)))
-      .then((snap) => {
-        if (!active || !snap.exists()) return null;
-        return unwrapTripRoomKey(tripId, user.uid, snap.data());
-      })
-      .then((key) => {
-        if (active && key) setTripRoomKey(key);
-      })
-      .catch(() => {});
+
+    // Resolve cached room key immediately (<2ms on repeat visits), falling back to legacy ECDH key doc
+    const resolveKey = async () => {
+      try {
+        const fastKey = await getOrProvisionTripRoomKey(tripId);
+        if (fastKey && active) {
+          setTripRoomKey(fastKey);
+          return;
+        }
+      } catch {
+        // Fall through to legacy wrapped key lookup
+      }
+      try {
+        await ensureIdentityKeyPair(user.uid);
+        const snap = await getDoc(doc(db, "trips", tripId, "e2ee_keys", user.uid));
+        if (!active || !snap.exists()) return;
+        const legacyKey = await unwrapTripRoomKey(tripId, user.uid, snap.data());
+        if (active && legacyKey) setTripRoomKey(legacyKey);
+      } catch {
+        // Ignore key resolution errors
+      }
+    };
+
+    void resolveKey();
     return () => {
       active = false;
     };

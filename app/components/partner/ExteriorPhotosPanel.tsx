@@ -97,15 +97,15 @@ export default function ExteriorPhotosPanel({
   };
 
   return (
-    <div className="bg-zinc-900/50 backdrop-blur-xl p-6 md:p-8 rounded-[2.25rem] border border-zinc-800 shadow-2xl mb-10">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 mb-6 border-b border-zinc-800">
-        <div className="flex items-start gap-4">
-          <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-            <Building2 className="h-6 w-6" />
+    <div className="bg-zinc-900/50 backdrop-blur-xl p-4 sm:p-6 md:p-8 rounded-3xl sm:rounded-[2.25rem] border border-zinc-800 shadow-2xl mb-8 sm:mb-10 min-w-0">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 sm:pb-6 mb-5 sm:mb-6 border-b border-zinc-800">
+        <div className="flex items-start gap-3 sm:gap-4 min-w-0">
+          <div className="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <Building2 className="h-5 w-5 sm:h-6 sm:w-6" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h3 className="text-xl font-black text-white tracking-tight">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-lg sm:text-xl font-black text-white tracking-tight leading-tight">
                 Hotel Exterior &amp; Outdoor Gallery
               </h3>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-emerald-400">
@@ -122,7 +122,7 @@ export default function ExteriorPhotosPanel({
           type="button"
           onClick={onSave}
           disabled={isSaving || isUploading}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-[11px] uppercase tracking-widest px-7 py-3.5 transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] disabled:opacity-50 cursor-pointer shrink-0 active:scale-95"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-[11px] uppercase tracking-widest px-6 sm:px-7 py-3.5 transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] disabled:opacity-50 cursor-pointer shrink-0 active:scale-95"
         >
           {isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" />

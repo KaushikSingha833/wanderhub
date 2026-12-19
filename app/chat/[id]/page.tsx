@@ -34,8 +34,19 @@ import {
 } from "../../lib/e2ee";
 import E2eeModal from "../../components/E2eeModal";
 import EncryptedChatAttachmentView from "../../components/EncryptedChatAttachment";
-import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, Plane, MessageSquare, Send, Loader2, ArrowLeft, Trash2, Smile, Check, CheckCheck, Clock, Eye, Info, History, LogOut, Paperclip, FileText, Image as ImageIcon, ShieldCheck, Lock } from "lucide-react";
+import SwipeToReplyBubble from "../../components/SwipeToReplyBubble";
+import { Map, Calendar, CreditCard, Settings, PlaneTakeoff, Menu, X, BedDouble, Plane, MessageSquare, Send, Loader2, ArrowLeft, Trash2, Smile, Check, CheckCheck, Clock, Eye, Info, History, LogOut, Paperclip, FileText, Image as ImageIcon, ShieldCheck, Lock, Reply } from "lucide-react";
 import EmojiPicker from 'emoji-picker-react';
+
+interface ReplyMetadata {
+  id: string;
+  senderId: string;
+  senderName: string;
+  hasAttachment?: boolean;
+  replyCiphertext?: string;
+  replyIv?: string;
+  preview?: string;
+}
 
 interface Message {
   id: string;
@@ -50,6 +61,7 @@ interface Message {
   reactions?: Record<string, string[]>;
   attachment?: EncryptedChatAttachment;
   attachmentExpired?: boolean;
+  replyTo?: ReplyMetadata;
 }
 
 const formatBytes = (bytes?: number) => {
@@ -96,7 +108,17 @@ export default function TripChatPage() {
   const [memberPubKeys, setMemberPubKeys] = useState<Record<string, E2eePublicKeyRecord | null>>({});
   const [keyDocsByUid, setKeyDocsByUid] = useState<Record<string, { recipientKeyId?: string }>>({});
   const [decryptedTexts, setDecryptedTexts] = useState<Record<string, string>>({});
+  const [decryptedReplies, setDecryptedReplies] = useState<Record<string, string>>({});
   const [decryptFailedIds, setDecryptFailedIds] = useState<Record<string, boolean>>({});
+  const [replyingTo, setReplyingTo] = useState<{
+    id: string;
+    senderId: string;
+    senderName: string;
+    preview: string;
+    hasAttachment: boolean;
+  } | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+  const highlightTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [isE2eeModalOpen, setIsE2eeModalOpen] = useState(false);
   const [keyRestoreTick, setKeyRestoreTick] = useState(0);
 
@@ -366,27 +388,41 @@ export default function TripChatPage() {
     });
   }, [tripId, user, myIdentity, tripRoomKey, tripMembers, memberPubKeys, keyDocsByUid]);
 
-  // Decrypt E2EE text payloads whenever messages or room key update
+  // Decrypt E2EE text payloads & quoted reply previews whenever messages or room key update
   useEffect(() => {
     let active = true;
     const run = async () => {
       if (!tripRoomKey) return;
       const nextTexts: Record<string, string> = {};
+      const nextReplies: Record<string, string> = {};
       const nextFailed: Record<string, boolean> = {};
 
       await Promise.all(
         messages.map(async (msg) => {
-          if (msg.e2eeVersion !== 2 || !msg.ciphertext || !msg.iv) return;
-          try {
-            nextTexts[msg.id] = await decryptText(tripRoomKey, msg.iv, msg.ciphertext);
-          } catch {
-            nextFailed[msg.id] = true;
+          if (msg.e2eeVersion === 2 && msg.ciphertext && msg.iv) {
+            try {
+              nextTexts[msg.id] = await decryptText(tripRoomKey, msg.iv, msg.ciphertext);
+            } catch {
+              nextFailed[msg.id] = true;
+            }
+          }
+          if (msg.replyTo?.replyCiphertext && msg.replyTo?.replyIv) {
+            try {
+              nextReplies[msg.id] = await decryptText(
+                tripRoomKey,
+                msg.replyTo.replyIv,
+                msg.replyTo.replyCiphertext
+              );
+            } catch {
+              // Ignore undecryptable legacy reply snippets
+            }
           }
         })
       );
 
       if (active) {
         setDecryptedTexts(nextTexts);
+        setDecryptedReplies(nextReplies);
         setDecryptFailedIds(nextFailed);
       }
     };
@@ -395,6 +431,46 @@ export default function TripChatPage() {
       active = false;
     };
   }, [messages, tripRoomKey]);
+
+  const startReply = (msg: Message) => {
+    if (!user) return;
+    const rawBody =
+      msg.e2eeVersion === 2
+        ? decryptedTexts[msg.id] || ""
+        : msg.text || "";
+    const trimmed = rawBody.trim().replace(/\s+/g, " ");
+    const preview =
+      trimmed.length > 120
+        ? `${trimmed.slice(0, 120)}…`
+        : trimmed || (msg.attachment ? "Attachment" : "Message");
+    const displayName =
+      msg.senderId === user.uid
+        ? memberProfiles[user.uid]?.displayName || user.displayName?.split(" ")[0] || "You"
+        : memberProfiles[msg.senderId]?.displayName || msg.senderName || "Traveler";
+
+    setReplyingTo({
+      id: msg.id,
+      senderId: msg.senderId,
+      senderName: displayName,
+      preview,
+      hasAttachment: Boolean(msg.attachment),
+    });
+    setSelectedMessageId(null);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  const jumpToMessage = (targetId: string) => {
+    const el = document.getElementById(`msg-${targetId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedMsgId(targetId);
+    if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
+    highlightTimeoutRef.current = setTimeout(() => {
+      setHighlightedMsgId((prev) => (prev === targetId ? null : prev));
+    }, 1600);
+  };
 
   const handleInputText = (text: string) => {
     setNewMessage(text);
@@ -495,10 +571,12 @@ export default function TripChatPage() {
 
     const messageText = newMessage.trim();
     const fileToUpload = pendingFile;
+    const replySnapshot = replyingTo;
 
     setUploadError(null);
     setNewMessage("");
     setPendingFile(null);
+    setReplyingTo(null);
     setShowEmojiPicker(false);
     setIsScrolled(false);
     
@@ -545,6 +623,18 @@ export default function TripChatPage() {
 
       const shortName = user.displayName?.split(' ')[0] || "Someone";
       const encPayload = messageText ? await encryptText(activeRoomKey, messageText) : null;
+      let replyToPayload: ReplyMetadata | undefined;
+      if (replySnapshot) {
+        const encReply = await encryptText(activeRoomKey, replySnapshot.preview);
+        replyToPayload = {
+          id: replySnapshot.id,
+          senderId: replySnapshot.senderId,
+          senderName: replySnapshot.senderName,
+          hasAttachment: replySnapshot.hasAttachment,
+          replyCiphertext: encReply.ct,
+          replyIv: encReply.iv,
+        };
+      }
       
       await addDoc(collection(db, "trips", tripId, "messages"), {
         text: "",
@@ -556,6 +646,7 @@ export default function TripChatPage() {
         seenBy: [],
         reactions: {},
         ...(attachment ? { attachment } : {}),
+        ...(replyToPayload ? { replyTo: replyToPayload } : {}),
       });
 
       const notifSummary = attachment
@@ -829,9 +920,19 @@ export default function TripChatPage() {
                       </div>
                     )}
 
-                    <div 
-                      className={`flex flex-col relative group ${isMe ? "items-end" : "items-start"} mt-2 animate-in fade-in slide-in-from-bottom-2`}
+                    <div
+                      id={`msg-${msg.id}`}
+                      className={`flex flex-col relative group ${isMe ? "items-end" : "items-start"} mt-2 animate-in fade-in slide-in-from-bottom-2 rounded-2xl transition-all duration-300 ${
+                        highlightedMsgId === msg.id
+                          ? "bg-emerald-500/15 ring-2 ring-emerald-500/40 px-2 py-1.5 -mx-2"
+                          : ""
+                      }`}
                     >
+                      <SwipeToReplyBubble
+                        onReply={() => startReply(msg)}
+                        className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
+                      >
+                      <div className={`flex flex-col ${isMe ? "items-end" : "items-start"} w-full`}>
                       {showName && (
                         <button
                           type="button"
@@ -887,6 +988,47 @@ export default function TripChatPage() {
                           onTouchEnd={handleTouchEnd}
                           onTouchMove={handleTouchEnd}
                         >
+                          {msg.replyTo && (() => {
+                            const quoteText =
+                              decryptedReplies[msg.id] ||
+                              msg.replyTo.preview ||
+                              (msg.replyTo.hasAttachment ? "Attachment" : "Message");
+                            const quoteSender =
+                              msg.replyTo.senderId === user.uid
+                                ? "You"
+                                : msg.replyTo.senderName || "Traveler";
+                            return (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  jumpToMessage(msg.replyTo!.id);
+                                }}
+                                className={`w-full text-left mb-2 px-3 py-1.5 rounded-xl border-l-4 border-emerald-500 transition-opacity hover:opacity-90 flex flex-col gap-0.5 ${
+                                  isMe
+                                    ? "bg-white/10 dark:bg-zinc-900/10"
+                                    : "bg-zinc-100 dark:bg-zinc-800/80"
+                                }`}
+                              >
+                                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-500 truncate">
+                                  {quoteSender}
+                                </span>
+                                <span
+                                  className={`text-xs truncate flex items-center gap-1 ${
+                                    isMe
+                                      ? "text-white/80 dark:text-zinc-700"
+                                      : "text-zinc-600 dark:text-zinc-300"
+                                  }`}
+                                >
+                                  {msg.replyTo.hasAttachment && (
+                                    <Paperclip className="h-3 w-3 shrink-0 opacity-75" />
+                                  )}
+                                  <span className="truncate">{quoteText}</span>
+                                </span>
+                              </button>
+                            );
+                          })()}
+
                           {msg.attachment && (
                             <div className={msg.text || msg.ciphertext ? "mb-2.5" : ""}>
                               <EncryptedChatAttachmentView
@@ -958,6 +1100,14 @@ export default function TripChatPage() {
                               ))}
                             </div>
 
+                            <button
+                              type="button"
+                              onClick={() => startReply(msg)}
+                              className="flex items-center gap-3 w-full px-3 py-2 text-sm font-bold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-xl transition-colors"
+                            >
+                              <Reply className="h-4 w-4 text-emerald-500" /> Reply
+                            </button>
+
                             {isMe && (
                               <button onClick={() => { setInfoMessageId(msg.id); setSelectedMessageId(null); }} className="flex items-center gap-3 w-full px-3 py-2 text-sm font-bold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-xl transition-colors">
                                 <Info className="h-4 w-4 text-zinc-400" /> Message Info
@@ -981,6 +1131,8 @@ export default function TripChatPage() {
                           </span>
                         )}
                       </div>
+                      </div>
+                      </SwipeToReplyBubble>
 
                     </div>
                   </div>
@@ -992,6 +1144,29 @@ export default function TripChatPage() {
         </main>
 
         <div className="bg-white/80 dark:bg-zinc-950/80 backdrop-blur-2xl border-t border-zinc-200 dark:border-white/5 p-2 md:p-6 shrink-0 z-20 sticky bottom-0" onClick={e => e.stopPropagation()}>
+          {replyingTo && (
+            <div className="max-w-4xl mx-auto mb-2.5 flex items-center justify-between gap-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 border-l-4 border-l-emerald-500 px-3.5 py-2.5 animate-in slide-in-from-bottom-2 duration-150">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                  <Reply className="h-3 w-3" />
+                  Replying to {replyingTo.senderId === user.uid ? "yourself" : replyingTo.senderName}
+                </p>
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 truncate mt-0.5 flex items-center gap-1">
+                  {replyingTo.hasAttachment && <Paperclip className="h-3 w-3 shrink-0 opacity-75" />}
+                  <span className="truncate">{replyingTo.preview}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplyingTo(null)}
+                aria-label="Cancel reply"
+                className="h-7 w-7 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
           {(pendingFile || uploadError) && (
             <div className="max-w-4xl mx-auto mb-2.5 flex flex-wrap items-center gap-2">
               {pendingFile && (

@@ -16,9 +16,32 @@ import {
   getOrProvisionHotelChatKey,
   IdentityKeyBundle,
 } from "../../lib/e2ee";
-import { Building2, Plus, BedDouble, Trash2, IndianRupee, Loader2, AlertTriangle, LogOut, CheckCircle2, TrendingUp, ShieldCheck, MapPin, AlignLeft, Tags, Inbox, Check, XCircle, Clock, Users, ArrowRightCircle, Settings, Wallet, Smartphone, Pencil, ChevronDown, CalendarDays, History, BellRing, UserCheck, ClipboardList, MessageSquare, Send, Paperclip, Lock, UploadCloud, Star } from "lucide-react";
+import { Building2, Plus, BedDouble, Trash2, IndianRupee, Loader2, AlertTriangle, LogOut, CheckCircle2, TrendingUp, ShieldCheck, MapPin, AlignLeft, Tags, Inbox, Check, XCircle, Clock, Users, ArrowRightCircle, Settings, Wallet, Smartphone, Pencil, ChevronDown, CalendarDays, History, BellRing, UserCheck, ClipboardList, MessageSquare, Send, Paperclip, Lock, UploadCloud, Star, LayoutDashboard, Tag, CalendarX2, FileText, Phone, Mail, LogIn } from "lucide-react";
 import { signOut } from "firebase/auth";
 import ExteriorPhotosPanel from "../../components/partner/ExteriorPhotosPanel";
+import HotelDetailsPanel from "../../components/partner/HotelDetailsPanel";
+import FeatureCheckboxGrid from "../../components/partner/FeatureCheckboxGrid";
+import AmenityIcon from "../../components/partner/AmenityIcon";
+import OverviewPanel from "../../components/partner/OverviewPanel";
+import RoomPricingEditor from "../../components/partner/RoomPricingEditor";
+import RoomBlackoutModal from "../../components/partner/RoomBlackoutPanel";
+import DealsAndAddOnsPanel from "../../components/partner/DealsAndAddOnsPanel";
+import {
+  type BlockedDateRange,
+  DEFAULT_QUICK_REPLIES,
+  type HotelAddOn,
+  type HotelPromoCode,
+  type HotelQuickReply,
+  type RoomPricingRules,
+  type SelectedAddOnRecord,
+} from "../../lib/hotelPricing";
+import { printBookingInvoice } from "../../lib/hotelInvoice";
+import {
+  BED_TYPES,
+  DEFAULT_BOOKING_POLICY,
+  type HotelBookingPolicy,
+  ROOM_FEATURES,
+} from "../../lib/hotelFeatures";
 import E2eeModal from "../../components/E2eeModal";
 import EncryptedChatAttachmentView from "../../components/EncryptedChatAttachment";
 import TopBarUserPill from "../../components/TopBarUserPill";
@@ -32,6 +55,11 @@ interface Room {
   imageUrl?: string;
   imageUrls?: string[];
   maxGuests?: number;
+  bedTypes?: string[];
+  amenities?: string[];
+  totalUnits?: number;
+  blockedDates?: BlockedDateRange[];
+  pricingRules?: RoomPricingRules;
 }
 
 interface Booking {
@@ -43,13 +71,21 @@ interface Booking {
   customerId: string;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string;
   checkIn: string;
   checkOut: string;
   arrivalTime?: string;   
   departureTime?: string; 
   guests: number;
   totalPriceBase: number;
-  status: "Pending" | "Approved" | "Confirmed" | "Declined" | "Cancelled"; 
+  roomSubtotalBase?: number;
+  discountsTotalBase?: number;
+  selectedAddOns?: SelectedAddOnRecord[];
+  addOnsTotalBase?: number;
+  promoCode?: string;
+  promoDiscountBase?: number;
+  status: "Pending" | "Approved" | "Confirmed" | "Declined" | "Cancelled";
+  stayStatus?: "upcoming" | "checked_in" | "checked_out";
   createdAt: any;
   transactionId?: string;
   extensionRequest?: {
@@ -66,7 +102,7 @@ export default function PartnerDashboard() {
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [userProfile, setUserProfile] = useState<any>(null);
   
-  const [activeTab, setActiveTab] = useState("inventory"); 
+  const [activeTab, setActiveTab] = useState("overview"); 
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [isAddingRoom, setIsAddingRoom] = useState(false);
@@ -98,7 +134,41 @@ export default function PartnerDashboard() {
   const [isUploadingRoomPhotos, setIsUploadingRoomPhotos] = useState(false);
   const [roomUploadProgress, setRoomUploadProgress] = useState("");
   const roomFileInputRef = useRef<HTMLInputElement>(null);
-  const [newRoomMaxGuests, setNewRoomMaxGuests] = useState("2"); 
+  const [newRoomMaxGuests, setNewRoomMaxGuests] = useState("2");
+  const [newRoomTotalUnits, setNewRoomTotalUnits] = useState(1);
+  const [newRoomPricingRules, setNewRoomPricingRules] = useState<RoomPricingRules>({});
+  const [newRoomBedTypes, setNewRoomBedTypes] = useState<string[]>(["1 Double Bed"]);
+  const [newRoomAmenities, setNewRoomAmenities] = useState<string[]>([
+    "Free Wi-Fi",
+    "Air Conditioning",
+  ]);
+
+  const [hotelAddOns, setHotelAddOns] = useState<HotelAddOn[]>([]);
+  const [hotelPromoCodes, setHotelPromoCodes] = useState<HotelPromoCode[]>([]);
+  const [hotelQuickReplies, setHotelQuickReplies] = useState<HotelQuickReply[]>(
+    DEFAULT_QUICK_REPLIES
+  );
+  const [isSavingDeals, setIsSavingDeals] = useState(false);
+
+  const [blackoutRoom, setBlackoutRoom] = useState<Room | null>(null);
+  const [isSavingBlackout, setIsSavingBlackout] = useState(false);
+
+  const [hotelDescription, setHotelDescription] = useState("");
+  const [hotelAmenities, setHotelAmenities] = useState<string[]>([]);
+  const [hotelBookingPolicy, setHotelBookingPolicy] = useState<HotelBookingPolicy>(
+    DEFAULT_BOOKING_POLICY
+  );
+  const [isSavingHotelDetails, setIsSavingHotelDetails] = useState(false);
+  const [hotelDetailsSavedNotice, setHotelDetailsSavedNotice] = useState("");
+
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    variant?: "danger" | "warning";
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [isConfirmActionLoading, setIsConfirmActionLoading] = useState(false);
 
   const [hotelPhone, setHotelPhone] = useState("");
   const [hotelEmail, setHotelEmail] = useState("");
@@ -151,6 +221,31 @@ export default function PartnerDashboard() {
               loadedExterior.push(profile.exteriorImageUrl.trim());
             }
             setExteriorImages(loadedExterior);
+            if (typeof profile.hotelDescription === "string") {
+              setHotelDescription(profile.hotelDescription);
+            }
+            if (Array.isArray(profile.hotelAmenities)) {
+              setHotelAmenities(
+                profile.hotelAmenities.filter(
+                  (a: unknown): a is string => typeof a === "string" && a.trim() !== ""
+                )
+              );
+            }
+            if (profile.hotelBookingPolicy && typeof profile.hotelBookingPolicy === "object") {
+              setHotelBookingPolicy({
+                ...DEFAULT_BOOKING_POLICY,
+                ...profile.hotelBookingPolicy,
+              });
+            }
+            if (Array.isArray(profile.hotelAddOns)) {
+              setHotelAddOns(profile.hotelAddOns);
+            }
+            if (Array.isArray(profile.hotelPromoCodes)) {
+              setHotelPromoCodes(profile.hotelPromoCodes);
+            }
+            if (Array.isArray(profile.hotelQuickReplies) && profile.hotelQuickReplies.length > 0) {
+              setHotelQuickReplies(profile.hotelQuickReplies);
+            }
             
             // Auto-verify if they already have a saved UPI ID in the DB
             if (profile.upiId) {
@@ -302,7 +397,11 @@ export default function PartnerDashboard() {
     setNewRoomDesc(room.description || "");
     const existing = room.imageUrls && room.imageUrls.length > 0 ? room.imageUrls : (room.imageUrl ? [room.imageUrl] : []);
     setNewRoomImages(existing.filter((u) => typeof u === "string" && u.trim() !== ""));
-    setNewRoomMaxGuests(room.maxGuests?.toString() || "2"); 
+    setNewRoomMaxGuests(room.maxGuests?.toString() || "2");
+    setNewRoomTotalUnits(Math.max(1, Number(room.totalUnits) || 1));
+    setNewRoomPricingRules(room.pricingRules && typeof room.pricingRules === "object" ? room.pricingRules : {});
+    setNewRoomBedTypes(Array.isArray(room.bedTypes) ? room.bedTypes : []);
+    setNewRoomAmenities(Array.isArray(room.amenities) ? room.amenities : []);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -312,7 +411,11 @@ export default function PartnerDashboard() {
     setNewRoomPrice("");
     setNewRoomDesc("");
     setNewRoomImages([]);
-    setNewRoomMaxGuests("2"); 
+    setNewRoomMaxGuests("2");
+    setNewRoomTotalUnits(1);
+    setNewRoomPricingRules({});
+    setNewRoomBedTypes(["1 Double Bed"]);
+    setNewRoomAmenities(["Free Wi-Fi", "Air Conditioning"]);
   };
 
   const handleRoomPhotosUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -376,7 +479,11 @@ export default function PartnerDashboard() {
           description: newRoomDesc,
           imageUrl: validImages[0] || "", 
           imageUrls: validImages, 
-          maxGuests: Number(newRoomMaxGuests) 
+          maxGuests: Number(newRoomMaxGuests),
+          totalUnits: Math.max(1, Number(newRoomTotalUnits) || 1),
+          pricingRules: newRoomPricingRules,
+          bedTypes: newRoomBedTypes,
+          amenities: newRoomAmenities,
         });
       } else {
         await addDoc(collection(db, "rooms"), {
@@ -388,26 +495,44 @@ export default function PartnerDashboard() {
           city: userProfile.city, 
           imageUrl: validImages[0] || "", 
           imageUrls: validImages, 
-          maxGuests: Number(newRoomMaxGuests), 
+          maxGuests: Number(newRoomMaxGuests),
+          totalUnits: Math.max(1, Number(newRoomTotalUnits) || 1),
+          pricingRules: newRoomPricingRules,
+          blockedDates: [],
+          bedTypes: newRoomBedTypes,
+          amenities: newRoomAmenities,
           createdAt: new Date()
         });
       }
+      toast.success(editingRoomId ? "Room updated successfully!" : "Room published live!");
       handleCancelEdit();
     } catch (error) {
       console.error(error);
-      alert("Failed to save room");
+      toast.error("Failed to save room. Please try again.");
     } finally {
       setIsAddingRoom(false);
     }
   };
 
-  const handleDeleteRoom = async (roomId: string) => {
-    if (confirm("Remove this room from your inventory?")) {
-      if (editingRoomId === roomId) {
-        handleCancelEdit();
-      }
-      await deleteDoc(doc(db, "rooms", roomId));
-    }
+  const handleDeleteRoom = (roomId: string) => {
+    setConfirmModal({
+      title: "Remove Room",
+      message: "Are you sure you want to remove this room from your inventory? Guests will no longer be able to book it.",
+      confirmLabel: "Remove Room",
+      variant: "danger",
+      onConfirm: async () => {
+        try {
+          if (editingRoomId === roomId) {
+            handleCancelEdit();
+          }
+          await deleteDoc(doc(db, "rooms", roomId));
+          toast.success("Room removed from inventory.");
+        } catch (error) {
+          console.error(error);
+          toast.error("Failed to remove room. Please try again.");
+        }
+      },
+    });
   };
 
   const handleUpdateBooking = async (bookingId: string, newStatus: "Approved" | "Declined") => {
@@ -424,34 +549,43 @@ export default function PartnerDashboard() {
           link: "/my-bookings",
         });
       }
+      toast.success(`Reservation ${newStatus.toLowerCase()}.`);
     } catch (error) {
       console.error(error);
-      alert("Failed to update status. Please try again.");
+      toast.error("Failed to update status. Please try again.");
     }
   };
 
-  const handleCancelConfirmedBooking = async (bookingId: string) => {
+  const handleCancelConfirmedBooking = (bookingId: string) => {
     const targetBooking = bookings.find((b) => b.id === bookingId);
-    if (confirm("WARNING: Are you sure you want to cancel this confirmed reservation? \n\nNote: If this is done unfairly or without valid reason, the customer can report your property to AERO Trust & Safety.")) {
-      try {
-        await updateDoc(doc(db, "bookings", bookingId), {
-          status: "Cancelled",
-          cancelledAt: serverTimestamp(),
-          cancelledBy: "Partner_Admin"
-        });
-        if (targetBooking?.customerId) {
-          void sendUserNotification(targetBooking.customerId, {
-            title: `Reservation Cancelled: ${targetBooking.hotelName}`,
-            message: `Your booking for ${targetBooking.roomName} (${targetBooking.checkIn}) was cancelled by the partner.`,
-            type: "booking",
-            link: "/my-bookings",
+    setConfirmModal({
+      title: "Cancel Confirmed Reservation?",
+      message:
+        "If this is done unfairly or without valid reason, the customer can report your property to AERO Trust & Safety.",
+      confirmLabel: "Cancel Booking",
+      variant: "warning",
+      onConfirm: async () => {
+        try {
+          await updateDoc(doc(db, "bookings", bookingId), {
+            status: "Cancelled",
+            cancelledAt: serverTimestamp(),
+            cancelledBy: "Partner_Admin"
           });
+          if (targetBooking?.customerId) {
+            void sendUserNotification(targetBooking.customerId, {
+              title: `Reservation Cancelled: ${targetBooking.hotelName}`,
+              message: `Your booking for ${targetBooking.roomName} (${targetBooking.checkIn}) was cancelled by the partner.`,
+              type: "booking",
+              link: "/my-bookings",
+            });
+          }
+          toast.success("Reservation cancelled.");
+        } catch (error) {
+          console.error(error);
+          toast.error("Failed to cancel booking. Please try again.");
         }
-      } catch (error) {
-        console.error(error);
-        alert("Failed to cancel booking. Please try again.");
-      }
-    }
+      },
+    });
   };
 
   const handleApproveExtension = async (booking: Booking) => {
@@ -470,9 +604,10 @@ export default function PartnerDashboard() {
           link: "/my-bookings",
         });
       }
+      toast.success("Stay extension approved!");
     } catch (error) {
       console.error(error);
-      alert("Failed to approve extension.");
+      toast.error("Failed to approve extension. Please try again.");
     }
   };
 
@@ -492,6 +627,37 @@ export default function PartnerDashboard() {
       }
     } catch (error) {
       console.error(error);
+    }
+  };
+
+  const handleSaveHotelDetails = async () => {
+    if (!userProfile) return;
+    setIsSavingHotelDetails(true);
+    setHotelDetailsSavedNotice("");
+    try {
+      const payload = {
+        hotelDescription: hotelDescription.trim(),
+        hotelAmenities,
+        hotelBookingPolicy: {
+          ...hotelBookingPolicy,
+          checkInTime: hotelBookingPolicy.checkInTime.trim() || "12:00 PM",
+          checkOutTime: hotelBookingPolicy.checkOutTime.trim() || "11:00 AM",
+          extraNotes: hotelBookingPolicy.extraNotes.trim(),
+        },
+      };
+      await updateDoc(doc(db, "users", userProfile.uid), payload);
+      setUserProfile({ ...userProfile, ...payload });
+      setHotelDetailsSavedNotice(
+        `Saved hotel description, ${hotelAmenities.length} amenit${
+          hotelAmenities.length === 1 ? "y" : "ies"
+        }, and booking policy — now live on your customer hotel page.`
+      );
+      toast.success("Hotel details & policies saved!");
+    } catch (error) {
+      console.error("Failed to save hotel details:", error);
+      toast.error("Failed to save hotel details.");
+    } finally {
+      setIsSavingHotelDetails(false);
     }
   };
 
@@ -549,10 +715,10 @@ export default function PartnerDashboard() {
         hotelPhone: hotelPhone.trim(), 
         hotelEmail: hotelEmail.trim() 
       });
-      alert("Hotel Contact and Payment Settings updated successfully!");
+      toast.success("Hotel Contact and Payment Settings updated successfully!");
     } catch (error) {
       console.error(error);
-      alert("Failed to save settings.");
+      toast.error("Failed to save settings. Please try again.");
     } finally {
       setIsSavingSettings(false);
     }
@@ -627,6 +793,104 @@ export default function PartnerDashboard() {
     }
   };
 
+  const handleSaveDealsConfig = async () => {
+    if (!userProfile) return;
+    setIsSavingDeals(true);
+    try {
+      await updateDoc(doc(db, "users", userProfile.uid), {
+        hotelAddOns,
+        hotelPromoCodes,
+        hotelQuickReplies,
+      });
+      toast.success("Deals, add-ons & quick replies saved!");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to save deals configuration.");
+    } finally {
+      setIsSavingDeals(false);
+    }
+  };
+
+  const handleSaveRoomBlackout = async (next: BlockedDateRange[]) => {
+    if (!blackoutRoom) return;
+    setIsSavingBlackout(true);
+    try {
+      await updateDoc(doc(db, "rooms", blackoutRoom.id), {
+        blockedDates: next,
+      });
+      setBlackoutRoom((prev) => (prev ? { ...prev, blockedDates: next } : null));
+      toast.success("Room blocked dates updated.");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update blocked dates.");
+    } finally {
+      setIsSavingBlackout(false);
+    }
+  };
+
+  const handleCheckInBooking = async (bookingId: string) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    try {
+      await updateDoc(doc(db, "bookings", bookingId), {
+        stayStatus: "checked_in",
+        checkedInAt: serverTimestamp(),
+      });
+      if (target?.customerId) {
+        void sendUserNotification(target.customerId, {
+          title: `Welcome to ${target.hotelName}!`,
+          message: `You have been checked in to ${target.roomName}. Enjoy your stay!`,
+          type: "booking",
+          link: "/my-bookings",
+        });
+      }
+      toast.success("Guest marked as checked in.");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update check-in status.");
+    }
+  };
+
+  const handleCheckOutBooking = async (bookingId: string) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    try {
+      await updateDoc(doc(db, "bookings", bookingId), {
+        stayStatus: "checked_out",
+        checkedOutAt: serverTimestamp(),
+      });
+      if (target?.customerId) {
+        void sendUserNotification(target.customerId, {
+          title: `Checked Out: ${target.hotelName}`,
+          message: `Thank you for staying with us! Safe travels ahead.`,
+          type: "booking",
+          link: "/my-bookings",
+        });
+      }
+      toast.success("Guest marked as checked out.");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to update check-out status.");
+    }
+  };
+
+  const handlePrintInvoice = (booking: Booking) => {
+    const ok = printBookingInvoice(
+      booking,
+      {
+        hotelName: userProfile?.hotelName || booking.hotelName,
+        city: userProfile?.city,
+        phone: hotelPhone || userProfile?.hotelPhone,
+        email: hotelEmail || userProfile?.hotelEmail,
+        gstNumber: userProfile?.gstNumber,
+        upiId: upiId || userProfile?.upiId,
+      },
+      symbol,
+      convert
+    );
+    if (!ok) {
+      toast.error("Please allow pop-ups to open the printable invoice.");
+    }
+  };
+
   const handleLogout = () => {
     signOut(auth);
     router.push("/");
@@ -691,41 +955,54 @@ export default function PartnerDashboard() {
   const extendRequestsCount = bookings.filter(b => b.extensionRequest && b.extensionRequest.status === "Pending").length;
 
   return (
-    <div className="min-h-screen bg-zinc-950 flex flex-col md:flex-row font-sans selection:bg-emerald-500/30 text-white">
+    <div className="min-h-screen w-full max-w-full bg-zinc-950 flex flex-col lg:flex-row font-sans selection:bg-emerald-500/30 text-white overflow-x-clip">
       
-      <aside className="w-full md:w-72 bg-zinc-950/80 backdrop-blur-xl text-white shrink-0 flex flex-col relative overflow-hidden transition-all border-r border-zinc-800 print:hidden z-20">
+      <aside className="w-full lg:w-64 xl:w-72 bg-zinc-950/90 backdrop-blur-xl text-white shrink-0 flex flex-col relative overflow-hidden transition-all border-b lg:border-b-0 lg:border-r border-zinc-800 print:hidden z-20">
         <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.1] mix-blend-overlay pointer-events-none"></div>
         <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/5 rounded-full blur-[60px] pointer-events-none"></div>
         
-        <div className="p-8 border-b border-zinc-800 relative z-10">
-          <div className="h-14 w-14 bg-zinc-900 rounded-[1.25rem] flex items-center justify-center mb-5 shadow-inner border border-zinc-800">
-            <Building2 className="h-6 w-6 text-white" />
+        <div className="p-4 sm:p-6 lg:p-8 border-b border-zinc-800 relative z-10 flex lg:flex-col items-center lg:items-start justify-between gap-3">
+          <div className="flex lg:flex-col items-center lg:items-start gap-3 min-w-0">
+            <div className="h-11 w-11 lg:h-14 lg:w-14 bg-zinc-900 rounded-2xl lg:rounded-[1.25rem] flex items-center justify-center lg:mb-2 shadow-inner border border-zinc-800 shrink-0">
+              <Building2 className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg lg:text-xl font-black truncate tracking-tighter" title={userProfile?.hotelName}>{userProfile?.hotelName || "AERO Partner"}</h2>
+              <div className="flex items-center gap-2 mt-1 lg:mt-2">
+                <span className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-2.5 py-0.5 lg:px-3 lg:py-1 rounded-full text-[9px] font-black uppercase tracking-widest inline-flex items-center whitespace-nowrap">
+                  <ShieldCheck className="h-3 w-3 mr-1" /> Verified Partner
+                </span>
+              </div>
+            </div>
           </div>
-          <h2 className="text-xl font-black truncate tracking-tighter mb-1" title={userProfile?.hotelName}>{userProfile?.hotelName || "AERO Partner"}</h2>
-          
-          <div className="flex items-center gap-2 mt-3">
-            <span className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center">
-              <ShieldCheck className="h-3 w-3 mr-1.5" /> Verified B2B Partner
-            </span>
-          </div>
+          <button onClick={handleLogout} className="lg:hidden inline-flex items-center justify-center text-zinc-400 hover:text-white bg-zinc-900 px-3.5 py-2 rounded-full border border-zinc-800 text-[10px] font-bold uppercase tracking-widest shrink-0">
+            <LogOut className="h-3.5 w-3.5 mr-1.5" /> Out
+          </button>
         </div>
 
-        <div className="p-6 flex-1 relative z-10 space-y-2">
-          <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-4 pl-3">Workspace</p>
+        <div className="px-4 py-3 lg:p-6 flex-1 relative z-10 flex flex-row lg:flex-col gap-2 overflow-x-auto lg:overflow-x-visible no-scrollbar">
+          <p className="hidden lg:block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 pl-3">Workspace</p>
+
+          <button 
+            onClick={() => setActiveTab("overview")}
+            className={`shrink-0 lg:w-full ${activeTab === "overview" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
+          >
+            <LayoutDashboard className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "overview" ? "text-emerald-600" : ""}`} /> Overview
+          </button>
           
           <button 
             onClick={() => setActiveTab("inventory")}
-            className={`w-full ${activeTab === "inventory" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent"} px-5 py-4 rounded-2xl font-bold flex items-center cursor-pointer transition-all text-sm`}
+            className={`shrink-0 lg:w-full ${activeTab === "inventory" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
           >
-            <BedDouble className={`h-4 w-4 mr-3 ${activeTab === "inventory" ? "text-emerald-600" : ""}`} /> Property Inventory
+            <BedDouble className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "inventory" ? "text-emerald-600" : ""}`} /> Inventory
           </button>
 
           <button 
             onClick={() => setActiveTab("inbox")}
-            className={`w-full ${activeTab === "inbox" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent"} px-5 py-4 rounded-2xl font-bold flex items-center justify-between cursor-pointer transition-all text-sm`}
+            className={`shrink-0 lg:w-full ${activeTab === "inbox" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center justify-between gap-2 cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
           >
             <div className="flex items-center">
-              <Inbox className={`h-4 w-4 mr-3 ${activeTab === "inbox" ? "text-emerald-600" : ""}`} /> Global Inbox
+              <Inbox className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "inbox" ? "text-emerald-600" : ""}`} /> Inbox
             </div>
             {pendingBookingsCount > 0 && (
               <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${activeTab === "inbox" ? "bg-emerald-100 text-emerald-700" : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"}`}>{pendingBookingsCount}</span>
@@ -734,10 +1011,10 @@ export default function PartnerDashboard() {
 
           <button 
             onClick={() => setActiveTab("requests")}
-            className={`w-full ${activeTab === "requests" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent"} px-5 py-4 rounded-2xl font-bold flex items-center justify-between cursor-pointer transition-all text-sm`}
+            className={`shrink-0 lg:w-full ${activeTab === "requests" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center justify-between gap-2 cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
           >
             <div className="flex items-center">
-              <BellRing className={`h-4 w-4 mr-3 ${activeTab === "requests" ? "text-emerald-600" : ""}`} /> Live Ops & Requests
+              <BellRing className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "requests" ? "text-emerald-600" : ""}`} /> Live Ops
             </div>
             {extendRequestsCount > 0 && (
               <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${activeTab === "requests" ? "bg-emerald-100 text-emerald-700" : "bg-amber-500/20 text-amber-500 border border-amber-500/30"}`}>{extendRequestsCount}</span>
@@ -746,93 +1023,127 @@ export default function PartnerDashboard() {
 
           <button 
             onClick={() => setActiveTab("status")}
-            className={`w-full ${activeTab === "status" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent"} px-5 py-4 rounded-2xl font-bold flex items-center cursor-pointer transition-all text-sm`}
+            className={`shrink-0 lg:w-full ${activeTab === "status" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
           >
-            <CalendarDays className={`h-4 w-4 mr-3 ${activeTab === "status" ? "text-emerald-600" : ""}`} /> Room Status
+            <CalendarDays className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "status" ? "text-emerald-600" : ""}`} /> Room Status
+          </button>
+
+          <button 
+            onClick={() => setActiveTab("deals")}
+            className={`shrink-0 lg:w-full ${activeTab === "deals" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
+          >
+            <Tag className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "deals" ? "text-emerald-600" : ""}`} /> Deals &amp; Add-Ons
           </button>
 
           <button 
             onClick={() => { setActiveTab("messages"); setSelectedChatBooking(null); }}
-            className={`w-full ${activeTab === "messages" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent"} px-5 py-4 rounded-2xl font-bold flex items-center cursor-pointer transition-all text-sm`}
+            className={`shrink-0 lg:w-full ${activeTab === "messages" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
           >
-            <MessageSquare className={`h-4 w-4 mr-3 ${activeTab === "messages" ? "text-emerald-600" : ""}`} /> Guest Messages
+            <MessageSquare className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "messages" ? "text-emerald-600" : ""}`} /> Messages
           </button>
 
           <button 
             onClick={() => setActiveTab("settings")}
-            className={`w-full ${activeTab === "settings" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-transparent"} px-5 py-4 rounded-2xl font-bold flex items-center cursor-pointer transition-all text-sm`}
+            className={`shrink-0 lg:w-full ${activeTab === "settings" ? "bg-white text-zinc-950 shadow-md" : "text-zinc-400 hover:text-white hover:bg-zinc-900 border border-zinc-800/80 lg:border-transparent"} px-4 py-2.5 lg:px-5 lg:py-4 rounded-xl lg:rounded-2xl font-bold flex items-center cursor-pointer transition-all text-xs lg:text-sm whitespace-nowrap`}
           >
-            <Settings className={`h-4 w-4 mr-3 ${activeTab === "settings" ? "text-emerald-600" : ""}`} /> Config & Settings
+            <Settings className={`h-4 w-4 mr-2 lg:mr-3 shrink-0 ${activeTab === "settings" ? "text-emerald-600" : ""}`} /> Settings
           </button>
 
         </div>
 
-        <div className="p-6 border-t border-zinc-800 relative z-10">
+        <div className="hidden lg:block p-6 border-t border-zinc-800 relative z-10">
           <button onClick={handleLogout} className="flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-900 font-bold text-xs uppercase tracking-widest transition-all w-full px-4 py-4 rounded-2xl border border-transparent hover:border-zinc-700 group active:scale-95">
             <LogOut className="h-4 w-4 mr-3 group-hover:-translate-x-1 transition-transform" /> Secure Sign Out
           </button>
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto relative custom-scrollbar">
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] mix-blend-overlay pointer-events-none z-0"></div>
-        <div className="absolute top-[-10%] right-[-5%] w-[600px] h-[600px] bg-emerald-500/5 rounded-full blur-[120px] pointer-events-none z-0"></div>
+      <main className="flex-1 min-w-0 w-full overflow-y-auto overflow-x-clip relative custom-scrollbar">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] mix-blend-overlay"></div>
+          <div className="absolute -top-24 right-0 w-[min(600px,100%)] h-[600px] bg-emerald-500/5 rounded-full blur-[120px]"></div>
+        </div>
 
-        <div className="p-6 md:p-10 lg:p-14 max-w-7xl mx-auto relative z-10">
+        <div className="p-4 sm:p-6 lg:p-10 xl:p-12 w-full max-w-7xl mx-auto relative z-10">
           
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-zinc-800 pb-8">
-            <div>
-              <h1 className="text-4xl md:text-5xl font-black text-white tracking-tighter">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6 mb-8 sm:mb-10 border-b border-zinc-800 pb-6 sm:pb-8">
+            <div className="min-w-0">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tighter">
+                {activeTab === "overview" && "Revenue Overview"}
                 {activeTab === "inventory" && "Manage Inventory"}
                 {activeTab === "inbox" && "Global Inbox"}
                 {activeTab === "requests" && "Live Ops & Requests"}
                 {activeTab === "status" && "Room Status"}
+                {activeTab === "deals" && "Deals & Add-Ons"}
                 {activeTab === "messages" && "Guest Messages"}
                 {activeTab === "settings" && "Config & Settings"}
               </h1>
-              <p className="text-zinc-400 font-medium mt-2 text-base md:text-lg">
+              <p className="text-zinc-400 font-medium mt-1.5 sm:mt-2 text-sm sm:text-base lg:text-lg">
+                {activeTab === "overview" && "Track earnings, occupancy, check-ins, and property performance."}
                 {activeTab === "inventory" && "Add and update rooms to push live to AERO."}
                 {activeTab === "inbox" && "Review all incoming reservations and requests globally."}
-                {activeTab === "requests" && "Manage active stays and handle extension requests by room."}
-                {activeTab === "status" && "Monitor live room availability, upcoming stays, and past records."}
+                {activeTab === "requests" && "Manage active stays, check-ins, invoices, and extensions."}
+                {activeTab === "status" && "Monitor live room units, block dates, and view booking history."}
+                {activeTab === "deals" && "Configure optional checkout add-ons, promo codes, and quick replies."}
                 {activeTab === "messages" && "Communicate directly with any guest regarding their booking."}
                 {activeTab === "settings" && "Set up direct payment methods and support contact details."}
               </p>
             </div>
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 px-5 py-3 rounded-full shadow-inner">
-                <MapPin className="h-4 w-4 text-zinc-500" />
-                <span className="text-xs font-bold text-white uppercase tracking-widest">{userProfile?.city || "Location set"}</span>
+            <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap shrink-0">
+              <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 px-4 py-2.5 rounded-full shadow-inner">
+                <MapPin className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
+                <span className="text-[11px] font-bold text-white uppercase tracking-widest truncate max-w-[140px]">{userProfile?.city || "Location set"}</span>
               </div>
               <TopBarUserPill tone="dark" showLogout onLogout={handleLogout} />
             </div>
           </div>
 
-          {activeTab === "inventory" ? (
+          {activeTab === "overview" ? (
+            <OverviewPanel
+              rooms={rooms}
+              bookings={bookings}
+              symbol={symbol}
+              convert={convert}
+              onNavigateTab={setActiveTab}
+              onCheckIn={handleCheckInBooking}
+              onCheckOut={handleCheckOutBooking}
+            />
+          ) : activeTab === "deals" ? (
+            <DealsAndAddOnsPanel
+              addOns={hotelAddOns}
+              onAddOnsChange={setHotelAddOns}
+              promoCodes={hotelPromoCodes}
+              onPromoCodesChange={setHotelPromoCodes}
+              quickReplies={hotelQuickReplies}
+              onQuickRepliesChange={setHotelQuickReplies}
+              onSaveAll={handleSaveDealsConfig}
+              isSaving={isSavingDeals}
+            />
+          ) : activeTab === "inventory" ? (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div className="bg-zinc-900/50 backdrop-blur-xl p-8 rounded-[2rem] border border-zinc-800 shadow-sm flex flex-col justify-center transition-all hover:border-zinc-700">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="h-12 w-12 bg-zinc-800 rounded-full flex items-center justify-center text-zinc-300 border border-zinc-700"><BedDouble className="h-5 w-5" /></div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-8 sm:mb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="bg-zinc-900/50 backdrop-blur-xl p-5 sm:p-6 md:p-8 rounded-3xl sm:rounded-[2rem] border border-zinc-800 shadow-sm flex flex-col justify-center transition-all hover:border-zinc-700">
+                  <div className="flex items-center justify-between mb-3 sm:mb-4">
+                    <div className="h-10 w-10 sm:h-12 sm:w-12 bg-zinc-800 rounded-full flex items-center justify-center text-zinc-300 border border-zinc-700"><BedDouble className="h-5 w-5" /></div>
                     <TrendingUp className="h-5 w-5 text-emerald-500" />
                   </div>
                   <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Total Rooms Listed</p>
-                  <h3 className="text-4xl font-black text-white tracking-tighter">{rooms.length}</h3>
+                  <h3 className="text-3xl sm:text-4xl font-black text-white tracking-tighter">{rooms.length}</h3>
                 </div>
                 
-                <div className="bg-zinc-900/50 backdrop-blur-xl p-8 rounded-[2rem] border border-zinc-800 shadow-sm flex flex-col justify-center transition-all hover:border-zinc-700">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="h-12 w-12 bg-emerald-500/10 rounded-full flex items-center justify-center text-emerald-500 border border-emerald-500/20"><CheckCircle2 className="h-5 w-5" /></div>
+                <div className="bg-zinc-900/50 backdrop-blur-xl p-5 sm:p-6 md:p-8 rounded-3xl sm:rounded-[2rem] border border-zinc-800 shadow-sm flex flex-col justify-center transition-all hover:border-zinc-700">
+                  <div className="flex items-center justify-between mb-3 sm:mb-4">
+                    <div className="h-10 w-10 sm:h-12 sm:w-12 bg-emerald-500/10 rounded-full flex items-center justify-center text-emerald-500 border border-emerald-500/20"><CheckCircle2 className="h-5 w-5" /></div>
                   </div>
                   <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Listing Status</p>
-                  <h3 className="text-3xl font-black tracking-tight text-emerald-400">Active & Live</h3>
+                  <h3 className="text-2xl sm:text-3xl font-black tracking-tight text-emerald-400">Active & Live</h3>
                 </div>
 
-                <div className="bg-zinc-950 p-8 rounded-[2rem] shadow-2xl flex flex-col justify-center relative overflow-hidden group border border-zinc-800">
+                <div className="bg-zinc-950 p-5 sm:p-6 md:p-8 rounded-3xl sm:rounded-[2rem] shadow-2xl flex flex-col justify-center relative overflow-hidden group border border-zinc-800">
                   <div className="absolute top-0 right-0 w-40 h-40 bg-emerald-500/10 rounded-full blur-[40px] pointer-events-none"></div>
                   <div className="relative z-10">
                     <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1">AERO Platform Fee</p>
-                    <h3 className="text-5xl font-black tracking-tighter text-white">0%</h3>
+                    <h3 className="text-4xl sm:text-5xl font-black tracking-tighter text-white">0%</h3>
                     <p className="text-xs font-bold text-emerald-500 mt-2 uppercase tracking-widest">You keep 100% of revenue.</p>
                   </div>
                 </div>
@@ -846,34 +1157,46 @@ export default function PartnerDashboard() {
                 savedNotice={exteriorSavedNotice}
               />
 
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-10 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-100">
+              <HotelDetailsPanel
+                description={hotelDescription}
+                onDescriptionChange={setHotelDescription}
+                amenities={hotelAmenities}
+                onAmenitiesChange={setHotelAmenities}
+                bookingPolicy={hotelBookingPolicy}
+                onBookingPolicyChange={setHotelBookingPolicy}
+                onSave={handleSaveHotelDetails}
+                isSaving={isSavingHotelDetails}
+                savedNotice={hotelDetailsSavedNotice}
+              />
+
+              <div className="grid grid-cols-1 2xl:grid-cols-12 gap-6 lg:gap-8 animate-in fade-in slide-in-from-bottom-8 duration-700 delay-100">
                 
-                <div className="xl:col-span-4">
-                  <div className={`bg-zinc-900/40 backdrop-blur-xl p-8 md:p-10 rounded-[2.5rem] shadow-2xl border transition-all sticky top-10 ${editingRoomId ? 'border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.15)]' : 'border-zinc-800'}`}>
-                    <div className="flex items-center mb-8 pb-6 border-b border-zinc-800">
-                      <div className={`h-12 w-12 rounded-full flex items-center justify-center mr-4 shadow-sm border ${editingRoomId ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-zinc-800 text-white border-zinc-700'}`}>
+                <div className="2xl:col-span-5 min-w-0">
+                  <div className={`bg-zinc-900/40 backdrop-blur-xl p-4 sm:p-6 md:p-8 rounded-3xl sm:rounded-[2.25rem] shadow-2xl border transition-all 2xl:sticky 2xl:top-6 ${editingRoomId ? 'border-emerald-500/50 shadow-[0_0_30px_rgba(16,185,129,0.15)]' : 'border-zinc-800'}`}>
+                    <div className="flex items-center mb-6 sm:mb-8 pb-5 sm:pb-6 border-b border-zinc-800">
+                      <div className={`h-11 w-11 sm:h-12 sm:w-12 rounded-full flex items-center justify-center mr-3 sm:mr-4 shadow-sm border shrink-0 ${editingRoomId ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-zinc-800 text-white border-zinc-700'}`}>
                         {editingRoomId ? <Pencil className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
                       </div>
-                      <div>
-                        <h3 className="text-xl font-black text-white tracking-tight">
+                      <div className="min-w-0">
+                        <h3 className="text-lg sm:text-xl font-black text-white tracking-tight">
                           {editingRoomId ? "Edit Room" : "Add Room"}
                         </h3>
-                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-1">
+                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5 sm:mt-1">
                           {editingRoomId ? "Update Listing" : "Publish Inventory"}
                         </p>
                       </div>
                     </div>
 
-                    <form onSubmit={handleSaveRoom} className="space-y-6">
+                    <form onSubmit={handleSaveRoom} className="space-y-5 sm:space-y-6">
                       <div>
                         <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Room Type / Name</label>
                         <div className="relative">
                           <Tags className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                          <input type="text" value={newRoomName} onChange={(e) => setNewRoomName(e.target.value)} placeholder="Deluxe King Suite" required className="w-full pl-12 pr-5 py-4 bg-zinc-950 border border-zinc-800 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-bold text-white transition-all placeholder-zinc-600 shadow-inner" />
+                          <input type="text" value={newRoomName} onChange={(e) => setNewRoomName(e.target.value)} placeholder="Deluxe King Suite" required className="w-full pl-12 pr-4 py-3.5 sm:py-4 bg-zinc-950 border border-zinc-800 rounded-2xl focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 outline-none text-sm font-bold text-white transition-all placeholder-zinc-600 shadow-inner" />
                         </div>
                       </div>
                       
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-2 ml-1">Price (INR)</label>
                           <div className="relative">
@@ -988,12 +1311,41 @@ export default function PartnerDashboard() {
                         )}
                       </div>
                       
-                      <div className="flex gap-3 pt-4 border-t border-zinc-800">
+                      <RoomPricingEditor
+                        totalUnits={newRoomTotalUnits}
+                        onTotalUnitsChange={setNewRoomTotalUnits}
+                        pricingRules={newRoomPricingRules}
+                        onPricingRulesChange={setNewRoomPricingRules}
+                      />
+
+                      <div className="pt-4 border-t border-zinc-800/80 space-y-6">
+                        <FeatureCheckboxGrid
+                          title="Bed Type & Configuration"
+                          subtitle="Select the bed setup available in this room."
+                          options={BED_TYPES}
+                          selected={newRoomBedTypes}
+                          onChange={setNewRoomBedTypes}
+                          columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-2"
+                        />
+
+                        <div className="pt-5 border-t border-zinc-800/70">
+                          <FeatureCheckboxGrid
+                            title="Room Features & Policies"
+                            subtitle="Choose features included with this room."
+                            options={ROOM_FEATURES}
+                            selected={newRoomAmenities}
+                            onChange={setNewRoomAmenities}
+                            columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-2"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col-reverse sm:flex-row gap-3 pt-4 border-t border-zinc-800">
                         {editingRoomId && (
                           <button 
                             type="button" 
                             onClick={handleCancelEdit} 
-                            className="w-1/3 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white font-bold text-[10px] uppercase tracking-widest py-4 rounded-full transition-all flex items-center justify-center border border-zinc-700 active:scale-95"
+                            className="w-full sm:w-1/3 bg-zinc-900 text-zinc-400 hover:bg-zinc-800 hover:text-white font-bold text-[10px] uppercase tracking-widest py-4 rounded-full transition-all flex items-center justify-center border border-zinc-700 active:scale-95"
                           >
                             Cancel
                           </button>
@@ -1001,7 +1353,7 @@ export default function PartnerDashboard() {
                         <button 
                           type="submit" 
                           disabled={isAddingRoom || isUploadingRoomPhotos} 
-                          className={`${editingRoomId ? 'w-2/3' : 'w-full'} bg-emerald-500 text-zinc-950 font-bold text-[10px] uppercase tracking-widest py-4 rounded-full shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 flex items-center justify-center active:scale-95 group`}
+                          className={`${editingRoomId ? 'w-full sm:w-2/3' : 'w-full'} bg-emerald-500 text-zinc-950 font-bold text-[10px] uppercase tracking-widest py-4 rounded-full shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:bg-emerald-400 transition-all disabled:opacity-50 flex items-center justify-center active:scale-95 group`}
                         >
                           {isAddingRoom ? <Loader2 className="h-4 w-4 animate-spin" /> : (
                             <>
@@ -1015,28 +1367,28 @@ export default function PartnerDashboard() {
                   </div>
                 </div>
 
-                <div className="xl:col-span-8">
-                  <div className="bg-zinc-900/40 backdrop-blur-xl p-8 md:p-12 rounded-[2.5rem] shadow-2xl border border-zinc-800 min-h-[600px]">
-                    <div className="flex items-center justify-between mb-10 border-b border-zinc-800 pb-6">
-                      <h3 className="text-3xl font-black text-white tracking-tighter">Active Rooms</h3>
-                      <span className="text-[10px] font-bold tracking-widest uppercase bg-zinc-800 text-zinc-400 px-4 py-2 rounded-full border border-zinc-700">{rooms.length} Listed</span>
+                <div className="2xl:col-span-7 min-w-0">
+                  <div className="bg-zinc-900/40 backdrop-blur-xl p-4 sm:p-6 md:p-8 rounded-3xl sm:rounded-[2.25rem] shadow-2xl border border-zinc-800 min-h-[400px] sm:min-h-[500px]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-6 sm:mb-8 border-b border-zinc-800 pb-5 sm:pb-6">
+                      <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tighter">Active Rooms</h3>
+                      <span className="text-[10px] font-bold tracking-widest uppercase bg-zinc-800 text-zinc-400 px-3.5 py-1.5 rounded-full border border-zinc-700">{rooms.length} Listed</span>
                     </div>
                     
                     {rooms.length === 0 ? (
-                      <div className="text-center py-24 bg-zinc-950/50 rounded-[2rem] border border-dashed border-zinc-800">
-                        <div className="h-20 w-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border border-zinc-800">
-                          <BedDouble className="h-8 w-8 text-zinc-500" />
+                      <div className="text-center py-16 sm:py-24 px-4 bg-zinc-950/50 rounded-3xl border border-dashed border-zinc-800">
+                        <div className="h-16 w-16 sm:h-20 sm:w-20 bg-zinc-900 rounded-full flex items-center justify-center mx-auto mb-5 shadow-sm border border-zinc-800">
+                          <BedDouble className="h-7 w-7 sm:h-8 sm:w-8 text-zinc-500" />
                         </div>
-                        <h4 className="text-2xl font-bold text-white tracking-tight mb-2">No inventory listed</h4>
+                        <h4 className="text-xl sm:text-2xl font-bold text-white tracking-tight mb-2">No inventory listed</h4>
                         <p className="text-zinc-500 font-medium text-sm">Add your first room using the form to start receiving bookings.</p>
                       </div>
                     ) : (
-                      <div className="space-y-6 animate-in fade-in duration-500">
+                      <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-500">
                         {rooms.map(room => (
-                          <div key={room.id} className={`flex flex-col sm:flex-row sm:items-center justify-between p-5 md:p-6 bg-zinc-950/80 rounded-[2rem] border shadow-sm transition-all group overflow-hidden relative ${editingRoomId === room.id ? 'border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'border-zinc-800 hover:border-zinc-600 hover:shadow-2xl'}`}>
+                          <div key={room.id} className={`flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5 p-4 sm:p-5 md:p-6 bg-zinc-950/80 rounded-3xl border shadow-sm transition-all group overflow-hidden relative ${editingRoomId === room.id ? 'border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.1)]' : 'border-zinc-800 hover:border-zinc-600 hover:shadow-2xl'}`}>
                             
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-6 mb-6 sm:mb-0">
-                              <div className="h-40 sm:h-24 w-full sm:w-32 bg-zinc-900 rounded-[1.5rem] shrink-0 overflow-hidden relative border border-zinc-800">
+                            <div className="flex flex-col sm:flex-row sm:items-start gap-4 sm:gap-5 min-w-0 flex-1">
+                              <div className="h-44 sm:h-24 w-full sm:w-32 bg-zinc-900 rounded-2xl shrink-0 overflow-hidden relative border border-zinc-800">
                                 <img 
                                   src={(room.imageUrls && room.imageUrls.length > 0) ? room.imageUrls[0] : (room.imageUrl || "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800&q=80")} 
                                   alt={room.name} 
@@ -1050,28 +1402,70 @@ export default function PartnerDashboard() {
                                 )}
                               </div>
                               
-                              <div>
-                                <h4 className="font-black text-white text-xl md:text-2xl tracking-tight mb-2">{room.name}</h4>
-                                <div className="flex items-center gap-2 mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-                                  <Users className="h-3.5 w-3.5 text-emerald-500" /> {room.maxGuests || 2} Guests
+                              <div className="min-w-0 flex-1">
+                                <h4 className="font-black text-white text-lg sm:text-xl md:text-2xl tracking-tight mb-1.5 break-words">{room.name}</h4>
+                                <div className="flex flex-wrap items-center gap-2 mb-2">
+                                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+                                    <Users className="h-3.5 w-3.5 text-emerald-500" /> {room.maxGuests || 2} Guests
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-zinc-900 border border-zinc-700 px-2.5 py-0.5 text-[10px] font-bold text-zinc-300">
+                                    {Math.max(1, Number(room.totalUnits) || 1)} Unit{(Math.max(1, Number(room.totalUnits) || 1)) === 1 ? "" : "s"}
+                                  </span>
+                                  {room.pricingRules?.weekendPrice && room.pricingRules.weekendPrice > 0 && (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 text-[10px] font-bold text-amber-400">
+                                      Wknd {symbol}{convert(room.pricingRules.weekendPrice).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                    </span>
+                                  )}
+                                  {room.pricingRules?.longStayDiscountPct && room.pricingRules.longStayMinNights && (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                                      {room.pricingRules.longStayDiscountPct}% off {room.pricingRules.longStayMinNights}+ nights
+                                    </span>
+                                  )}
+                                  {Array.isArray(room.bedTypes) && room.bedTypes.map((bed) => (
+                                    <span
+                                      key={bed}
+                                      className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 border border-sky-500/25 px-2.5 py-0.5 text-[10px] font-bold text-sky-300"
+                                    >
+                                      <BedDouble className="h-3 w-3 shrink-0" />
+                                      {bed}
+                                    </span>
+                                  ))}
                                 </div>
-                                <p className="text-sm font-medium text-zinc-500 max-w-md line-clamp-2 leading-relaxed">{room.description || "No description provided."}</p>
+                                <p className="text-xs sm:text-sm font-medium text-zinc-500 max-w-md line-clamp-2 leading-relaxed">{room.description || "No description provided."}</p>
+                                {Array.isArray(room.amenities) && room.amenities.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 mt-3">
+                                    {room.amenities.slice(0, 5).map((feat) => (
+                                      <span
+                                        key={feat}
+                                        className="inline-flex items-center gap-1 rounded-full bg-zinc-900 border border-zinc-800 px-2.5 py-1 text-[10px] font-semibold text-zinc-300"
+                                      >
+                                        <AmenityIcon label={feat} className="h-3 w-3 text-emerald-400 shrink-0" />
+                                        {feat}
+                                      </span>
+                                    ))}
+                                    {room.amenities.length > 5 && (
+                                      <span className="inline-flex items-center rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 text-[10px] font-bold text-emerald-400">
+                                        +{room.amenities.length - 5} more
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </div>
                             
-                            <div className="flex items-center justify-between sm:justify-end sm:gap-8 shrink-0 border-t border-zinc-800 pt-5 sm:border-0 sm:pt-0 pl-0 sm:pl-6">
-                              <div className="text-left sm:text-right">
-                                <p className="text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-1">Nightly Rate</p>
-                                <div className="font-black text-white text-3xl flex items-center tracking-tighter">
+                            <div className="flex items-center justify-between md:justify-end gap-4 sm:gap-6 shrink-0 border-t border-zinc-800 pt-4 md:border-0 md:pt-0 md:pl-4">
+                              <div className="text-left md:text-right">
+                                <p className="text-[9px] font-bold text-zinc-500 uppercase tracking-widest mb-0.5">Nightly Rate</p>
+                                <div className="font-black text-white text-2xl sm:text-3xl flex items-center tracking-tighter">
                                   {symbol}{convert(room.price).toLocaleString(undefined, {maximumFractionDigits: 0})}
                                 </div>
                               </div>
                               
-                              <div className="flex items-center gap-3">
-                                <button onClick={() => handleEditClick(room)} className={`h-12 w-12 rounded-full flex items-center justify-center transition-all shadow-sm active:scale-95 border ${editingRoomId === room.id ? 'bg-emerald-500 text-zinc-950 border-emerald-400' : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white hover:bg-zinc-800 hover:border-zinc-600'}`} title="Edit Room">
+                              <div className="flex items-center gap-2.5">
+                                <button onClick={() => handleEditClick(room)} className={`h-11 w-11 sm:h-12 sm:w-12 rounded-full flex items-center justify-center transition-all shadow-sm active:scale-95 border ${editingRoomId === room.id ? 'bg-emerald-500 text-zinc-950 border-emerald-400' : 'bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white hover:bg-zinc-800 hover:border-zinc-600'}`} title="Edit Room">
                                   <Pencil className="h-4 w-4" />
                                 </button>
-                                <button onClick={() => handleDeleteRoom(room.id)} className="h-12 w-12 rounded-full flex items-center justify-center bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-950 hover:bg-rose-500 hover:border-rose-400 transition-all shadow-sm active:scale-95" title="Delete Room">
+                                <button onClick={() => handleDeleteRoom(room.id)} className="h-11 w-11 sm:h-12 sm:w-12 rounded-full flex items-center justify-center bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-950 hover:bg-rose-500 hover:border-rose-400 transition-all shadow-sm active:scale-95" title="Delete Room">
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                               </div>
@@ -1369,6 +1763,55 @@ export default function PartnerDashboard() {
                                                   </div>
                                                 )}
 
+                                                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-zinc-800/70">
+                                                  {b.stayStatus !== "checked_in" && b.stayStatus !== "checked_out" && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => handleCheckInBooking(b.id)}
+                                                      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 px-3.5 py-2 text-[10px] font-black uppercase tracking-widest cursor-pointer"
+                                                    >
+                                                      <LogIn className="h-3.5 w-3.5" /> Check In
+                                                    </button>
+                                                  )}
+                                                  {b.stayStatus === "checked_in" && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => handleCheckOutBooking(b.id)}
+                                                      className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 hover:bg-rose-500 hover:text-white border border-rose-500/30 text-rose-400 px-3.5 py-2 text-[10px] font-black uppercase tracking-widest cursor-pointer transition-colors"
+                                                    >
+                                                      <LogOut className="h-3.5 w-3.5" /> Check Out
+                                                    </button>
+                                                  )}
+                                                  {b.stayStatus === "checked_out" && (
+                                                    <span className="inline-flex items-center gap-1 rounded-full bg-zinc-800 border border-zinc-700 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                                                      Checked Out
+                                                    </span>
+                                                  )}
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handlePrintInvoice(b)}
+                                                    className="inline-flex items-center gap-1.5 rounded-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest cursor-pointer"
+                                                  >
+                                                    <FileText className="h-3.5 w-3.5 text-emerald-400" /> Invoice PDF
+                                                  </button>
+                                                  {b.customerPhone && (
+                                                    <a
+                                                      href={`tel:${b.customerPhone}`}
+                                                      className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-2 text-[10px] font-bold uppercase tracking-widest"
+                                                    >
+                                                      <Phone className="h-3 w-3 text-emerald-400" /> Call
+                                                    </a>
+                                                  )}
+                                                  {b.customerEmail && (
+                                                    <a
+                                                      href={`mailto:${b.customerEmail}`}
+                                                      className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-2 text-[10px] font-bold uppercase tracking-widest"
+                                                    >
+                                                      <Mail className="h-3 w-3 text-sky-400" /> Email
+                                                    </a>
+                                                  )}
+                                                </div>
+
                                             </div>
                                         ))}
                                     </div>
@@ -1427,24 +1870,41 @@ export default function PartnerDashboard() {
                     return (
                         <div key={room.id} className="bg-zinc-950 rounded-[2rem] border border-zinc-800 overflow-hidden flex flex-col shadow-sm hover:border-zinc-700 transition-colors">
                             
-                            <div className="p-6 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/30">
-                                <div className="flex items-center gap-4">
-                                    <div className="h-16 w-16 rounded-[1rem] overflow-hidden shrink-0 border border-zinc-800 shadow-sm">
+                            <div className="p-5 sm:p-6 border-b border-zinc-800 flex flex-wrap justify-between items-center gap-3 bg-zinc-900/30">
+                                <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                                    <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-[1rem] overflow-hidden shrink-0 border border-zinc-800 shadow-sm">
                                         <img src={room.imageUrls?.[0] || room.imageUrl || "https://images.unsplash.com/photo-1518733057094-95b53143d2a7?w=800"} alt={room.name} className="h-full w-full object-cover" />
                                     </div>
-                                    <div>
-                                        <h4 className="font-bold text-xl text-white tracking-tight">{room.name}</h4>
-                                        {isOccupied ? (
-                                            <span className="inline-flex items-center text-rose-400 bg-rose-500/10 px-3 py-1.5 rounded-full text-[9px] font-bold uppercase tracking-widest mt-1.5 border border-rose-500/20 shadow-sm">
-                                                <span className="h-1.5 w-1.5 rounded-full bg-rose-500 mr-1.5 animate-pulse shadow-[0_0_10px_rgba(244,63,94,0.8)]"></span> Occupied
+                                    <div className="min-w-0">
+                                        <h4 className="font-bold text-lg sm:text-xl text-white tracking-tight truncate">{room.name}</h4>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                          {isOccupied ? (
+                                              <span className="inline-flex items-center text-rose-400 bg-rose-500/10 px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border border-rose-500/20 shadow-sm">
+                                                  <span className="h-1.5 w-1.5 rounded-full bg-rose-500 mr-1.5 animate-pulse shadow-[0_0_10px_rgba(244,63,94,0.8)]"></span> Occupied
+                                              </span>
+                                          ) : (
+                                              <span className="inline-flex items-center text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border border-emerald-500/20 shadow-sm">
+                                                  <CheckCircle2 className="h-3 w-3 mr-1" /> Available
+                                              </span>
+                                          )}
+                                          <span className="inline-flex items-center rounded-full bg-zinc-900 border border-zinc-700 px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-zinc-300">
+                                            {Math.max(1, Number(room.totalUnits) || 1)} Units
+                                          </span>
+                                          {Array.isArray(room.blockedDates) && room.blockedDates.length > 0 && (
+                                            <span className="inline-flex items-center rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-amber-400">
+                                              {room.blockedDates.length} Blocked
                                             </span>
-                                        ) : (
-                                            <span className="inline-flex items-center text-emerald-400 bg-emerald-500/10 px-3 py-1.5 rounded-full text-[9px] font-bold uppercase tracking-widest mt-1.5 border border-emerald-500/20 shadow-sm">
-                                                <CheckCircle2 className="h-3 w-3 mr-1" /> Available
-                                            </span>
-                                        )}
+                                          )}
+                                        </div>
                                     </div>
                                 </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setBlackoutRoom(room)}
+                                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 hover:bg-rose-500/15 border border-zinc-700 hover:border-rose-500/40 px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest text-zinc-200 hover:text-rose-300 transition-colors cursor-pointer shrink-0"
+                                >
+                                  <CalendarX2 className="h-3.5 w-3.5" /> Block Dates
+                                </button>
                             </div>
 
                             <div className="flex bg-zinc-900/50 border-b border-zinc-800 p-2 gap-2">
@@ -1622,7 +2082,26 @@ export default function PartnerDashboard() {
                         </div>
                       )}
                       
-                      <form onSubmit={handleSendMessage} className="p-5 border-t border-zinc-800 bg-zinc-900/50 flex items-center gap-3">
+                      {hotelQuickReplies.length > 0 && (
+                        <div className="px-4 py-2.5 border-t border-zinc-800 bg-zinc-900/60 flex items-center gap-2 overflow-x-auto no-scrollbar">
+                          <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 shrink-0">
+                            Quick:
+                          </span>
+                          {hotelQuickReplies.map((qr) => (
+                            <button
+                              key={qr.id}
+                              type="button"
+                              onClick={() => setNewMessage(qr.body)}
+                              className="shrink-0 rounded-full bg-zinc-950 hover:bg-emerald-500/15 border border-zinc-800 hover:border-emerald-500/40 px-3 py-1.5 text-[10px] font-bold text-zinc-300 hover:text-emerald-300 transition-colors cursor-pointer whitespace-nowrap"
+                              title={qr.body}
+                            >
+                              {qr.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <form onSubmit={handleSendMessage} className="p-4 sm:p-5 border-t border-zinc-800 bg-zinc-900/50 flex items-center gap-3">
                         <input
                           ref={chatFileInputRef}
                           type="file"
@@ -1795,6 +2274,93 @@ export default function PartnerDashboard() {
 
         </div>
       </main>
+
+      {blackoutRoom && (
+        <RoomBlackoutModal
+          roomName={blackoutRoom.name}
+          totalUnits={Math.max(1, Number(blackoutRoom.totalUnits) || 1)}
+          blockedDates={Array.isArray(blackoutRoom.blockedDates) ? blackoutRoom.blockedDates : []}
+          isSaving={isSavingBlackout}
+          onClose={() => setBlackoutRoom(null)}
+          onSave={handleSaveRoomBlackout}
+        />
+      )}
+
+      {confirmModal && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => {
+            if (!isConfirmActionLoading) setConfirmModal(null);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="partner-confirm-title"
+            aria-describedby="partner-confirm-desc"
+            className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-950 p-6 sm:p-7 shadow-2xl space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-4">
+              <div
+                className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                  confirmModal.variant === "warning"
+                    ? "bg-amber-500/15 border-amber-500/30 text-amber-400"
+                    : "bg-rose-500/15 border-rose-500/30 text-rose-400"
+                }`}
+              >
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h3
+                  id="partner-confirm-title"
+                  className="text-lg font-black text-white tracking-tight"
+                >
+                  {confirmModal.title}
+                </h3>
+                <p
+                  id="partner-confirm-desc"
+                  className="text-xs sm:text-sm text-zinc-400 leading-relaxed mt-1.5"
+                >
+                  {confirmModal.message}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isConfirmActionLoading}
+                onClick={() => setConfirmModal(null)}
+                className="px-5 py-3 rounded-full border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-bold uppercase tracking-widest text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isConfirmActionLoading}
+                onClick={async () => {
+                  setIsConfirmActionLoading(true);
+                  try {
+                    await confirmModal.onConfirm();
+                  } finally {
+                    setIsConfirmActionLoading(false);
+                    setConfirmModal(null);
+                  }
+                }}
+                className={`inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-xs font-black uppercase tracking-widest transition-all cursor-pointer disabled:opacity-50 active:scale-95 ${
+                  confirmModal.variant === "warning"
+                    ? "bg-amber-500 hover:bg-amber-400 text-zinc-950"
+                    : "bg-rose-500 hover:bg-rose-400 text-white"
+                }`}
+              >
+                {isConfirmActionLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {confirmModal.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {userProfile?.uid && (
         <E2eeModal

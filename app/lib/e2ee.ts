@@ -873,6 +873,32 @@ export async function encryptFileForUpload(
   return { encryptedFile, fileIv, encMeta };
 }
 
+const MAX_BLOB_CACHE_ENTRIES = 40;
+const decryptedMetaCache = new Map<string, EncryptedAttachmentMeta>();
+const decryptedBlobPromiseCache = new Map<
+  string,
+  Promise<{ blob: Blob; meta: EncryptedAttachmentMeta }>
+>();
+
+function cacheDecryptedMeta(key: string, meta: EncryptedAttachmentMeta): void {
+  if (decryptedMetaCache.size >= MAX_BLOB_CACHE_ENTRIES) {
+    const firstKey = decryptedMetaCache.keys().next().value;
+    if (firstKey) decryptedMetaCache.delete(firstKey);
+  }
+  decryptedMetaCache.set(key, meta);
+}
+
+function cacheDecryptedBlob(
+  url: string,
+  promise: Promise<{ blob: Blob; meta: EncryptedAttachmentMeta }>
+): void {
+  if (decryptedBlobPromiseCache.size >= MAX_BLOB_CACHE_ENTRIES) {
+    const firstKey = decryptedBlobPromiseCache.keys().next().value;
+    if (firstKey) decryptedBlobPromiseCache.delete(firstKey);
+  }
+  decryptedBlobPromiseCache.set(url, promise);
+}
+
 export async function decryptAttachmentMetadata(
   aesKey: CryptoKey,
   attachment: EncryptedChatAttachment
@@ -884,40 +910,64 @@ export async function decryptAttachmentMetadata(
       bytes: attachment.bytes || 0,
     };
   }
+  const cacheKey = `${attachment.encMeta.iv}:${attachment.encMeta.ct}`;
+  const cached = decryptedMetaCache.get(cacheKey);
+  if (cached) return cached;
+
   const json = await decryptText(
     aesKey,
     attachment.encMeta.iv,
     attachment.encMeta.ct
   );
-  return JSON.parse(json) as EncryptedAttachmentMeta;
+  const parsed = JSON.parse(json) as EncryptedAttachmentMeta;
+  cacheDecryptedMeta(cacheKey, parsed);
+  return parsed;
 }
 
 export async function fetchAndDecryptAttachmentBlob(
   aesKey: CryptoKey,
   attachment: EncryptedChatAttachment
 ): Promise<{ blobUrl: string; meta: EncryptedAttachmentMeta }> {
-  const meta = await decryptAttachmentMetadata(aesKey, attachment);
   if (!attachment.encrypted || !attachment.fileIv) {
+    const meta = await decryptAttachmentMetadata(aesKey, attachment);
     return { blobUrl: attachment.url, meta };
   }
 
-  const res = await fetch(
-    `/api/cloudinary/download?url=${encodeURIComponent(
-      attachment.url
-    )}&name=e2ee.txt`
-  );
-  if (!res.ok) {
-    throw new Error("Could not fetch encrypted attachment.");
+  const cacheKey = `${attachment.url}::${attachment.fileIv}`;
+  let entryPromise = decryptedBlobPromiseCache.get(cacheKey);
+
+  if (!entryPromise) {
+    entryPromise = (async () => {
+      const [meta, res] = await Promise.all([
+        decryptAttachmentMetadata(aesKey, attachment),
+        fetch(
+          `/api/cloudinary/download?url=${encodeURIComponent(
+            attachment.url
+          )}&name=e2ee.txt`
+        ),
+      ]);
+      if (!res.ok) {
+        throw new Error("Could not fetch encrypted attachment.");
+      }
+      const cipherBuffer = await res.arrayBuffer();
+      const plainBuffer = await decryptFileBytes(
+        aesKey,
+        cipherBuffer,
+        attachment.fileIv!
+      );
+      const blob = new Blob([plainBuffer], {
+        type: meta.mimeType || "application/octet-stream",
+      });
+      return { blob, meta };
+    })();
+
+    entryPromise.catch(() => {
+      decryptedBlobPromiseCache.delete(cacheKey);
+    });
+    cacheDecryptedBlob(cacheKey, entryPromise);
   }
-  const cipherBuffer = await res.arrayBuffer();
-  const plainBuffer = await decryptFileBytes(
-    aesKey,
-    cipherBuffer,
-    attachment.fileIv
-  );
-  const blob = new Blob([plainBuffer], {
-    type: meta.mimeType || "application/octet-stream",
-  });
+
+  const { blob, meta } = await entryPromise;
   return {
     blobUrl: URL.createObjectURL(blob),
     meta,

@@ -42,12 +42,21 @@ import EncryptedChatAttachmentView from "../../components/EncryptedChatAttachmen
 import TopBarUserPill from "../../components/TopBarUserPill";
 import LiquidGlassSurface from "../../components/LiquidGlassSurface";
 import SlideCommit from "../../components/SlideCommit";
+import AmenityIcon from "../../components/partner/AmenityIcon";
+import { type HotelBookingPolicy } from "../../lib/hotelFeatures";
+import {
+  type BlockedDateRange,
+  computeStayPricingQuote,
+  getRoomRemainingUnits,
+  type HotelAddOn,
+  type HotelPromoCode,
+  type RoomPricingRules,
+} from "../../lib/hotelPricing";
 import toast from "react-hot-toast";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   MapPin,
   Star,
-  Wifi,
   BedDouble,
   Users,
   Calendar,
@@ -57,8 +66,7 @@ import {
   Loader2,
   Sparkles,
   X,
-  Tv,
-  Wind,
+  XCircle,
   ChevronDown,
   AlertCircle,
   ChevronLeft,
@@ -80,8 +88,7 @@ import {
   LogOut,
   ShieldCheck,
   Clock,
-  Coffee,
-  Sparkle,
+  FileText,
   Paperclip,
   Lock,
 } from "lucide-react";
@@ -117,6 +124,10 @@ interface Room {
   hotelOwnerId: string;
   ownerId: string;
   maxGuests?: number;
+  totalUnits?: number;
+  blockedDates?: BlockedDateRange[];
+  pricingRules?: RoomPricingRules;
+  bedTypes?: string[];
   amenities?: string[];
   latitude?: number;
   longitude?: number;
@@ -165,15 +176,6 @@ interface RazorpayResponse {
   razorpay_payment_id: string;
 }
 
-function getAmenityIcon(label: string) {
-  const lower = label.toLowerCase();
-  if (lower.includes("wifi") || lower.includes("internet")) return <Wifi className="h-3.5 w-3.5 text-emerald-400" />;
-  if (lower.includes("tv") || lower.includes("screen")) return <Tv className="h-3.5 w-3.5 text-sky-400" />;
-  if (lower.includes("ac") || lower.includes("air") || lower.includes("climate")) return <Wind className="h-3.5 w-3.5 text-teal-400" />;
-  if (lower.includes("breakfast") || lower.includes("coffee") || lower.includes("dining")) return <Coffee className="h-3.5 w-3.5 text-amber-400" />;
-  return <Sparkle className="h-3.5 w-3.5 text-emerald-400" />;
-}
-
 function PartnerHotelContent() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -199,6 +201,31 @@ function PartnerHotelContent() {
   const [hotelCoords, setHotelCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [hotelContact, setHotelContact] = useState<{ phone: string; email: string; uid: string } | null>(null);
   const [hotelExteriorPhotos, setHotelExteriorPhotos] = useState<string[]>([]);
+  const [hotelDescription, setHotelDescription] = useState("");
+  const [hotelAmenities, setHotelAmenities] = useState<string[]>([]);
+  const [hotelBookingPolicy, setHotelBookingPolicy] = useState<HotelBookingPolicy | null>(null);
+  const [hotelAddOns, setHotelAddOns] = useState<HotelAddOn[]>([]);
+  const [hotelPromoCodes, setHotelPromoCodes] = useState<HotelPromoCode[]>([]);
+  const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>([]);
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromoCode, setAppliedPromoCode] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [roomAvailabilityMap, setRoomAvailabilityMap] = useState<
+    Record<string, { remainingUnits: number; totalUnits: number }>
+  >({});
+  const [showAllHotelAmenities, setShowAllHotelAmenities] = useState(false);
+  const [expandedRoomAmenityIds, setExpandedRoomAmenityIds] = useState<Record<string, boolean>>({});
+  const [sliderWidth, setSliderWidth] = useState(296);
+
+  useEffect(() => {
+    const syncSliderWidth = () => {
+      if (typeof window === "undefined") return;
+      setSliderWidth(Math.min(300, Math.max(220, window.innerWidth - 96)));
+    };
+    syncSliderWidth();
+    window.addEventListener("resize", syncSliderWidth);
+    return () => window.removeEventListener("resize", syncSliderWidth);
+  }, []);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -323,6 +350,49 @@ function PartnerHotelContent() {
             rawExterior.push(hotelData.exteriorImageUrl.trim());
           }
           setHotelExteriorPhotos(rawExterior);
+
+          setHotelDescription(
+            typeof hotelData.hotelDescription === "string" ? hotelData.hotelDescription.trim() : ""
+          );
+
+          const rawAmenities: string[] = Array.isArray(hotelData.hotelAmenities)
+            ? hotelData.hotelAmenities.filter(
+                (item: unknown): item is string => typeof item === "string" && item.trim() !== ""
+              )
+            : [];
+          setHotelAmenities(rawAmenities);
+
+          if (hotelData.hotelBookingPolicy && typeof hotelData.hotelBookingPolicy === "object") {
+            const p = hotelData.hotelBookingPolicy as Partial<HotelBookingPolicy>;
+            setHotelBookingPolicy({
+              checkInTime: typeof p.checkInTime === "string" && p.checkInTime.trim() ? p.checkInTime.trim() : "12:00 PM",
+              checkOutTime: typeof p.checkOutTime === "string" && p.checkOutTime.trim() ? p.checkOutTime.trim() : "11:00 AM",
+              cancellationPolicy:
+                typeof p.cancellationPolicy === "string" && p.cancellationPolicy.trim()
+                  ? p.cancellationPolicy.trim()
+                  : "Check with property before booking",
+              idProofRequired: typeof p.idProofRequired === "boolean" ? p.idProofRequired : true,
+              petsAllowed: typeof p.petsAllowed === "boolean" ? p.petsAllowed : false,
+              smokingAllowed: typeof p.smokingAllowed === "boolean" ? p.smokingAllowed : false,
+              unmarriedCouplesAllowed:
+                typeof p.unmarriedCouplesAllowed === "boolean" ? p.unmarriedCouplesAllowed : true,
+              childrenAllowed: typeof p.childrenAllowed === "boolean" ? p.childrenAllowed : true,
+              extraNotes: typeof p.extraNotes === "string" ? p.extraNotes.trim() : "",
+            });
+          } else {
+            setHotelBookingPolicy(null);
+          }
+
+          setHotelAddOns(
+            Array.isArray(hotelData.hotelAddOns)
+              ? (hotelData.hotelAddOns as HotelAddOn[]).filter((a) => a && a.enabled && a.name)
+              : []
+          );
+          setHotelPromoCodes(
+            Array.isArray(hotelData.hotelPromoCodes)
+              ? (hotelData.hotelPromoCodes as HotelPromoCode[]).filter((p) => p && p.active && p.code)
+              : []
+          );
         }
 
         const qReviews = query(collection(db, "hotelReviews"), where("hotelName", "==", decodedHotelName));
@@ -402,6 +472,7 @@ function PartnerHotelContent() {
     const fetchOccupiedRooms = async () => {
       if (!checkIn || !checkOut || !arrivalTime || !departureTime) {
         setOccupiedRoomIds(new Set());
+        setRoomAvailabilityMap({});
         return;
       }
       setIsCheckingAvailability(true);
@@ -412,6 +483,7 @@ function PartnerHotelContent() {
 
         if (reqStart >= reqEnd) {
           setOccupiedRoomIds(new Set());
+          setRoomAvailabilityMap({});
           setIsCheckingAvailability(false);
           return;
         }
@@ -423,18 +495,43 @@ function PartnerHotelContent() {
         );
 
         const snapshot = await getDocs(qBookings);
-        const occupied = new Set<string>();
-
-        snapshot.docs.forEach((d) => {
+        const bookingRows = snapshot.docs.map((d) => {
           const b = d.data();
-          const bStart = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
-          const bEnd = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
-
-          if (reqStart < bEnd && reqEnd > bStart) {
-            occupied.add(b.roomId);
-          }
+          return {
+            roomId: String(b.roomId || ""),
+            checkIn: String(b.checkIn || ""),
+            checkOut: String(b.checkOut || ""),
+            arrivalTime: typeof b.arrivalTime === "string" ? b.arrivalTime : "14:00",
+            departureTime: typeof b.departureTime === "string" ? b.departureTime : "11:00",
+            status: typeof b.status === "string" ? b.status : "Confirmed",
+            stayStatus: typeof b.stayStatus === "string" ? b.stayStatus : undefined,
+          };
         });
 
+        const occupied = new Set<string>();
+        const availMap: Record<string, { remainingUnits: number; totalUnits: number }> = {};
+
+        for (const r of rooms) {
+          const avail = getRoomRemainingUnits({
+            roomId: r.id,
+            totalUnits: r.totalUnits,
+            blockedDates: r.blockedDates,
+            bookings: bookingRows,
+            checkIn,
+            checkOut,
+            arrivalTime,
+            departureTime,
+          });
+          availMap[r.id] = {
+            remainingUnits: avail.remainingUnits,
+            totalUnits: avail.totalUnits,
+          };
+          if (!avail.isAvailable) {
+            occupied.add(r.id);
+          }
+        }
+
+        setRoomAvailabilityMap(availMap);
         setOccupiedRoomIds(occupied);
       } catch (err) {
         console.error("Error fetching occupied rooms:", err);
@@ -444,7 +541,7 @@ function PartnerHotelContent() {
     };
 
     fetchOccupiedRooms();
-  }, [checkIn, checkOut, arrivalTime, departureTime, decodedHotelName]);
+  }, [checkIn, checkOut, arrivalTime, departureTime, decodedHotelName, rooms]);
 
   const displayedRooms = useMemo(() => {
     const filtered = rooms.filter((room) => {
@@ -502,7 +599,26 @@ function PartnerHotelContent() {
     return diffDays <= 0 ? 1 : diffDays;
   }, [checkIn, checkOut]);
 
-  const totalPriceInBase = selectedRoom ? selectedRoom.price * nights : 0;
+  const selectedAddOnObjects = useMemo(
+    () => hotelAddOns.filter((a) => selectedAddOnIds.includes(a.id)),
+    [hotelAddOns, selectedAddOnIds]
+  );
+
+  const pricingQuote = useMemo(() => {
+    if (!selectedRoom) return null;
+    return computeStayPricingQuote({
+      basePrice: selectedRoom.price,
+      checkIn,
+      checkOut,
+      guests: Number(guests) || 1,
+      pricingRules: selectedRoom.pricingRules,
+      selectedAddOns: selectedAddOnObjects,
+      promoCodeInput: appliedPromoCode,
+      allPromoCodes: hotelPromoCodes,
+    });
+  }, [selectedRoom, checkIn, checkOut, guests, selectedAddOnObjects, appliedPromoCode, hotelPromoCodes]);
+
+  const totalPriceInBase = pricingQuote ? pricingQuote.finalTotalBase : selectedRoom ? selectedRoom.price * nights : 0;
   const isRoomCurrentlyOccupied = selectedRoom ? occupiedRoomIds.has(selectedRoom.id) : false;
 
   const openGallery = (images: string[], title: string, startIndex = 0) => {
@@ -659,13 +775,21 @@ function PartnerHotelContent() {
         customerId: user.uid,
         customerName: user.displayName || "Traveler",
         customerEmail: user.email || "",
+        customerPhone: customerPhone.trim(),
         checkIn: checkIn || "",
         checkOut: checkOut || "",
         arrivalTime: arrivalTime || "14:00",
         departureTime: departureTime || "11:00",
         guests: Number(guests) || 2,
         totalPriceBase: totalPriceInBase || 0,
+        roomSubtotalBase: pricingQuote?.roomSubtotal ?? totalPriceInBase,
+        discountsTotalBase: (pricingQuote?.longStayDiscount || 0) + (pricingQuote?.groupDiscount || 0),
+        selectedAddOns: pricingQuote?.selectedAddOnItems || [],
+        addOnsTotalBase: pricingQuote?.addOnsTotal || 0,
+        promoCode: pricingQuote?.promoApplied?.code || "",
+        promoDiscountBase: pricingQuote?.promoDiscount || 0,
         status: "Confirmed",
+        stayStatus: "upcoming",
         transactionId: transactionId,
         createdAt: new Date(),
       });
@@ -740,8 +864,8 @@ function PartnerHotelContent() {
     }
 
     setIsBookingLoading(true);
-    const finalAmountINR = convert(selectedRoom.price) * nights;
-    const amountInPaise = Math.round(finalAmountINR * 100);
+    const finalAmountINR = convert(totalPriceInBase);
+    const amountInPaise = Math.max(100, Math.round(finalAmountINR * 100));
 
     try {
       const orderRes = await fetch("/api/razorpay", {
@@ -1164,6 +1288,193 @@ function PartnerHotelContent() {
             </section>
 
             {/* ==========================================
+                ABOUT, AMENITIES & BOOKING POLICIES
+            ========================================== */}
+            {(hotelDescription || hotelAmenities.length > 0 || hotelBookingPolicy) && (
+              <section className="space-y-4 sm:space-y-6">
+                {hotelDescription && (
+                  <div className="rounded-2xl sm:rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-4 sm:p-6 md:p-7 shadow-sm dark:shadow-none min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 mb-1.5">
+                      About the Property
+                    </p>
+                    <h2 className="text-lg sm:text-xl md:text-2xl font-black text-zinc-900 dark:text-white tracking-tight mb-2.5 sm:mb-3 break-words">
+                      About {decodedHotelName}
+                    </h2>
+                    <p className="text-sm md:text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-300 whitespace-pre-line break-words">
+                      {hotelDescription}
+                    </p>
+                  </div>
+                )}
+
+                {hotelAmenities.length > 0 && (
+                  <div className="rounded-2xl sm:rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-4 sm:p-6 md:p-7 shadow-sm dark:shadow-none space-y-4 sm:space-y-5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 mb-1">
+                          Property Facilities
+                        </p>
+                        <h2 className="text-lg sm:text-xl md:text-2xl font-black text-zinc-900 dark:text-white tracking-tight">
+                          Amenities &amp; Services
+                        </h2>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {hotelAmenities.length} {hotelAmenities.length === 1 ? "facility" : "facilities"}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
+                      {(showAllHotelAmenities ? hotelAmenities : hotelAmenities.slice(0, 15)).map(
+                        (amenity) => (
+                          <div
+                            key={amenity}
+                            className="flex items-center gap-2.5 sm:gap-3 rounded-2xl border border-zinc-100 dark:border-white/[0.06] bg-zinc-50/70 dark:bg-white/[0.025] p-2.5 sm:px-3 sm:py-2.5 transition-colors hover:border-emerald-200 dark:hover:border-emerald-500/25 min-w-0"
+                          >
+                            <span className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 dark:bg-emerald-500/10 border border-sky-100 dark:border-emerald-500/20 text-slate-700 dark:text-emerald-300">
+                              <AmenityIcon label={amenity} className="h-4 w-4" />
+                            </span>
+                            <span className="text-xs sm:text-[13px] font-semibold text-zinc-800 dark:text-zinc-200 leading-snug break-words min-w-0">
+                              {amenity}
+                            </span>
+                          </div>
+                        )
+                      )}
+                    </div>
+
+                    {hotelAmenities.length > 15 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllHotelAmenities((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/15 bg-zinc-50 dark:bg-white/[0.04] hover:border-emerald-500/40 px-4 py-2 text-xs font-bold text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer"
+                      >
+                        {showAllHotelAmenities
+                          ? "Show fewer amenities"
+                          : `Show all ${hotelAmenities.length} amenities`}
+                        <ChevronDown
+                          className={`h-3.5 w-3.5 transition-transform ${
+                            showAllHotelAmenities ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {hotelBookingPolicy && (
+                  <div className="rounded-2xl sm:rounded-[1.75rem] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0A0E14] p-4 sm:p-6 md:p-7 shadow-sm dark:shadow-none space-y-4 sm:space-y-5 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+                        <FileText className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                          Stay Guidelines
+                        </p>
+                        <h2 className="text-lg sm:text-xl md:text-2xl font-black text-zinc-900 dark:text-white tracking-tight leading-tight">
+                          Booking Policy &amp; House Rules
+                        </h2>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5">
+                      <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-black/40 p-3.5 sm:p-4 min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1 flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-emerald-500 shrink-0" /> Check-In
+                        </p>
+                        <p className="text-sm sm:text-base font-black text-zinc-900 dark:text-white break-words">
+                          From {hotelBookingPolicy.checkInTime}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-black/40 p-3.5 sm:p-4 min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1 flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5 text-sky-500 shrink-0" /> Check-Out
+                        </p>
+                        <p className="text-sm sm:text-base font-black text-zinc-900 dark:text-white break-words">
+                          Until {hotelBookingPolicy.checkOutTime}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-black/40 p-3.5 sm:p-4 sm:col-span-2 lg:col-span-1 min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1 flex items-center gap-1.5">
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" /> Cancellation
+                        </p>
+                        <p className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-white leading-snug break-words">
+                          {hotelBookingPolicy.cancellationPolicy}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2.5">
+                      {[
+                        {
+                          label: hotelBookingPolicy.idProofRequired
+                            ? "Valid Gov. ID Required"
+                            : "No Mandatory ID Listed",
+                          allowed: hotelBookingPolicy.idProofRequired,
+                          neutral: false,
+                        },
+                        {
+                          label: hotelBookingPolicy.unmarriedCouplesAllowed
+                            ? "Unmarried Couples Allowed"
+                            : "Unmarried Couples Not Allowed",
+                          allowed: hotelBookingPolicy.unmarriedCouplesAllowed,
+                          neutral: false,
+                        },
+                        {
+                          label: hotelBookingPolicy.childrenAllowed
+                            ? "Children Allowed"
+                            : "Adults Only",
+                          allowed: hotelBookingPolicy.childrenAllowed,
+                          neutral: false,
+                        },
+                        {
+                          label: hotelBookingPolicy.petsAllowed
+                            ? "Pets Allowed"
+                            : "Pets Not Allowed",
+                          allowed: hotelBookingPolicy.petsAllowed,
+                          neutral: false,
+                        },
+                        {
+                          label: hotelBookingPolicy.smokingAllowed
+                            ? "Smoking Allowed"
+                            : "Non-Smoking Property",
+                          allowed: hotelBookingPolicy.smokingAllowed,
+                          neutral: true,
+                        },
+                      ].map((rule) => (
+                        <span
+                          key={rule.label}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                            rule.allowed
+                              ? "border-emerald-200 dark:border-emerald-500/25 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                              : rule.neutral
+                                ? "border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-white/[0.04] text-zinc-700 dark:text-zinc-300"
+                                : "border-rose-200 dark:border-rose-500/20 bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                          }`}
+                        >
+                          {rule.allowed ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <XCircle className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          {rule.label}
+                        </span>
+                      ))}
+                    </div>
+
+                    {hotelBookingPolicy.extraNotes && (
+                      <div className="rounded-2xl border border-amber-200 dark:border-amber-500/20 bg-amber-50/70 dark:bg-amber-500/5 px-4 py-3 text-xs sm:text-sm leading-relaxed text-amber-900 dark:text-amber-200 whitespace-pre-line">
+                        <span className="font-bold uppercase tracking-wider text-[10px] block mb-1 text-amber-700 dark:text-amber-400">
+                          Additional Property Notes
+                        </span>
+                        {hotelBookingPolicy.extraNotes}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* ==========================================
                 INLINE AVAILABILITY CONTROLS + ROOMS
             ========================================== */}
             <section className="space-y-6">
@@ -1277,18 +1588,33 @@ function PartnerHotelContent() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-5 sm:gap-6">
                   {displayedRooms.map((room) => {
-                    const roomAmenities =
-                      room.amenities && room.amenities.length > 0
-                        ? room.amenities.slice(0, 4)
-                        : ["Free WiFi", "Smart TV", "Climate Control"];
+                    const roomBedTypes = Array.isArray(room.bedTypes) ? room.bedTypes : [];
+                    const allRoomAmenities = Array.isArray(room.amenities)
+                      ? room.amenities
+                      : ["Free Wi-Fi", "Smart TV", "Air Conditioning"];
+                    const isRoomExpanded = !!expandedRoomAmenityIds[room.id];
+                    const visibleRoomAmenities = isRoomExpanded
+                      ? allRoomAmenities
+                      : allRoomAmenities.slice(0, 6);
+                    const hiddenRoomAmenityCount = Math.max(0, allRoomAmenities.length - 6);
                     const roomPhotos =
                       room.imageUrls && room.imageUrls.length > 0
                         ? room.imageUrls
                         : [room.imageUrl || FALLBACK_ROOM_IMAGE];
+                    const roomQuote = computeStayPricingQuote({
+                      basePrice: room.price,
+                      checkIn,
+                      checkOut,
+                      guests: Number(guests) || 1,
+                      pricingRules: room.pricingRules,
+                    });
                     const convertedNightly = convert(room.price);
-                    const stayEstimate = convertedNightly * nights;
+                    const stayEstimate = convert(roomQuote.finalTotalBase);
+                    const availInfo = roomAvailabilityMap[room.id];
+                    const totalUnits = Math.max(1, Number(room.totalUnits) || 1);
+                    const remainingUnits = availInfo ? availInfo.remainingUnits : totalUnits;
 
                     return (
                       <SpotlightCard
@@ -1312,6 +1638,18 @@ function PartnerHotelContent() {
                             Up to {room.maxGuests || 2} Guests
                           </div>
 
+                          {totalUnits > 1 && checkIn && checkOut && !hasInvalidDateRange && (
+                            <div
+                              className={`absolute top-3.5 right-3.5 backdrop-blur-md px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                                remainingUnits <= 2
+                                  ? "bg-amber-500/85 text-zinc-950 border-amber-300/60"
+                                  : "bg-zinc-950/75 text-emerald-300 border-emerald-500/30"
+                              }`}
+                            >
+                              {remainingUnits} left
+                            </div>
+                          )}
+
                           {roomPhotos.length > 1 && (
                             <button
                               type="button"
@@ -1324,28 +1662,83 @@ function PartnerHotelContent() {
                           )}
                         </div>
 
-                        <div className="p-6 flex-1 flex flex-col justify-between gap-5">
-                          <div>
-                            <h3 className="font-black text-2xl text-zinc-900 dark:text-white tracking-tight mb-4">
+                        <div className="p-4 sm:p-6 flex-1 flex flex-col justify-between gap-4 sm:gap-5 min-w-0">
+                          <div className="min-w-0">
+                            <h3 className="font-black text-xl sm:text-2xl text-zinc-900 dark:text-white tracking-tight mb-2.5 break-words">
                               {room.name}
                             </h3>
 
+                            {roomBedTypes.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 mb-3.5">
+                                {roomBedTypes.map((bed) => (
+                                  <span
+                                    key={bed}
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/25 px-3 py-1 text-[11px] font-bold text-sky-800 dark:text-sky-300"
+                                  >
+                                    <BedDouble className="h-3.5 w-3.5 shrink-0" />
+                                    {bed}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {(room.pricingRules?.longStayDiscountPct ||
+                              room.pricingRules?.groupDiscountPct ||
+                              room.pricingRules?.weekendPrice) && (
+                              <div className="flex flex-wrap gap-1.5 mb-3">
+                                {room.pricingRules.longStayDiscountPct && room.pricingRules.longStayMinNights && (
+                                  <span className="inline-flex items-center rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                                    {room.pricingRules.longStayDiscountPct}% off {room.pricingRules.longStayMinNights}+ nights
+                                  </span>
+                                )}
+                                {room.pricingRules.groupDiscountPct && room.pricingRules.groupMinGuests && (
+                                  <span className="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                                    {room.pricingRules.groupDiscountPct}% off {room.pricingRules.groupMinGuests}+ guests
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
                             <div className="flex flex-wrap gap-2">
-                              {roomAmenities.map((amenity) => (
-                                <span
-                                  key={amenity}
-                                  className="bg-zinc-100 dark:bg-white/[0.04] border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300 text-[11px] font-medium px-3 py-1.5 rounded-full inline-flex items-center gap-1.5"
+                              {visibleRoomAmenities.map((amenity) => {
+                                const isFreeCancel = amenity.toLowerCase().includes("free cancellation");
+                                return (
+                                  <span
+                                    key={amenity}
+                                    className={`text-[11px] font-medium px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 border ${
+                                      isFreeCancel
+                                        ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-semibold"
+                                        : "bg-zinc-100 dark:bg-white/[0.04] border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300"
+                                    }`}
+                                  >
+                                    <AmenityIcon
+                                      label={amenity}
+                                      className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                                    />
+                                    {amenity}
+                                  </span>
+                                );
+                              })}
+                              {hiddenRoomAmenityCount > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedRoomAmenityIds((prev) => ({
+                                      ...prev,
+                                      [room.id]: !prev[room.id],
+                                    }))
+                                  }
+                                  className="bg-zinc-50 dark:bg-white/[0.03] hover:bg-zinc-100 dark:hover:bg-white/[0.08] border border-dashed border-zinc-300 dark:border-white/20 text-zinc-600 dark:text-zinc-300 text-[11px] font-bold px-3 py-1.5 rounded-full transition-colors cursor-pointer"
                                 >
-                                  {getAmenityIcon(amenity)}
-                                  {amenity}
-                                </span>
-                              ))}
+                                  {isRoomExpanded ? "Show less" : `+${hiddenRoomAmenityCount} more`}
+                                </button>
+                              )}
                             </div>
                           </div>
 
-                          <div className="pt-5 border-t border-zinc-200 dark:border-white/10 space-y-4">
-                            <div className="flex items-end justify-between gap-3">
-                              <div>
+                          <div className="pt-4 sm:pt-5 border-t border-zinc-200 dark:border-white/10 space-y-3.5 sm:space-y-4">
+                            <div className="flex flex-wrap items-end justify-between gap-3">
+                              <div className="min-w-0">
                                 <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
                                   Direct Partner Rate
                                 </p>
@@ -1378,6 +1771,9 @@ function PartnerHotelContent() {
                                     return;
                                   }
                                   setSelectedRoom(room);
+                                  setSelectedAddOnIds([]);
+                                  setPromoInput("");
+                                  setAppliedPromoCode("");
                                   setPaymentStep("FORM");
                                 }}
                                 className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 hover:bg-emerald-500 dark:hover:bg-emerald-400 px-6 py-3 rounded-full text-xs font-extrabold uppercase tracking-widest transition-all shadow-lg active:scale-95 cursor-pointer shrink-0"
@@ -1863,8 +2259,21 @@ function PartnerHotelContent() {
                       }}
                       className="h-16 w-16 rounded-xl object-cover shrink-0"
                     />
-                    <div className="min-w-0">
-                      <p className="font-bold text-zinc-900 dark:text-white truncate">{selectedRoom.name}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-zinc-900 dark:text-white break-words">{selectedRoom.name}</p>
+                      {Array.isArray(selectedRoom.bedTypes) && selectedRoom.bedTypes.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1.5">
+                          {selectedRoom.bedTypes.map((bed) => (
+                            <span
+                              key={bed}
+                              className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/25 px-2 py-0.5 text-[10px] font-bold text-sky-800 dark:text-sky-300"
+                            >
+                              <BedDouble className="h-2.5 w-2.5 shrink-0" />
+                              {bed}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       <p className="text-xs font-mono text-emerald-600 dark:text-emerald-400 mt-1">
                         {symbol}
                         {convert(selectedRoom.price).toLocaleString(undefined, {
@@ -1876,7 +2285,7 @@ function PartnerHotelContent() {
                   </div>
 
                   <form onSubmit={handleInitiatePayment} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
                         <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
                           Check-In Date
@@ -1970,22 +2379,180 @@ function PartnerHotelContent() {
                       </div>
                     </div>
 
+                    <div>
+                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-1.5">
+                        Guest Mobile (Optional · for front desk)
+                      </label>
+                      <input
+                        type="tel"
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="+91 9876543210"
+                        className="w-full bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-sm font-semibold text-zinc-900 dark:text-white focus:border-emerald-500"
+                      />
+                    </div>
+
+                    {hotelAddOns.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                          Optional Add-Ons
+                        </p>
+                        <div className="space-y-2">
+                          {hotelAddOns.map((addon) => {
+                            const checked = selectedAddOnIds.includes(addon.id);
+                            return (
+                              <button
+                                key={addon.id}
+                                type="button"
+                                role="checkbox"
+                                aria-checked={checked}
+                                onClick={() =>
+                                  setSelectedAddOnIds((prev) =>
+                                    prev.includes(addon.id)
+                                      ? prev.filter((id) => id !== addon.id)
+                                      : [...prev, addon.id]
+                                  )
+                                }
+                                className={`w-full flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
+                                  checked
+                                    ? "bg-emerald-50 dark:bg-emerald-500/12 border-emerald-400/60"
+                                    : "bg-zinc-50 dark:bg-black/40 border-zinc-200 dark:border-white/10 hover:border-zinc-300 dark:hover:border-white/25"
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-zinc-900 dark:text-white truncate">
+                                    {addon.name}
+                                  </p>
+                                  {addon.description && (
+                                    <p className="text-[10px] text-zinc-500 truncate">{addon.description}</p>
+                                  )}
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <p className="text-xs font-mono font-black text-emerald-600 dark:text-emerald-400">
+                                    +{symbol}
+                                    {convert(addon.price).toLocaleString(undefined, {
+                                      maximumFractionDigits: 0,
+                                    })}
+                                  </p>
+                                  <p className="text-[9px] text-zinc-500 uppercase">
+                                    {addon.pricingType.replace("_", " ")}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {hotelPromoCodes.length > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                          Promo Code
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={promoInput}
+                            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                            placeholder="Enter code (e.g. GROUP10)"
+                            className="flex-1 min-w-0 bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-xs font-mono font-bold uppercase text-zinc-900 dark:text-white focus:border-emerald-500"
+                          />
+                          {appliedPromoCode ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAppliedPromoCode("");
+                                setPromoInput("");
+                              }}
+                              className="px-4 rounded-xl border border-zinc-300 dark:border-white/20 text-xs font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer shrink-0"
+                            >
+                              Clear
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setAppliedPromoCode(promoInput.trim().toUpperCase())}
+                              disabled={!promoInput.trim()}
+                              className="px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-40 shrink-0"
+                            >
+                              Apply
+                            </button>
+                          )}
+                        </div>
+                        {pricingQuote?.promoError && (
+                          <p className="text-[11px] font-semibold text-rose-500">{pricingQuote.promoError}</p>
+                        )}
+                        {pricingQuote?.promoApplied && (
+                          <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                            Applied {pricingQuote.promoApplied.code}! Saving {symbol}
+                            {convert(pricingQuote.promoDiscount).toLocaleString(undefined, {
+                              maximumFractionDigits: 0,
+                            })}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     <div className="bg-zinc-50 dark:bg-black/60 rounded-2xl p-4 border border-zinc-200 dark:border-white/10 space-y-2 text-xs">
                       <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
                         <span>
-                          {symbol}
-                          {convert(selectedRoom.price).toLocaleString(undefined, {
-                            maximumFractionDigits: 0,
-                          })}{" "}
-                          × {nights} night{nights > 1 ? "s" : ""}
+                          Room stay ({nights} night{nights > 1 ? "s" : ""}
+                          {pricingQuote?.peakNights ? ` · ${pricingQuote.peakNights} peak` : ""}
+                          {pricingQuote?.weekendNights ? ` · ${pricingQuote.weekendNights} wknd` : ""})
                         </span>
                         <span className="font-mono text-zinc-900 dark:text-white">
                           {symbol}
-                          {(convert(selectedRoom.price) * nights).toLocaleString(undefined, {
-                            maximumFractionDigits: 0,
-                          })}
+                          {convert(pricingQuote?.roomSubtotal ?? selectedRoom.price * nights).toLocaleString(
+                            undefined,
+                            { maximumFractionDigits: 0 }
+                          )}
                         </span>
                       </div>
+                      {pricingQuote && pricingQuote.longStayDiscount > 0 && (
+                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <span>Long-Stay Discount ({pricingQuote.longStayDiscountPct}%)</span>
+                          <span className="font-mono">
+                            -{symbol}
+                            {convert(pricingQuote.longStayDiscount).toLocaleString(undefined, {
+                              maximumFractionDigits: 0,
+                            })}
+                          </span>
+                        </div>
+                      )}
+                      {pricingQuote && pricingQuote.groupDiscount > 0 && (
+                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <span>Group Discount ({pricingQuote.groupDiscountPct}%)</span>
+                          <span className="font-mono">
+                            -{symbol}
+                            {convert(pricingQuote.groupDiscount).toLocaleString(undefined, {
+                              maximumFractionDigits: 0,
+                            })}
+                          </span>
+                        </div>
+                      )}
+                      {pricingQuote && pricingQuote.addOnsTotal > 0 && (
+                        <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
+                          <span>Selected Add-Ons ({pricingQuote.selectedAddOnItems.length})</span>
+                          <span className="font-mono">
+                            +{symbol}
+                            {convert(pricingQuote.addOnsTotal).toLocaleString(undefined, {
+                              maximumFractionDigits: 0,
+                            })}
+                          </span>
+                        </div>
+                      )}
+                      {pricingQuote && pricingQuote.promoDiscount > 0 && (
+                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
+                          <span>Promo ({pricingQuote.promoApplied?.code})</span>
+                          <span className="font-mono">
+                            -{symbol}
+                            {convert(pricingQuote.promoDiscount).toLocaleString(undefined, {
+                              maximumFractionDigits: 0,
+                            })}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-zinc-600 dark:text-zinc-400">
                         <span>AERO Partner Platform Fee</span>
                         <span className="font-mono text-emerald-600 dark:text-emerald-400">Free (0%)</span>
@@ -1996,14 +2563,50 @@ function PartnerHotelContent() {
                         </span>
                         <span className="text-2xl font-black text-zinc-900 dark:text-white font-mono">
                           {symbol}
-                          {(convert(selectedRoom.price) * nights).toLocaleString(undefined, {
+                          {convert(totalPriceInBase).toLocaleString(undefined, {
                             maximumFractionDigits: 0,
                           })}
                         </span>
                       </div>
+
+                      {(hotelBookingPolicy ||
+                        (Array.isArray(selectedRoom.amenities) &&
+                          selectedRoom.amenities.some((a) =>
+                            /free cancellation|breakfast included|pay at property/i.test(a)
+                          ))) && (
+                        <div className="pt-2.5 mt-1 border-t border-zinc-200/80 dark:border-white/10 space-y-2">
+                          {hotelBookingPolicy && (
+                            <p className="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                              <span className="font-bold text-zinc-800 dark:text-zinc-200">
+                                Check-in {hotelBookingPolicy.checkInTime} · Check-out{" "}
+                                {hotelBookingPolicy.checkOutTime}
+                              </span>
+                              <br />
+                              {hotelBookingPolicy.cancellationPolicy}
+                            </p>
+                          )}
+                          {Array.isArray(selectedRoom.amenities) && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {selectedRoom.amenities
+                                .filter((a) =>
+                                  /free cancellation|breakfast included|pay at property/i.test(a)
+                                )
+                                .map((perk) => (
+                                  <span
+                                    key={perk}
+                                    className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
+                                  >
+                                    <AmenityIcon label={perk} className="h-3 w-3" />
+                                    {perk}
+                                  </span>
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex justify-center pt-1">
+                    <div className="flex justify-center pt-1 max-w-full overflow-hidden">
                       <SlideCommit
                         label="Slide to pay"
                         doneLabel="Opening Razorpay"
@@ -2019,7 +2622,7 @@ function PartnerHotelContent() {
                         handleColor="#f5f5f5"
                         successColor="#10b981"
                         dangerColor="#ef4444"
-                        width={300}
+                        width={sliderWidth}
                         height={56}
                         radius={28}
                       />
