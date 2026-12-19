@@ -905,6 +905,22 @@ export default function PartnerDashboard() {
     return `${formattedHour}:${minute} ${ampm}`;
   };
 
+  const isBookingCheckedIn = (b: Booking, nowMs: number) => {
+    if (b.status !== "Approved" && b.status !== "Confirmed") return false;
+    if (b.stayStatus === "checked_out") return false;
+    if (b.stayStatus === "checked_in") return true;
+    const checkInMs = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
+    const checkOutMs = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
+    return nowMs >= checkInMs && nowMs <= checkOutMs;
+  };
+
+  const isBookingCheckedOut = (b: Booking, nowMs: number) => {
+    if (b.stayStatus === "checked_out") return true;
+    if (b.stayStatus === "checked_in") return false;
+    const checkOutMs = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
+    return nowMs > checkOutMs;
+  };
+
   const toggleRoomSubTab = (roomId: string, tab: "upcoming" | "history") => {
     setRoomSubTabs(prev => ({ ...prev, [roomId]: tab }));
   };
@@ -1504,25 +1520,22 @@ export default function PartnerDashboard() {
                       const isDeclined = booking.status === "Declined";
                       const isCancelled = booking.status === "Cancelled";
 
-                      const today = new Date(); 
+                      const todayMs = Date.now();
                       const checkInMs = new Date(`${booking.checkIn}T${booking.arrivalTime || "14:00"}`).getTime();
-                      const checkOutMs = new Date(`${booking.checkOut}T${booking.departureTime || "11:00"}`).getTime();
                       
                       let liveStatus = "";
                       let liveColor = "";
                       
                       if (isApproved) {
-                        if (today.getTime() < checkInMs) { 
-                          liveStatus = "Upcoming Arrival"; 
-                          liveColor = "text-sky-400 border-sky-500/30 bg-sky-500/10"; 
-                        }
-                        else if (today.getTime() >= checkInMs && today.getTime() <= checkOutMs) { 
-                          liveStatus = "Currently Occupied"; 
-                          liveColor = "text-emerald-400 border-emerald-500/50 bg-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]"; 
-                        }
-                        else if (today.getTime() > checkOutMs) { 
+                        if (isBookingCheckedOut(booking, todayMs)) {
                           liveStatus = "Checked-Out"; 
                           liveColor = "text-zinc-400 border-zinc-700 bg-zinc-800"; 
+                        } else if (isBookingCheckedIn(booking, todayMs)) {
+                          liveStatus = "Currently Occupied"; 
+                          liveColor = "text-emerald-400 border-emerald-500/50 bg-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]"; 
+                        } else if (todayMs < checkInMs) { 
+                          liveStatus = "Upcoming Arrival"; 
+                          liveColor = "text-sky-400 border-sky-500/30 bg-sky-500/10"; 
                         }
                       }
 
@@ -1649,19 +1662,16 @@ export default function PartnerDashboard() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                   {rooms.map(room => {
-                    const today = new Date();
+                    const todayMs = Date.now();
                     
                     const roomBookings = bookings.filter(b => b.roomId === room.id && (b.status === "Approved" || b.status === "Confirmed"));
                     
-                    const currentBookings = roomBookings.filter(b => {
-                      const checkInMs = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
-                      const checkOutMs = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
-                      return today.getTime() >= checkInMs && today.getTime() <= checkOutMs;
-                    });
+                    const currentBookings = roomBookings.filter(b => isBookingCheckedIn(b, todayMs));
 
                     const upcomingBookingsList = roomBookings.filter(b => {
+                      if (b.stayStatus === "checked_in" || b.stayStatus === "checked_out") return false;
                       const checkInMs = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
-                      return checkInMs > today.getTime();
+                      return checkInMs > todayMs;
                     });
 
                     const extendCurrent = currentBookings.filter(b => b.extensionRequest && b.extensionRequest.status === "Pending");
@@ -1833,21 +1843,16 @@ export default function PartnerDashboard() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                   {rooms.map(room => {
-                    const today = new Date();
+                    const todayMs = Date.now();
+                    const totalRoomUnits = Math.max(1, Number(room.totalUnits) || 1);
                     
                     const roomBookings = bookings.filter(b => b.roomId === room.id);
                     
-                    const isOccupied = roomBookings.some(b => {
-                      if (b.status !== "Approved" && b.status !== "Confirmed") return false;
-                      const checkInMs = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
-                      const checkOutMs = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
-                      return today.getTime() >= checkInMs && today.getTime() <= checkOutMs;
-                    });
+                    const isOccupied = roomBookings.some(b => isBookingCheckedIn(b, todayMs));
 
                     const upcomingBookings = roomBookings.filter(b => {
                       if (b.status !== "Approved" && b.status !== "Confirmed") return false;
-                      const checkoutDateTime = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
-                      return checkoutDateTime >= today.getTime();
+                      return !isBookingCheckedOut(b, todayMs);
                     }).sort((a, b) => {
                       const dateA = new Date(`${a.checkIn}T${a.arrivalTime || "14:00"}`).getTime();
                       const dateB = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
@@ -1856,8 +1861,7 @@ export default function PartnerDashboard() {
 
                     const historyBookings = roomBookings.filter(b => {
                       if (b.status === "Cancelled" || b.status === "Declined" || b.status === "Pending") return true;
-                      const checkoutDateTime = new Date(`${b.checkOut}T${b.departureTime || "11:00"}`).getTime();
-                      return checkoutDateTime < today.getTime();
+                      return isBookingCheckedOut(b, todayMs);
                     }).sort((a, b) => {
                       const dateA = new Date(`${a.checkIn}T${a.arrivalTime || "14:00"}`).getTime();
                       const dateB = new Date(`${b.checkIn}T${b.arrivalTime || "14:00"}`).getTime();
@@ -1888,7 +1892,7 @@ export default function PartnerDashboard() {
                                               </span>
                                           )}
                                           <span className="inline-flex items-center rounded-full bg-zinc-900 border border-zinc-700 px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-zinc-300">
-                                            {Math.max(1, Number(room.totalUnits) || 1)} Units
+                                            {totalRoomUnits} Unit{totalRoomUnits === 1 ? "" : "s"}
                                           </span>
                                           {Array.isArray(room.blockedDates) && room.blockedDates.length > 0 && (
                                             <span className="inline-flex items-center rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-amber-400">
@@ -1949,9 +1953,13 @@ export default function PartnerDashboard() {
                                                           {b.status === "Approved" || b.status === "Confirmed" ? "Completed" : b.status}
                                                         </span>
                                                       )}
-                                                      {activeSubTab === "upcoming" && (
+                                                      {activeSubTab === "upcoming" && b.stayStatus === "checked_in" ? (
+                                                        <span className="inline-block mb-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[8px] font-black uppercase tracking-widest text-emerald-400">
+                                                          Checked In
+                                                        </span>
+                                                      ) : activeSubTab === "upcoming" ? (
                                                         <p className="text-[9px] font-bold uppercase tracking-widest text-zinc-500 mb-0.5">Est. Payout</p>
-                                                      )}
+                                                      ) : null}
                                                       <p className={`text-base font-black ${b.status === "Cancelled" || b.status === "Declined" ? 'text-zinc-600' : 'text-emerald-400'}`}>
                                                         {symbol}{convert(b.totalPriceBase).toLocaleString()}
                                                       </p>
