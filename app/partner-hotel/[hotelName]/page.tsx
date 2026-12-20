@@ -310,6 +310,89 @@ function PartnerHotelContent() {
   }, [router]);
 
   useEffect(() => {
+    let active = true;
+    let unsubscribeHotel: (() => void) | null = null;
+
+    const applyHotelData = (hotelData: Record<string, unknown>, ownerUid?: string) => {
+      if (!active) return;
+      if (hotelData.latitude && hotelData.longitude) {
+        setHotelCoords({
+          lat: Number(hotelData.latitude),
+          lng: Number(hotelData.longitude),
+        });
+      }
+      setHotelContact({
+        phone: typeof hotelData.hotelPhone === "string" ? hotelData.hotelPhone : "",
+        email: typeof hotelData.hotelEmail === "string" ? hotelData.hotelEmail : "",
+        uid: (typeof hotelData.uid === "string" && hotelData.uid) || ownerUid || "",
+      });
+
+      const rawExterior: string[] = Array.isArray(hotelData.exteriorImageUrls)
+        ? hotelData.exteriorImageUrls.filter(
+            (u: unknown): u is string => typeof u === "string" && u.trim() !== ""
+          )
+        : [];
+      if (
+        rawExterior.length === 0 &&
+        typeof hotelData.exteriorImageUrl === "string" &&
+        hotelData.exteriorImageUrl.trim()
+      ) {
+        rawExterior.push(hotelData.exteriorImageUrl.trim());
+      }
+      setHotelExteriorPhotos(rawExterior);
+
+      setHotelDescription(
+        typeof hotelData.hotelDescription === "string" ? hotelData.hotelDescription.trim() : ""
+      );
+
+      const rawAmenities: string[] = Array.isArray(hotelData.hotelAmenities)
+        ? hotelData.hotelAmenities.filter(
+            (item: unknown): item is string => typeof item === "string" && item.trim() !== ""
+          )
+        : [];
+      setHotelAmenities(rawAmenities);
+
+      if (hotelData.hotelBookingPolicy && typeof hotelData.hotelBookingPolicy === "object") {
+        const p = hotelData.hotelBookingPolicy as Partial<HotelBookingPolicy>;
+        setHotelBookingPolicy({
+          checkInTime:
+            typeof p.checkInTime === "string" && p.checkInTime.trim()
+              ? p.checkInTime.trim()
+              : "12:00 PM",
+          checkOutTime:
+            typeof p.checkOutTime === "string" && p.checkOutTime.trim()
+              ? p.checkOutTime.trim()
+              : "11:00 AM",
+          cancellationPolicy:
+            typeof p.cancellationPolicy === "string" && p.cancellationPolicy.trim()
+              ? p.cancellationPolicy.trim()
+              : "Check with property before booking",
+          idProofRequired: typeof p.idProofRequired === "boolean" ? p.idProofRequired : true,
+          petsAllowed: typeof p.petsAllowed === "boolean" ? p.petsAllowed : false,
+          smokingAllowed: typeof p.smokingAllowed === "boolean" ? p.smokingAllowed : false,
+          unmarriedCouplesAllowed:
+            typeof p.unmarriedCouplesAllowed === "boolean" ? p.unmarriedCouplesAllowed : true,
+          childrenAllowed: typeof p.childrenAllowed === "boolean" ? p.childrenAllowed : true,
+          extraNotes: typeof p.extraNotes === "string" ? p.extraNotes.trim() : "",
+        });
+      } else {
+        setHotelBookingPolicy(null);
+      }
+
+      setHotelAddOns(
+        Array.isArray(hotelData.hotelAddOns)
+          ? (hotelData.hotelAddOns as HotelAddOn[]).filter((a) => a && a.enabled && a.name)
+          : []
+      );
+      setHotelPromoCodes(
+        Array.isArray(hotelData.hotelPromoCodes)
+          ? (hotelData.hotelPromoCodes as HotelPromoCode[]).filter(
+              (p) => p && p.active !== false && typeof p.code === "string" && p.code.trim() !== ""
+            )
+          : []
+      );
+    };
+
     const fetchData = async () => {
       try {
         const qRooms = query(collection(db, "rooms"), where("hotelName", "==", decodedHotelName));
@@ -318,81 +401,34 @@ function PartnerHotelContent() {
           id: d.id,
           ...d.data(),
         })) as Room[];
-        setRooms(fetchedRooms);
+        if (active) setRooms(fetchedRooms);
 
-        const qHotel = query(
-          collection(db, "users"),
-          where("hotelName", "==", decodedHotelName),
-          where("role", "==", "hotel_partner")
-        );
-        const snapshotHotel = await getDocs(qHotel);
-        if (!snapshotHotel.empty) {
-          const hotelData = snapshotHotel.docs[0].data();
-          if (hotelData.latitude && hotelData.longitude) {
-            setHotelCoords({ lat: hotelData.latitude, lng: hotelData.longitude });
-          }
-          setHotelContact({
-            phone: hotelData.hotelPhone || "",
-            email: hotelData.hotelEmail || "",
-            uid: hotelData.uid || "",
+        const directOwnerId =
+          fetchedRooms.find((r) => typeof r.hotelOwnerId === "string" && r.hotelOwnerId.trim())
+            ?.hotelOwnerId || "";
+
+        if (directOwnerId) {
+          unsubscribeHotel = onSnapshot(doc(db, "users", directOwnerId), (snap) => {
+            if (snap.exists()) {
+              applyHotelData(snap.data() as Record<string, unknown>, snap.id);
+            }
           });
-
-          const rawExterior: string[] = Array.isArray(hotelData.exteriorImageUrls)
-            ? hotelData.exteriorImageUrls.filter(
-                (u: unknown): u is string => typeof u === "string" && u.trim() !== ""
-              )
-            : [];
-          if (
-            rawExterior.length === 0 &&
-            typeof hotelData.exteriorImageUrl === "string" &&
-            hotelData.exteriorImageUrl.trim()
-          ) {
-            rawExterior.push(hotelData.exteriorImageUrl.trim());
-          }
-          setHotelExteriorPhotos(rawExterior);
-
-          setHotelDescription(
-            typeof hotelData.hotelDescription === "string" ? hotelData.hotelDescription.trim() : ""
+        } else {
+          const qHotel = query(
+            collection(db, "users"),
+            where("hotelName", "==", decodedHotelName),
+            where("role", "==", "hotel_partner")
           );
-
-          const rawAmenities: string[] = Array.isArray(hotelData.hotelAmenities)
-            ? hotelData.hotelAmenities.filter(
-                (item: unknown): item is string => typeof item === "string" && item.trim() !== ""
-              )
-            : [];
-          setHotelAmenities(rawAmenities);
-
-          if (hotelData.hotelBookingPolicy && typeof hotelData.hotelBookingPolicy === "object") {
-            const p = hotelData.hotelBookingPolicy as Partial<HotelBookingPolicy>;
-            setHotelBookingPolicy({
-              checkInTime: typeof p.checkInTime === "string" && p.checkInTime.trim() ? p.checkInTime.trim() : "12:00 PM",
-              checkOutTime: typeof p.checkOutTime === "string" && p.checkOutTime.trim() ? p.checkOutTime.trim() : "11:00 AM",
-              cancellationPolicy:
-                typeof p.cancellationPolicy === "string" && p.cancellationPolicy.trim()
-                  ? p.cancellationPolicy.trim()
-                  : "Check with property before booking",
-              idProofRequired: typeof p.idProofRequired === "boolean" ? p.idProofRequired : true,
-              petsAllowed: typeof p.petsAllowed === "boolean" ? p.petsAllowed : false,
-              smokingAllowed: typeof p.smokingAllowed === "boolean" ? p.smokingAllowed : false,
-              unmarriedCouplesAllowed:
-                typeof p.unmarriedCouplesAllowed === "boolean" ? p.unmarriedCouplesAllowed : true,
-              childrenAllowed: typeof p.childrenAllowed === "boolean" ? p.childrenAllowed : true,
-              extraNotes: typeof p.extraNotes === "string" ? p.extraNotes.trim() : "",
+          const snapshotHotel = await getDocs(qHotel);
+          if (!snapshotHotel.empty) {
+            const firstDoc = snapshotHotel.docs[0];
+            applyHotelData(firstDoc.data() as Record<string, unknown>, firstDoc.id);
+            unsubscribeHotel = onSnapshot(doc(db, "users", firstDoc.id), (snap) => {
+              if (snap.exists()) {
+                applyHotelData(snap.data() as Record<string, unknown>, snap.id);
+              }
             });
-          } else {
-            setHotelBookingPolicy(null);
           }
-
-          setHotelAddOns(
-            Array.isArray(hotelData.hotelAddOns)
-              ? (hotelData.hotelAddOns as HotelAddOn[]).filter((a) => a && a.enabled && a.name)
-              : []
-          );
-          setHotelPromoCodes(
-            Array.isArray(hotelData.hotelPromoCodes)
-              ? (hotelData.hotelPromoCodes as HotelPromoCode[]).filter((p) => p && p.active && p.code)
-              : []
-          );
         }
 
         const qReviews = query(collection(db, "hotelReviews"), where("hotelName", "==", decodedHotelName));
@@ -405,15 +441,20 @@ function PartnerHotelContent() {
         fetchedReviews.sort(
           (a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0)
         );
-        setReviews(fetchedReviews);
+        if (active) setReviews(fetchedReviews);
       } catch (error) {
         console.error("Error fetching data:", error);
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
     if (decodedHotelName) fetchData();
+
+    return () => {
+      active = false;
+      if (unsubscribeHotel) unsubscribeHotel();
+    };
   }, [decodedHotelName]);
 
   useEffect(() => {
@@ -2445,54 +2486,78 @@ function PartnerHotelContent() {
                       </div>
                     )}
 
-                    {hotelPromoCodes.length > 0 && (
-                      <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
-                          Promo Code
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            value={promoInput}
-                            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                            placeholder="Enter code (e.g. GROUP10)"
-                            className="flex-1 min-w-0 bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-xs font-mono font-bold uppercase text-zinc-900 dark:text-white focus:border-emerald-500"
-                          />
-                          {appliedPromoCode ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAppliedPromoCode("");
-                                setPromoInput("");
-                              }}
-                              className="px-4 rounded-xl border border-zinc-300 dark:border-white/20 text-xs font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer shrink-0"
-                            >
-                              Clear
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setAppliedPromoCode(promoInput.trim().toUpperCase())}
-                              disabled={!promoInput.trim()}
-                              className="px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-40 shrink-0"
-                            >
-                              Apply
-                            </button>
-                          )}
-                        </div>
-                        {pricingQuote?.promoError && (
-                          <p className="text-[11px] font-semibold text-rose-500">{pricingQuote.promoError}</p>
-                        )}
-                        {pricingQuote?.promoApplied && (
-                          <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            Applied {pricingQuote.promoApplied.code}! Saving {symbol}
-                            {convert(pricingQuote.promoDiscount).toLocaleString(undefined, {
-                              maximumFractionDigits: 0,
-                            })}
-                          </p>
+                    <div className="space-y-2">
+                      <label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Promo Code
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={promoInput}
+                          onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                          placeholder="Enter promo code (e.g. GROUP10)"
+                          className="flex-1 min-w-0 bg-zinc-50 dark:bg-black/50 border border-zinc-200 dark:border-white/10 rounded-xl px-3.5 py-2.5 outline-none text-xs font-mono font-bold uppercase text-zinc-900 dark:text-white focus:border-emerald-500"
+                        />
+                        {appliedPromoCode ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedPromoCode("");
+                              setPromoInput("");
+                            }}
+                            className="px-4 rounded-xl border border-zinc-300 dark:border-white/20 text-xs font-bold text-zinc-700 dark:text-zinc-200 cursor-pointer shrink-0"
+                          >
+                            Clear
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setAppliedPromoCode(promoInput.trim().toUpperCase())}
+                            disabled={!promoInput.trim()}
+                            className="px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-40 shrink-0"
+                          >
+                            Apply
+                          </button>
                         )}
                       </div>
-                    )}
+                      {hotelPromoCodes.length > 0 && !appliedPromoCode && (
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {hotelPromoCodes.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                const code = p.code.trim().toUpperCase();
+                                setPromoInput(code);
+                                setAppliedPromoCode(code);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 px-2.5 py-1 text-[10px] font-bold text-amber-800 dark:text-amber-300 hover:border-amber-400 cursor-pointer"
+                            >
+                              <span className="font-mono font-black">{p.code}</span>
+                              <span className="opacity-75">
+                                ·{" "}
+                                {p.discountType === "percent"
+                                  ? `${p.discountValue}% off`
+                                  : `${symbol}${convert(p.discountValue).toLocaleString(undefined, {
+                                      maximumFractionDigits: 0,
+                                    })} off`}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {pricingQuote?.promoError && (
+                        <p className="text-[11px] font-semibold text-rose-500">{pricingQuote.promoError}</p>
+                      )}
+                      {pricingQuote?.promoApplied && (
+                        <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          Applied {pricingQuote.promoApplied.code}! Saving {symbol}
+                          {convert(pricingQuote.promoDiscount).toLocaleString(undefined, {
+                            maximumFractionDigits: 0,
+                          })}
+                        </p>
+                      )}
+                    </div>
 
                     <div className="bg-zinc-50 dark:bg-black/60 rounded-2xl p-4 border border-zinc-200 dark:border-white/10 space-y-2 text-xs">
                       <div className="flex justify-between text-zinc-600 dark:text-zinc-400">

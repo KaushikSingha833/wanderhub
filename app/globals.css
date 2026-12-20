@@ -66,3 +66,97 @@ body {
   caret-color: #ffffff;
   transition: background-color 5000s ease-in-out 0s;
 }
+
+/* ==========================================
+   AERO CUSTOM SCROLLBARS (Light & Dark Mode)
+   Applied globally to every page, modal, sidebar & drawer
+   ========================================== */
+:root {
+  --sb-thumb: rgba(100, 116, 139, 0.32);
+  --sb-thumb-hover: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  --sb-thumb-active: linear-gradient(180deg, #059669 0%, #047857 100%);
+  --sb-thumb-h-hover: linear-gradient(90deg, #10b981 0%, #059669 100%);
+  --sb-border: rgba(16, 185, 129, 0.14);
+}
+
+.dark {
+  --sb-thumb: rgba(255, 255, 255, 0.16);
+  --sb-thumb-hover: linear-gradient(180deg, #34d399 0%, #10b981 60%, #059669 100%);
+  --sb-thumb-active: linear-gradient(180deg, #6ee7b7 0%, #10b981 100%);
+  --sb-thumb-h-hover: linear-gradient(90deg, #34d399 0%, #10b981 60%, #059669 100%);
+  --sb-border: rgba(52, 211, 153, 0.2);
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--sb-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  box-shadow: inset 0 0 0 1px var(--sb-border);
+  min-height: 44px;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--sb-thumb-hover);
+  background-clip: content-box;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
+}
+
+*::-webkit-scrollbar-thumb:horizontal:hover {
+  background: var(--sb-thumb-h-hover);
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: var(--sb-thumb-active);
+  background-clip: content-box;
+}
+
+/* Firefox fallback (scoped so Chromium keeps full ::-webkit-scrollbar styling) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(16, 185, 129, 0.42) transparent;
+  }
+
+  .dark * {
+    scrollbar-color: rgba(52, 211, 153, 0.35) transparent;
+  }
+}
+
+/* Clean utility for horizontal chip / mobile tab rails */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

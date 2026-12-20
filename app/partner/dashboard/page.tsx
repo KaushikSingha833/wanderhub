@@ -797,11 +797,23 @@ export default function PartnerDashboard() {
     if (!userProfile) return;
     setIsSavingDeals(true);
     try {
+      const stripUndefined = <T extends object>(obj: T): T =>
+        Object.fromEntries(
+          Object.entries(obj).filter(([, v]) => v !== undefined)
+        ) as T;
+
+      const cleanAddOns = hotelAddOns.map((item) => stripUndefined(item));
+      const cleanPromos = hotelPromoCodes.map((item) => stripUndefined(item));
+      const cleanQuickReplies = hotelQuickReplies.map((item) => stripUndefined(item));
+
       await updateDoc(doc(db, "users", userProfile.uid), {
-        hotelAddOns,
-        hotelPromoCodes,
-        hotelQuickReplies,
+        hotelAddOns: cleanAddOns,
+        hotelPromoCodes: cleanPromos,
+        hotelQuickReplies: cleanQuickReplies,
       });
+      setHotelAddOns(cleanAddOns);
+      setHotelPromoCodes(cleanPromos);
+      setHotelQuickReplies(cleanQuickReplies);
       toast.success("Deals, add-ons & quick replies saved!");
     } catch (error) {
       console.error(error);

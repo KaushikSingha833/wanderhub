@@ -80,18 +80,19 @@ export default function DealsAndAddOnsPanel({
     const code = promoCode.trim().toUpperCase().replace(/\s+/g, "");
     const value = Number(promoVal);
     if (!code || !Number.isFinite(value) || value <= 0) return;
+    const nextPromo: HotelPromoCode = {
+      id: `promo_${Date.now()}`,
+      code,
+      discountType: promoType,
+      discountValue: promoType === "percent" ? Math.min(90, value) : value,
+      active: true,
+      ...(promoMinNights ? { minNights: Math.max(1, Number(promoMinNights)) } : {}),
+      ...(promoMinGuests ? { minGuests: Math.max(1, Number(promoMinGuests)) } : {}),
+      ...(promoExpiry ? { expiresAt: promoExpiry } : {}),
+    };
     onPromoCodesChange([
       ...promoCodes.filter((p) => p.code.toUpperCase() !== code),
-      {
-        id: `promo_${Date.now()}`,
-        code,
-        discountType: promoType,
-        discountValue: promoType === "percent" ? Math.min(90, value) : value,
-        minNights: promoMinNights ? Math.max(1, Number(promoMinNights)) : undefined,
-        minGuests: promoMinGuests ? Math.max(1, Number(promoMinGuests)) : undefined,
-        expiresAt: promoExpiry || undefined,
-        active: true,
-      },
+      nextPromo,
     ]);
     setPromoCode("");
     setPromoVal("");
